@@ -236,7 +236,7 @@ if [ "$WITH_CLIPBOARD" -eq 1 ]; then
   CLIP_CONFIG_DIR="${HOME}/.config/opad-clip"
   CLIP_TOKEN_FILE="${OPAD_PAIR_CLIP_TOKEN_FILE:-${CLIP_CONFIG_DIR}/token}"
   CLIP_BIN="${OPAD_PAIR_CLIP_BIN:-${HOME}/.local/bin/opad-clip}"
-  CLIP_SCRIPT_URL="${OPAD_PAIR_CLIP_SCRIPT_URL:-https://raw.githubusercontent.com/0xkaitou/opad/main/tools/opad-clip/opad-clip}"
+  CLIP_SCRIPT_URL="${OPAD_PAIR_CLIP_SCRIPT_URL:-https://raw.githubusercontent.com/itskaitou/opad/main/tools/opad-clip/opad-clip}"
 
   # Ensure opad-clip exists locally in user-space (~/.local/bin/opad-clip).
   if [ ! -x "$CLIP_BIN" ]; then

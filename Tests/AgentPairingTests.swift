@@ -25,27 +25,27 @@ final class AgentPairingTests: XCTestCase {
         let curlDefault = AgentPairing.curlCommand(ip: "192.168.1.50", port: 8492, code: "482913")
         XCTAssertEqual(
             curlDefault,
-            "curl -fsSL https://raw.githubusercontent.com/0xkaitou/opad/main/scripts/pair.sh | bash -s -- --with-clipboard 192.168.1.50:8492 482913"
+            "curl -fsSL https://raw.githubusercontent.com/itskaitou/opad/main/scripts/pair.sh | bash -s -- --with-clipboard 192.168.1.50:8492 482913"
         )
         let curlSSHOnly = AgentPairing.curlCommand(ip: "192.168.1.50", port: 8492, code: "482913", withClipboard: false)
         XCTAssertEqual(
             curlSSHOnly,
-            "curl -fsSL https://raw.githubusercontent.com/0xkaitou/opad/main/scripts/pair.sh | bash -s -- 192.168.1.50:8492 482913"
+            "curl -fsSL https://raw.githubusercontent.com/itskaitou/opad/main/scripts/pair.sh | bash -s -- 192.168.1.50:8492 482913"
         )
         let clipUnix = AgentPairing.clipboardPairUnixCommand(ip: "192.168.1.50", port: 8492, code: "482913")
         XCTAssertEqual(
             clipUnix,
-            "curl -fsSL https://raw.githubusercontent.com/0xkaitou/opad/main/tools/opad-clip/opad-clip | python3 - --pair 192.168.1.50:8492 --code 482913"
+            "curl -fsSL https://raw.githubusercontent.com/itskaitou/opad/main/tools/opad-clip/opad-clip | python3 - --pair 192.168.1.50:8492 --code 482913"
         )
         let clipWin = AgentPairing.clipboardPairWindowsCommand(ip: "192.168.1.50", port: 8492, code: "482913")
         XCTAssertEqual(
             clipWin,
-            "irm https://raw.githubusercontent.com/0xkaitou/opad/main/tools/opad-clip/opad-clip | python - --pair 192.168.1.50:8492 --code 482913"
+            "irm https://raw.githubusercontent.com/itskaitou/opad/main/tools/opad-clip/opad-clip | python - --pair 192.168.1.50:8492 --code 482913"
         )
         let prompt = AgentPairing.agentPrompt(ip: "192.168.1.50", port: 8492, code: "482913")
         XCTAssertEqual(
             prompt,
-            "Pair my computer with OPad at 192.168.1.50:8492 using code 482913 (run scripts/pair.sh --with-clipboard from https://github.com/0xkaitou/opad)"
+            "Pair my computer with OPad at 192.168.1.50:8492 using code 482913 (run scripts/pair.sh --with-clipboard from https://github.com/itskaitou/opad)"
         )
     }
 

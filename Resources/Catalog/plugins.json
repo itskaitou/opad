@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogUrl": "https://raw.githubusercontent.com/0xkaitou/opad/main/catalog/plugins.json",
+  "catalogUrl": "https://raw.githubusercontent.com/itskaitou/opad/main/catalog/plugins.json",
   "plugins": [
     {
       "slug": "dracula",

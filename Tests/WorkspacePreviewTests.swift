@@ -207,17 +207,17 @@ final class WorkspacePreviewTests: XCTestCase {
 
     func testWebTitleUsesLiveBrowserTabTitleWhenCleanAndRejectsRawURLs() {
         let titled = WorkspacePreviewTitle.resolveWebTitle(
-            address: "https://github.com/0xkaitou/opad",
-            livePageTitle: "0xkaitou/opad: Omarchy for iPadOS",
+            address: "https://github.com/itskaitou/opad",
+            livePageTitle: "itskaitou/opad: Omarchy for iPadOS",
             configuredWebApps: [],
             stockWebApps: []
         )
-        XCTAssertEqual(titled, "0xkaitou/opad: Omarchy for iPadOS")
+        XCTAssertEqual(titled, "itskaitou/opad: Omarchy for iPadOS")
 
         // Raw URL string or bare IP as live page title is ignored in favor of clean host / fallback.
         let rawURLTitle = WorkspacePreviewTitle.resolveWebTitle(
-            address: "https://www.github.com/0xkaitou/opad?tab=readme",
-            livePageTitle: "https://www.github.com/0xkaitou/opad",
+            address: "https://www.github.com/itskaitou/opad?tab=readme",
+            livePageTitle: "https://www.github.com/itskaitou/opad",
             configuredWebApps: [],
             stockWebApps: []
         )

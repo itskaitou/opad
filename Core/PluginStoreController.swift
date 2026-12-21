@@ -40,8 +40,8 @@ enum PluginStoreCategory: String, CaseIterable, Identifiable {
 /// Rust `opad-core` (UniFFI), and applies lossless 1-tap installs/removals to `omarchy-pad.json`
 /// and `Documents/Themes/<slug>/colors.toml`.
 @MainActor final class PluginStoreController: ObservableObject {
-    nonisolated static let defaultCatalogURL = URL(string: "https://raw.githubusercontent.com/0xkaitou/opad/main/catalog/plugins.json")!
-    nonisolated static let submitPRFooter = "Submit your plugin via PR → github.com/0xkaitou/opad"
+    nonisolated static let defaultCatalogURL = URL(string: "https://raw.githubusercontent.com/itskaitou/opad/main/catalog/plugins.json")!
+    nonisolated static let submitPRFooter = "Submit your plugin via PR → github.com/itskaitou/opad"
 
     @Published private(set) var plugins: [PluginManifest] = []
     @Published private(set) var installedSlugs: Set<String> = []

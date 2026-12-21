@@ -141,7 +141,7 @@ import UIKit
         ]
         wm.desk.active = 0
         wm.open(.web, "http://100.64.0.10:5875/topic/handoffs", webApp: true)
-        wm.open(.web, "https://www.github.com/0xkaitou/opad?tab=code")
+        wm.open(.web, "https://www.github.com/itskaitou/opad?tab=code")
         wm.open(.web, "http://192.168.1.50:8080/internal", webApp: true)
 
         let tiles = wm.desk.spaces[0].root?.tiles ?? []

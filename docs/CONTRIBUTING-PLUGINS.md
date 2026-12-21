@@ -5,7 +5,7 @@ Anyone can publish a **Theme**, **Waybar Host Widget**, or **Web App** with a si
 
 ## 1-File PR: Themes, Widgets & Web Apps
 
-1. Fork `0xkaitou/opad` and edit `catalog/plugins.json`.
+1. Fork `itskaitou/opad` and edit `catalog/plugins.json`.
 2. Copy `catalog/plugins.json` to `Resources/Catalog/plugins.json` so offline builds carry the updated catalog too.
 3. Add a new object to the `plugins` array following the schema below.
 4. Validate locally with `cargo test` inside `shared/opad-core/`:

@@ -107,8 +107,8 @@ data class RawHttpResponse(
 
 object AgentPairingProtocol {
     const val DEFAULT_PORT = 8492
-    const val SCRIPT_URL = "https://raw.githubusercontent.com/0xkaitou/opad/main/scripts/pair.sh"
-    const val REPO_URL = "https://github.com/0xkaitou/opad"
+    const val SCRIPT_URL = "https://raw.githubusercontent.com/itskaitou/opad/main/scripts/pair.sh"
+    const val REPO_URL = "https://github.com/itskaitou/opad"
 
     private val rng = SecureRandom()
     private val userRegex = Regex("^[a-zA-Z0-9_.-]{1,64}$")

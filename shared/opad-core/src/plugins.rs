@@ -791,7 +791,7 @@ color15 = "#ffffff"
     fn parses_catalog_and_rejects_duplicates_and_bad_schema() {
         let catalog_json = serde_json::json!({
             "schemaVersion": 1,
-            "catalogUrl": "https://raw.githubusercontent.com/0xkaitou/opad/main/catalog/plugins.json",
+            "catalogUrl": "https://raw.githubusercontent.com/itskaitou/opad/main/catalog/plugins.json",
             "plugins": [
                 serde_json::from_str::<Value>(&sample_theme_manifest_json()).unwrap(),
                 serde_json::from_str::<Value>(&sample_widget_manifest_json()).unwrap(),

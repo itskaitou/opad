@@ -823,7 +823,7 @@ struct GameStreamHandshake: Equatable, Sendable {
 }
 
 enum GameStreamLaunch {
-    static let installCommand = "mkdir -p ~/.local/bin && curl -fsSL https://raw.githubusercontent.com/0xkaitou/opad/main/tools/opad-stream-host/opad-stream-host -o ~/.local/bin/opad-stream-host && chmod 755 ~/.local/bin/opad-stream-host"
+    static let installCommand = "mkdir -p ~/.local/bin && curl -fsSL https://raw.githubusercontent.com/itskaitou/opad/main/tools/opad-stream-host/opad-stream-host -o ~/.local/bin/opad-stream-host && chmod 755 ~/.local/bin/opad-stream-host"
 
     /// Builds the remote SSH check + launch command for `opad-stream-host`.
     /// Always prepends `$HOME/.local/bin` to `$PATH` so non-interactive SSH shells find user-space installs.

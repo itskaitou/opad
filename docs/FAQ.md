@@ -6,7 +6,7 @@ Short answers to common questions. For setup, see [skills/opad-setup/SKILL.md](.
 
 ### Do I need a paid Apple Developer account?
 
-No. A free Apple ID installs OPad, either from `OPad-v0.1.1.ipa` in [Releases](https://github.com/0xkaitou/opad/releases) through AltStore or SideStore, or by building the `OPad` scheme in Xcode.
+No. A free Apple ID installs OPad, either from `OPad-v0.1.1.ipa` in [Releases](https://github.com/itskaitou/opad/releases) through AltStore or SideStore, or by building the `OPad` scheme in Xcode.
 
 | | Free Apple ID | Paid Apple Developer account |
 |---|---|---|

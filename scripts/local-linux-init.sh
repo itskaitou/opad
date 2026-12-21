@@ -5,7 +5,7 @@
 # ~/.ssh/authorized_keys (0700/0600), and pairs 127.0.0.1:<port> back to OPad with zero forms.
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/0xkaitou/opad/main/scripts/local-linux-init.sh | sh -s -- <target>:<pairing-port> <6-digit-code> [ssh-port]
+#   curl -fsSL https://raw.githubusercontent.com/itskaitou/opad/main/scripts/local-linux-init.sh | sh -s -- <target>:<pairing-port> <6-digit-code> [ssh-port]
 set -eu
 
 if [ "$#" -lt 2 ]; then

@@ -9,7 +9,7 @@ Works with any coding agent that can run shell commands (Claude Code, Codex, Gem
 
 ## No Mac? Use SideStore or AltStore
 
-Building OPad needs a Mac with Xcode. Without one, skip steps 2 and 3: download `OPad-v0.2.3.ipa` from [Releases](https://github.com/0xkaitou/opad/releases) and have the user install it with SideStore or AltStore and a free Apple ID (human step). A free Apple ID's signature lasts 7 days, so SideStore or AltStore must refresh it.
+Building OPad needs a Mac with Xcode. Without one, skip steps 2 and 3: download `OPad-v0.2.3.ipa` from [Releases](https://github.com/itskaitou/opad/releases) and have the user install it with SideStore or AltStore and a free Apple ID (human step). A free Apple ID's signature lasts 7 days, so SideStore or AltStore must refresh it.
 
 For zero-form wireless pairing (no USB-C required after install), have the user open Terminal in OPad and press Enter on **SSH Host & Agent** in the Setup TUI, then run `scripts/pair.sh <ipad-ip>:<port> <code>` on their Mac or Linux machine (it fetches OPad's ephemeral Ed25519 key over `:8492`, appends it idempotently to `~/.ssh/authorized_keys`, and sends the host details so the user confirms with one Enter press on the iPad). USB-C seeding (`seed-ssh.sh` and `screen-ipad.sh`) also still works from Linux via pymobiledevice3.
 

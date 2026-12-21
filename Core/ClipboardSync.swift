@@ -165,7 +165,7 @@ struct ClipboardSyncClient: Sendable {
 /// Pure Swift (no UIKit) so endpoint normalization, copyable commands, and secret-free summaries are unit-tested.
 enum UniversalClipboardCompanion {
     static let defaultPort = 8480
-    static let scriptURL = "https://raw.githubusercontent.com/0xkaitou/opad/main/tools/opad-clip/opad-clip"
+    static let scriptURL = "https://raw.githubusercontent.com/itskaitou/opad/main/tools/opad-clip/opad-clip"
     /// 1-line copyable companion command for macOS and Linux.
     static let unixCommand = "curl -fsSL \(scriptURL) | python3 -"
     /// 1-line copyable companion command for Windows PowerShell.

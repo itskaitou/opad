@@ -134,7 +134,7 @@ enum LocalLinuxCompanion: String, CaseIterable, Identifiable, Equatable, Sendabl
         sshPort: UInt16? = nil
     ) -> String {
         let port = sshPort ?? companion.defaultPort
-        return "curl -fsSL https://raw.githubusercontent.com/0xkaitou/opad/main/scripts/local-linux-init.sh | sh -s -- \(companion.pairingHostFromGuest):\(pairingPort) \(pairingCode) \(port)"
+        return "curl -fsSL https://raw.githubusercontent.com/itskaitou/opad/main/scripts/local-linux-init.sh | sh -s -- \(companion.pairingHostFromGuest):\(pairingPort) \(pairingCode) \(port)"
     }
 
     /// Builds a clean `Host` entry targeting `127.0.0.1:<port>` (never Tailscale).

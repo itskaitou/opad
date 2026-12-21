@@ -814,7 +814,7 @@ private fun PluginStoreModal(shell: ShellState, theme: LoadedTheme) {
                 .padding(horizontal = 12.dp, vertical = 6.dp),
         ) {
             CenteredMonoText(
-                text = "Submit your plugin via PR → github.com/0xkaitou/opad",
+                text = "Submit your plugin via PR → github.com/itskaitou/opad",
                 color = theme.fgMuted,
                 fontFamily = shell.fontFamily,
                 fontSize = 10.sp,

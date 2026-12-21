@@ -6,8 +6,8 @@ import Foundation
 enum AgentPairing {
     static let defaultPort: UInt16 = 8492
     static let timeoutSeconds: TimeInterval = 300
-    static let scriptURL = "https://raw.githubusercontent.com/0xkaitou/opad/main/scripts/pair.sh"
-    static let repoURL = "https://github.com/0xkaitou/opad"
+    static let scriptURL = "https://raw.githubusercontent.com/itskaitou/opad/main/scripts/pair.sh"
+    static let repoURL = "https://github.com/itskaitou/opad"
 
     struct LocalAddresses: Equatable, Sendable {
         var lanIP: String?

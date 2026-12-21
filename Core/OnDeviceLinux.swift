@@ -48,7 +48,7 @@ enum OnDeviceLinux {
 
     static let defaultReleaseTag = "on-device-linux-v3"
     static let latestBundleVersion = "0.3.0"
-    static let defaultManifestURLString = "https://github.com/0xkaitou/opad/releases/download/\(defaultReleaseTag)/manifest.json"
+    static let defaultManifestURLString = "https://github.com/itskaitou/opad/releases/download/\(defaultReleaseTag)/manifest.json"
 
     /// Returns `true` when an installed bundle's version string is older than `latestBundleVersion`
     /// (or missing, as in v0.1 bundles), so the UI can offer a one-tap update without breaking existing installs.

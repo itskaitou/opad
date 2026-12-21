@@ -219,7 +219,7 @@ enum DemoShell {
     /// A ready-to-paste prompt for a coding agent on the user's own computer. Generic: no names, hosts or addresses.
     static let agentPrompt = """
     I'm setting up OPad, an Omarchy-style iPad shell that works over SSH \
-    (https://github.com/0xkaitou/opad). Please:
+    (https://github.com/itskaitou/opad). Please:
     1. Make sure an SSH server is running on this machine, and tell me its hostname, its LAN address \
     (and its Tailscale 100.x address if Tailscale is installed) and my username.
     2. If my iPad isn't connected yet, tell me how to add its SSH public key to ~/.ssh/authorized_keys \

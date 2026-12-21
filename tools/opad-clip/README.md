@@ -6,12 +6,12 @@
 
 **macOS / Linux:**
 ```bash
-curl -fsSL https://raw.githubusercontent.com/0xkaitou/opad/main/tools/opad-clip/opad-clip | python3 -
+curl -fsSL https://raw.githubusercontent.com/itskaitou/opad/main/tools/opad-clip/opad-clip | python3 -
 ```
 
 **Windows (PowerShell):**
 ```powershell
-irm https://raw.githubusercontent.com/0xkaitou/opad/main/tools/opad-clip/opad-clip | python -
+irm https://raw.githubusercontent.com/itskaitou/opad/main/tools/opad-clip/opad-clip | python -
 ```
 
 On first launch, `opad-clip` generates a random bearer token, saves it to `~/.config/opad-clip/token` (`0600`), and prints the endpoint URL + token once. Enter both in **OPad -> Settings (`Option + ,`) -> Universal Clipboard**.

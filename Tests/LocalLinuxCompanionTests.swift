@@ -27,7 +27,7 @@ final class LocalLinuxCompanionTests: XCTestCase {
         )
         XCTAssertEqual(
             kernCmd,
-            "curl -fsSL https://raw.githubusercontent.com/0xkaitou/opad/main/scripts/local-linux-init.sh | sh -s -- 10.0.2.2:8492 482913 2222"
+            "curl -fsSL https://raw.githubusercontent.com/itskaitou/opad/main/scripts/local-linux-init.sh | sh -s -- 10.0.2.2:8492 482913 2222"
         )
 
         let ishCmd = LocalLinuxCompanion.buildBootstrapCommand(

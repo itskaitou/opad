@@ -27,7 +27,7 @@ patterns = ["TelemetryClient", "TelemetryModel", "TelemetryDiff", "TelemetryConf
 if os.path.isfile(private):
     patterns += [line.strip() for line in open(private, encoding="utf-8") if line.strip() and not line.startswith("#")]
 # Words that merely contain a pattern: a country in the emoji names, the public repo's owner.
-allowed = ["somali", "0xkaitou"]
+allowed = ["somali", "itskaitou"]
 
 rx = re.compile("|".join(re.escape(p) for p in patterns), re.I)
 allow = re.compile("|".join(re.escape(a) for a in allowed), re.I)

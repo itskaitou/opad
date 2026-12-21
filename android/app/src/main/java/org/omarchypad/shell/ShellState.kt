@@ -862,7 +862,7 @@ class ShellState(
         scope.launch {
             val remote = withContext(Dispatchers.IO) {
                 runCatching {
-                    val conn = URL("https://raw.githubusercontent.com/0xkaitou/opad/main/catalog/plugins.json")
+                    val conn = URL("https://raw.githubusercontent.com/itskaitou/opad/main/catalog/plugins.json")
                         .openConnection() as HttpURLConnection
                     conn.connectTimeout = 5000
                     conn.readTimeout = 8000
