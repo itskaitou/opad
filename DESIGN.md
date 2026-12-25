@@ -130,6 +130,7 @@ Animation table (upstream leaf -> OPad meaning):
 Content-level changes that stock Omarchy does not animate stay at **0 ms**: theme change, typing, command-palette list selection and scrolling, Waybar pill/hover/pressed states, text and status updates, workspace pill state, step changes in onboarding, tool changes in the Pencil tile.
 
 Rules:
+- **Wallpaper intros.** A wallpaper with an `intros/<wallpaper>.mp4` beside it (or in the theme's own `intros/`) plays that clip once, muted, when it arrives: the old wallpaper fades off it over 420 ms, and at the last frame the clip fades into the still over 420 ms. Clip and still share one scale and crop and nothing moves at the handoff, so a clip whose shape is not the still's (0.5% tolerance) is never played. It plays on a wallpaper or theme change and at launch once the boot cover and lock are gone, never on later unlocks, and the player is released as soon as the fade ends. OPad ships no clips of its own (the four Pistachio ones were removed 2026-12-24). Sync Themes pulls a host theme's clips with its wallpapers, and removes the ones it pulled once the host no longer has them. Reduce Motion / `animations.enabled` off: straight to the still.
 - Setting `animations.enabled` (default on) mirrors stock `omarchy-toggle-animations`; when off, every row above becomes 0 ms. iPadOS Reduce Motion forces it off.
 - Animations are interruptible: re-triggering retargets from the current value.
 - Animate only `opacity` and `transform` for appear/disappear, and the frame (`position`/`size`) for `windows`; nothing else.
@@ -210,9 +211,11 @@ Leader is **Option (Alt)**, chosen because it never collides with iPadOS system 
 | Option+Ctrl+N (or Option+N) | Wi-Fi modal |
 | Option+Ctrl+L | Lock screen |
 | Option+Ctrl+V | Clipboard history |
+| Option+Ctrl+A | Attach a file to the focused web page or terminal |
 | Option+Shift+Space | Show or hide the bar |
 | Option+, | Settings / Hosts |
 | Option+U | Toggle tile headers on/off (default off; see 5.1) |
+| Option+D, or three fingers on the trackpad in Guided Access | Liftoff: every workspace side by side with its live windows (click, drag to a workspace or +, type to find, 1-0, Esc) |
 | Option+K (or Option+Shift+/) | Show keybinding cheat sheet |
 | Esc | Dismiss any modal |
 

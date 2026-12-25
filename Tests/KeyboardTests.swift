@@ -15,6 +15,9 @@ final class KeyboardTests: XCTestCase {
         XCTAssertEqual(action(.keyboardJ), "togglesplit")
         XCTAssertEqual(action(.keyboardK), "Keybindings")
         XCTAssertEqual(action(.keyboardT, [.alternate, .control]), "Themes")
+        XCTAssertEqual(action(.keyboardSpacebar, [.alternate, .shift, .control]), "Themes")
+        XCTAssertEqual(action(.keyboardW, [.alternate, .control]), "Backgrounds")
+        XCTAssertEqual(action(.keyboardSpacebar, [.alternate, .control]), "Backgrounds")
         XCTAssertEqual(action(.keyboardL, [.alternate, .control]), "lock")
         XCTAssertEqual(action(.keyboardV, [.alternate, .control]), "Clipboard")
         XCTAssertEqual(action(.keyboardM), "minimize")
@@ -35,11 +38,13 @@ final class KeyboardTests: XCTestCase {
             XCTAssertEqual(action(arrow, [.alternate, .control]), "resize-" + dir)
             XCTAssertEqual(action(arrow, [.alternate, .control, .shift]), "resize-fine-" + dir)
         }
-        // The old vim-key focus, swap and resize chords and the moved chords are gone.
-        for code: UIKeyboardHIDUsage in [.keyboardH, .keyboardJ, .keyboardK, .keyboardL] {
+        // The old vim-key focus, swap and resize chords and the moved chords are gone (Opt+Shift+L is layout-prev).
+        for code: UIKeyboardHIDUsage in [.keyboardH, .keyboardJ, .keyboardK] {
             XCTAssertNil(action(code, [.alternate, .shift]))
             XCTAssertNil(action(code, [.alternate, .control, .shift]))
         }
+        XCTAssertEqual(action(.keyboardL, [.alternate, .shift]), "layout-prev")
+        XCTAssertNil(action(.keyboardL, [.alternate, .control, .shift]))
         XCTAssertNil(action(.keyboardH))
         XCTAssertNil(action(.keyboardQ, [.alternate, .control]))
         XCTAssertNil(action(.keyboardV, [.alternate, .shift]))
@@ -49,6 +54,7 @@ final class KeyboardTests: XCTestCase {
         let catalog = Dictionary(KeybindingsCatalog.entries(leader: .option).map { ($0.action, $0.shortcut) }, uniquingKeysWith: { a, _ in a })
         XCTAssertEqual(catalog["Keybindings"], "⌥ K / ⌥ ⇧ /")
         XCTAssertEqual(catalog["Themes"], "⌥ ⌃ T")
+        XCTAssertEqual(catalog["Backgrounds"], "⌥ ⌃ W / ⌥ ⌃ Space")
         XCTAssertEqual(catalog["notes"], "⌥ ⇧ W")
         XCTAssertEqual(catalog["AppGrid"], "⌥ A")
         XCTAssertEqual(catalog["toggle-bar"], "⌥ ⇧ Space")
@@ -415,5 +421,158 @@ final class KeyboardTests: XCTestCase {
         XCTAssertTrue(m.holdTimerFired(for: .keyboardLeftControl)); _ = m.takePushToTalkEvent()
         _ = m.handleKeyEvent(code: .keyboardLeftControl, pressed: false, at: 3.0, activeHotkey: .controlTap, otherModifiersHeld: false)
         XCTAssertEqual(m.takePushToTalkEvent(), .stop)
+    }
+
+    func testRightOptionVolumeShortcuts() {
+        // Right Option + = / + / - adjust volume regardless of WMLeader.
+        XCTAssertEqual(VolumeShortcut.action(code: .keyboardEqualSign, flags: .alternate, rightOption: true), "volume-up")
+        XCTAssertEqual(VolumeShortcut.action(code: .keyboardEqualSign, flags: [.alternate, .shift], rightOption: true), "volume-up")
+        XCTAssertEqual(VolumeShortcut.action(code: .keypadPlus, flags: .alternate, rightOption: true), "volume-up")
+        XCTAssertEqual(VolumeShortcut.action(code: .keyboardHyphen, flags: .alternate, rightOption: true), "volume-down")
+        XCTAssertEqual(VolumeShortcut.action(code: .keypadHyphen, flags: .alternate, rightOption: true), "volume-down")
+
+        // Left Option (rightOption == false) stays free for pixel resize.
+        XCTAssertNil(VolumeShortcut.action(code: .keyboardEqualSign, flags: .alternate, rightOption: false))
+        XCTAssertNil(VolumeShortcut.action(code: .keyboardHyphen, flags: .alternate, rightOption: false))
+
+        // Extra modifiers (Ctrl/Cmd) do not hijack coarse resize or zoom.
+        XCTAssertNil(VolumeShortcut.action(code: .keyboardEqualSign, flags: [.alternate, .control], rightOption: true))
+        XCTAssertNil(VolumeShortcut.action(code: .keyboardHyphen, flags: [.alternate, .control], rightOption: true))
+        XCTAssertNil(VolumeShortcut.action(code: .keyboardEqualSign, flags: [.alternate, .command], rightOption: true))
+
+        // Keybindings cheat-sheet exposes both actions.
+        let catalog = KeybindingsCatalog.entries(leader: .option)
+        XCTAssertEqual(catalog.first(where: { $0.action == "volume-up" })?.shortcut, "⌥R = / +")
+        XCTAssertEqual(catalog.first(where: { $0.action == "volume-down" })?.shortcut, "⌥R -")
+    }
+
+    func testRightOptionBrightnessShortcuts() {
+        // Right Option + [ / ] adjust screen brightness regardless of WMLeader.
+        XCTAssertEqual(BrightnessShortcut.action(code: .keyboardOpenBracket, flags: .alternate, rightOption: true), "brightness-down")
+        XCTAssertEqual(BrightnessShortcut.action(code: .keyboardCloseBracket, flags: .alternate, rightOption: true), "brightness-up")
+
+        // Left Option (rightOption == false) stays free for cycling focus.
+        XCTAssertNil(BrightnessShortcut.action(code: .keyboardOpenBracket, flags: .alternate, rightOption: false))
+        XCTAssertNil(BrightnessShortcut.action(code: .keyboardCloseBracket, flags: .alternate, rightOption: false))
+
+        // Extra modifiers do not trigger brightness.
+        XCTAssertNil(BrightnessShortcut.action(code: .keyboardOpenBracket, flags: [.alternate, .shift], rightOption: true))
+        XCTAssertNil(BrightnessShortcut.action(code: .keyboardCloseBracket, flags: [.alternate, .control], rightOption: true))
+
+        // Pure stepping & clamping on the 5 % grid.
+        XCTAssertEqual(ScreenBrightness.stepped(0.50, by: 1), 0.55, accuracy: 0.0001)
+        XCTAssertEqual(ScreenBrightness.stepped(0.50, by: -1), 0.45, accuracy: 0.0001)
+        XCTAssertEqual(ScreenBrightness.stepped(0.98, by: 1), 1.0, accuracy: 0.0001)
+        XCTAssertEqual(ScreenBrightness.stepped(0.02, by: -1), 0.0, accuracy: 0.0001)
+        XCTAssertEqual(ScreenBrightness.osd(brightness: 0.75), .brightness(percent: 75))
+
+        // Keybindings cheat-sheet exposes both actions.
+        let catalog = KeybindingsCatalog.entries(leader: .option)
+        XCTAssertEqual(catalog.first(where: { $0.action == "brightness-down" })?.shortcut, "⌥R [")
+        XCTAssertEqual(catalog.first(where: { $0.action == "brightness-up" })?.shortcut, "⌥R ]")
+    }
+
+    func testRuntimeCustomKeybindingsParseMatchAndCatalog() throws {
+        // Parse various chord spellings + canonicalize.
+        let rPlus = try XCTUnwrap(KeyChordSpec.parse("rightOpt++"))
+        XCTAssertTrue(rPlus.matches(code: .keyboardEqualSign, flags: .alternate, rightOption: true, leader: .option))
+        XCTAssertTrue(rPlus.matches(code: .keyboardEqualSign, flags: [.alternate, .shift], rightOption: true, leader: .option))
+        XCTAssertTrue(rPlus.matches(code: .keypadPlus, flags: .alternate, rightOption: true, leader: .option))
+        XCTAssertFalse(rPlus.matches(code: .keyboardEqualSign, flags: .alternate, rightOption: false, leader: .option))
+
+        let rMute = try XCTUnwrap(KeyChordSpec.parse("rightOpt+m"))
+        XCTAssertEqual(rMute.canonical, "rightOpt+m")
+        XCTAssertEqual(rMute.displayShortcut(), "⌥R M")
+
+        let lMinus = try XCTUnwrap(KeyChordSpec.parse("leftOpt+-"))
+        XCTAssertTrue(lMinus.matches(code: .keyboardHyphen, flags: .alternate, rightOption: false, leader: .option))
+        XCTAssertFalse(lMinus.matches(code: .keyboardHyphen, flags: .alternate, rightOption: true, leader: .option))
+
+        // Live hardware press capture preserves Right Option vs Option.
+        let capturedRight = try XCTUnwrap(KeyChordSpec.from(code: .keyboardOpenBracket, flags: .alternate, rightOption: true))
+        XCTAssertEqual(capturedRight.canonical, "rightOpt+[")
+        let capturedLeft = try XCTUnwrap(KeyChordSpec.from(code: .keyboardOpenBracket, flags: .alternate, rightOption: false))
+        XCTAssertEqual(capturedLeft.canonical, "opt+[")
+
+        // JSON decode/encode supports string, object with repeat, and null unbind.
+        let rawJSON = #"""
+        {
+          "keybindings": {
+            "rightOpt+m": "volume-mute",
+            "rightOpt+p": { "action": "ssh:my-host:tv pause", "repeat": false },
+            "opt+w": null,
+            "opt+[": "cycle-prev",
+            "rightOpt+[": { "action": "brightness-down", "repeat": true }
+          }
+        }
+        """#
+        let cfg = try JSONDecoder().decode(Config.self, from: Data(rawJSON.utf8))
+        let map = CustomKeybindingMap(cfg.keybindings ?? [:])
+
+        // Specificity: rightOpt+[ beats opt+[ when Right Option is held.
+        XCTAssertEqual(
+            map.match(code: .keyboardOpenBracket, flags: .alternate, rightOption: true, leader: .option),
+            .action("brightness-down", repeats: true)
+        )
+        XCTAssertEqual(
+            map.match(code: .keyboardOpenBracket, flags: .alternate, rightOption: false, leader: .option),
+            .action("cycle-prev", repeats: false)
+        )
+        // Explicit unbind returns .unbind so stock chord is blocked.
+        XCTAssertEqual(
+            map.match(code: .keyboardW, flags: .alternate, rightOption: false, leader: .option),
+            .unbind
+        )
+        // Custom string action matches.
+        XCTAssertEqual(
+            map.match(code: .keyboardM, flags: .alternate, rightOption: true, leader: .option),
+            .action("volume-mute", repeats: false)
+        )
+        XCTAssertEqual(
+            map.match(code: .keyboardP, flags: .alternate, rightOption: true, leader: .option),
+            .action("ssh:my-host:tv pause", repeats: false)
+        )
+
+        // Catalog overlays custom shortcuts & adds Custom category for ssh: actions.
+        let entries = KeybindingsCatalog.entries(leader: .option, customBindings: cfg.keybindings ?? [:])
+        let muteEntry = try XCTUnwrap(entries.first { $0.action == "volume-mute" })
+        XCTAssertEqual(muteEntry.shortcut, "⌥R M")
+        XCTAssertTrue(muteEntry.isCustom)
+        let sshEntry = try XCTUnwrap(entries.first { $0.action == "ssh:my-host:tv pause" })
+        XCTAssertEqual(sshEntry.category, .custom)
+        XCTAssertEqual(sshEntry.shortcut, "⌥R P")
+
+        // Round-trip encode/decode preserves null unbinds and repeat flags.
+        let roundTrip = try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(cfg))
+        XCTAssertEqual(roundTrip.keybindings, cfg.keybindings)
+    }
+
+    func testControlAPIKeybindingsRouteParsing() {
+        XCTAssertEqual(ControlRoute.find("/v1/keybindings"), .keybindings)
+        XCTAssertEqual(ControlRoute.keybindings.access(for: "GET"), .read)
+        XCTAssertEqual(ControlRoute.keybindings.access(for: "POST"), .drive)
+
+        if case .success(.getKeybindings) = ControlAction.parse(.keybindings, method: "GET", query: "", body: Data()) {
+            // ok
+        } else {
+            XCTFail("expected getKeybindings")
+        }
+
+        let setBody = Data(#"{"op":"set","chord":"rightOpt+m","action":"volume-mute","repeat":false}"#.utf8)
+        if case let .success(.mutateKeybindings(m)) = ControlAction.parse(.keybindings, method: "POST", query: "", body: setBody) {
+            XCTAssertEqual(m.op, .set)
+            XCTAssertEqual(m.chord, "rightOpt+m")
+            XCTAssertEqual(m.action, "volume-mute")
+            XCTAssertEqual(m.repeats, false)
+        } else {
+            XCTFail("expected mutateKeybindings set")
+        }
+
+        let badBody = Data(#"{"op":"set","chord":"bogusMod+z","action":"volume-mute"}"#.utf8)
+        if case .failure = ControlAction.parse(.keybindings, method: "POST", query: "", body: badBody) {
+            // ok
+        } else {
+            XCTFail("expected invalid chord failure")
+        }
     }
 }

@@ -97,7 +97,7 @@ final class BrowserShieldTests: XCTestCase {
         XCTAssertEqual(BrowserShield.popup(url: URL(string: "https://popads.net/x"), opener: page, userGesture: true, allowedHosts: ["popads.net"]), .block(.adNetwork))
 
         // Exempt (local/tailnet) openers allow normal web links on user gesture, still block popup ad networks.
-        let tailnet = URL(string: "https://messages.tail56d7f9.ts.net/")
+        let tailnet = URL(string: "https://messages.tail1234.ts.net/")
         XCTAssertEqual(BrowserShield.popup(url: ig, opener: tailnet, userGesture: true, openerExempt: true), .allow)
         XCTAssertEqual(BrowserShield.popup(url: ig, opener: tailnet, userGesture: false, openerExempt: true), .block(.scriptedPopup))
         XCTAssertEqual(BrowserShield.popup(url: URL(string: "https://popads.net/x"), opener: tailnet, userGesture: true, openerExempt: true), .block(.adNetwork))

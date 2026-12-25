@@ -460,4 +460,8 @@ enum DictationStandbyPolicy {
     /// A dictation key-down may cold-start a closed microphone only with Instant dictation on: it is often a chord
     /// (Ctrl+C), and the orange dot must not flash for one. A warm standby is used either way.
     static func primeMayOpenMic(instant: Bool) -> Bool { instant }
+    /// How long a brief loss of focus leaves the warm mic open. Going to the background closes it at once.
+    static let resignGrace: TimeInterval = 2
+    /// Whether the idle timeout leaves the mic open: with Instant dictation on, while another app is playing audio.
+    static func staysWarmWhenIdle(instant: Bool, otherAudioPlaying: Bool) -> Bool { instant && otherAudioPlaying }
 }

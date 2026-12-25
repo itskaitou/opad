@@ -149,7 +149,7 @@ final class FirstRunEdgeCaseTests: XCTestCase {
             var config = Config()
             config.workspaces = workspaces
             let desk = Desktop(config: config)
-            XCTAssertEqual(desk.spaces.count, 9)
+            XCTAssertEqual(desk.spaces.count, 10)
             for space in desk.spaces { XCTAssertLessThanOrEqual(space.root?.tiles.count ?? 0, 8) }
         }
     }
@@ -160,9 +160,9 @@ final class FirstRunEdgeCaseTests: XCTestCase {
         for junk in ["", "{", "{\"spaces\":[]}", "null"] {
             try junk.write(to: file, atomically: true, encoding: .utf8)
             let desk = Desktop.restore(from: file, config: Config())
-            XCTAssertEqual(desk.spaces.count, 9)
+            XCTAssertEqual(desk.spaces.count, 10)
         }
-        XCTAssertEqual(Desktop.restore(from: dir.appendingPathComponent("missing.json"), config: Config()).spaces.count, 9)
+        XCTAssertEqual(Desktop.restore(from: dir.appendingPathComponent("missing.json"), config: Config()).spaces.count, 10)
     }
 
     // MARK: Hostless actions
@@ -262,6 +262,8 @@ final class FirstRunEdgeCaseTests: XCTestCase {
         XCTAssertEqual(byAction["minimize"], "⌥ M")
         XCTAssertEqual(byAction["unminimize"], "⌥ ⇧ M")
         XCTAssertEqual(byAction["gui-app"], "⌥ G")
+        XCTAssertEqual(byAction["media-play-pause"], "⌥ P")
+        XCTAssertEqual(byAction["pencil"], "⌥ ⌃ P")
     }
 
     // MARK: WM state machine

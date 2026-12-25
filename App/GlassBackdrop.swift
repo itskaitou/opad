@@ -17,6 +17,7 @@ struct GlassBackdrop: View {
     @State private var blurredImage: CGImage?
 
     var body: some View {
+        let targetSize = WallpaperImageCache.quantizedTargetSize(for: shellSize, scale: scale)
         let pixels = WallpaperImageCache.quantizedPixels(for: shellSize, scale: scale)
         let radiusKey = Int((max(0, radius) * 2).rounded())
         GeometryReader { local in
@@ -45,7 +46,7 @@ struct GlassBackdrop: View {
         .onReceive(NotificationCenter.default.publisher(for: WallpaperCycler.changedNotification)) { event in
             if let id = event.object as? String, id == theme.id { reload += 1 }
         }
-        .task(id: "\(theme.id)-\(pixels)-\(radiusKey)-\(reload)") {
+        .task(id: "\(theme.id)-\(Int(targetSize.width))x\(Int(targetSize.height))-\(radiusKey)-\(reload)") {
             let id = theme.id
             let storageID = theme.hostStorageID
             let hostDir = Theme.hostDirectory
@@ -62,7 +63,8 @@ struct GlassBackdrop: View {
                     documents: root,
                     bundleURL: bundleURL,
                     selectedIndex: selectedIndex,
-                    maxPixels: pixels
+                    maxPixels: pixels,
+                    targetPixelSize: targetSize
                 ) else {
                     return nil
                 }

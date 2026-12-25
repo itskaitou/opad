@@ -1,7 +1,9 @@
+import AVFoundation
 import SwiftUI
 import UIKit
 import GameController
 import Combine
+import Citadel
 import SwiftTerm
 import WebKit
 
@@ -37,7 +39,39 @@ struct TileContext: Equatable {
     weak var sceneWindow: ShellWindow?
     var isExternal = false
     var isCompactLayout = false
-    @Published var visibleSpaces = Array(0..<9)
+    @Published var visibleSpaces = Array(0..<10)
+    /// Active window-level Hyprland `bindm` (`Option/Cmd + Left-Drag` / `Right-Drag`) live visual state.
+    struct PointerDragGhost: Equatable {
+        let id: UUID
+        var frame: CGRect
+    }
+    private enum PointerDragKind {
+        case floating(popout: Bool, space: Int, startFrame: CGRect, action: WindowDragAction)
+        case tiledMove(startFrame: CGRect, startPoint: CGPoint, scrolling: Bool)
+        case tiledResize(targets: SmartResizeTargets, startPoint: CGPoint)
+    }
+    private struct ActivePointerDrag {
+        let tileID: UUID
+        let kind: PointerDragKind
+        let snapshot: Workspace
+        var lastScrollSwapTarget: UUID?
+    }
+    var pointerDragGhost: PointerDragGhost? {
+        get { transients.pointerDragGhost }
+        set { if transients.pointerDragGhost != newValue { transients.pointerDragGhost = newValue } }
+    }
+    var tileDropPreview: TileDropPreview? {
+        get { transients.tileDropPreview }
+        set { if transients.tileDropPreview != newValue { transients.tileDropPreview = newValue } }
+    }
+    var wingDragEdgeHighlight: Bool {
+        get { transients.wingDragEdgeHighlight }
+        set { if transients.wingDragEdgeHighlight != newValue { transients.wingDragEdgeHighlight = newValue } }
+    }
+    var stageTileArea: CGRect = .zero
+    private var activePointerDrag: ActivePointerDrag?
+    var isPointerDragging: Bool { activePointerDrag != nil }
+
     /// Per-session in-memory clipboards for hidden background agent spaces (`/v1/bg/clip`).
     /// Never reads or writes `UIPasteboard.general`.
     var agentClipboards: [String: String] = [:]
@@ -74,14 +108,14 @@ struct TileContext: Equatable {
         strokes: [(points: [CGPoint], colorHex: String?)],
         now: Date = Date()
     ) {
-        guard (0..<9).contains(workspaceIndex) else { return }
+        guard (0..<10).contains(workspaceIndex) else { return }
         var state = agentPeekMotion[.workspace(workspaceIndex)] ?? AgentPeekMotionState()
         state.recordStrokes(strokes, now: now)
         agentPeekMotion[.workspace(workspaceIndex)] = state
     }
 
     func recordAgentPeekTileOpen(workspaceIndex: Int, normalizedRect: CGRect, now: Date = Date()) {
-        guard (0..<9).contains(workspaceIndex) else { return }
+        guard (0..<10).contains(workspaceIndex) else { return }
         var state = agentPeekMotion[.workspace(workspaceIndex)] ?? AgentPeekMotionState()
         state.recordTileOpen(normalizedRect: normalizedRect, now: now)
         agentPeekMotion[.workspace(workspaceIndex)] = state
@@ -149,9 +183,14 @@ struct TileContext: Equatable {
         didSet {
             // Pure background-agent space mutations never persist to disk or disturb live workspaces/focus.
             if desk.withoutAgentSpaces == oldValue.withoutAgentSpaces {
+                let allSessions = Set(desk.agentSpaces.keys).union(oldValue.agentSpaces.keys)
+                for session in allSessions where desk.agentSpaces[session] != oldValue.agentSpaces[session] {
+                    ControlDirtyTracker.shared.markDirty(scope: ControlScope.background(session), reason: "bg_desk")
+                }
                 remote.reconcile(desk)
                 return
             }
+            ControlDirtyTracker.shared.markDirty(scope: ControlScope.live, reason: "desk", bumpFrameEpoch: true)
             remote.reconcile(desk)
             guiStream.reconcile(desk)
             gameStream.reconcile(desk)
@@ -159,11 +198,14 @@ struct TileContext: Equatable {
                 urgent.remove(desk.active)
                 clearBackgroundWorkspaceActivity(workspaceIndex: desk.active)
                 contextBarOpen = false
+                WebPointerLockController.shared.unlock(notifyPage: true, reason: "workspace-switched")
                 // Batch B r4 P1: the outgoing workspace's text-selection pill (Copy / Share) never stays on screen.
                 EditMenus.dismissAll(in: sceneWindow)
             } else if desk.focusedTile?.id != oldValue.focusedTile?.id {
                 contextBarOpen = false
+                WebPointerLockController.shared.unlockIfFocusedTileChanged(to: desk.focusedTile?.id, reason: "focus-changed")
             }
+            reconcileGamingQuietMode()
             noteTerminalArrowProgress()
             if let displays { displays.changed(self); return }
             deskSaveScheduler.schedule(desk, to: stateFile)
@@ -181,6 +223,7 @@ struct TileContext: Equatable {
             noteTerminalArrowProgress()
             dictation.engineConfig = config.dictation
             clipboardSync.config = config.clipboardSync ?? ClipboardSyncConfig()
+            systemTailscale.configure(config: config)
             control.config = config.control ?? ControlConfig()
             fileServer.config = config.fileServer ?? FileServerConfig()
             displays?.configChanged(self)
@@ -206,7 +249,10 @@ struct TileContext: Equatable {
     var barIconFrames: [String: CGRect] = [:]
     @Published var panel: String? {
         didSet {
-            if panel != nil { contextBarOpen = false }
+            if panel != nil {
+                contextBarOpen = false
+                WebPointerLockController.shared.unlock(notifyPage: true, reason: "panel-opened")
+            }
         }
     }
     @Published var contextBarOpen = false
@@ -216,9 +262,11 @@ struct TileContext: Equatable {
     /// Hype: a note's `---` slides shown over the whole display (Notes › Present); nil when no deck is up.
     @Published var presentation: SlideDeck?
     /// Dock slid out by tapping its edge handle while tucked (Omarchy 4.6 `hidden`/`first-app` visibility).
-    @Published var dockRevealed = false {
-        didSet {
-        }
+    /// Kept off `WindowManager` (`DockRevealState`): each slide in or out used to redraw the whole shell.
+    let dockReveal = DockRevealState()
+    var dockRevealed: Bool {
+        get { dockReveal.revealed }
+        set { dockReveal.revealed = newValue }
     }
     /// Bar tray drawer (the ‹ chevron) holding OPad's extra controls.
     @Published var trayExpanded = false
@@ -237,6 +285,9 @@ struct TileContext: Equatable {
     }()
     /// High-frequency transients isolated from `WindowManager.objectWillChange` to prevent 53-view SwiftUI fanout.
     let transients = ShellTransientState()
+    /// The window overview (Option + D). `liftoffShown` is the part the shell itself redraws for: up or not.
+    let liftoff = LiftoffController()
+    @Published var liftoffShown = false
     /// The bar message shown in place of the clock. R22b p-N5: every message clears itself (`BarNotice.lifetime`).
     var notice: String {
         get { transients.notice }
@@ -259,6 +310,14 @@ struct TileContext: Equatable {
     let capturePreview = CapturePreviewController()
     /// Native MogCap Quick Capture memory, Region Selector, and Astra v3 AI Review & Annotate layer.
     let mogCap = MogCapController()
+    /// Omarchy 4.6 app icon set (`Papercraft` default, `Arcade`, or `Original`).
+    @Published var iconSet: OmarchyIconSet = OmarchyIconSet(rawValue: UserDefaults.standard.string(forKey: "opad.iconSet") ?? "") ?? .papercraft
+
+    func setIconSet(_ set: OmarchyIconSet) {
+        guard iconSet != set else { return }
+        iconSet = set
+        UserDefaults.standard.set(set.rawValue, forKey: "opad.iconSet")
+    }
     /// True while the capture host reports a screen recording (bar indicator).
     @Published var hostRecording = false { didSet { if hostRecording != oldValue { capturePreview.recording(hostRecording) } } }
     /// Widgets added at run time over the control API (`POST /v1/bar/widget`): indicators, or entries in a bar zone.
@@ -274,6 +333,13 @@ struct TileContext: Equatable {
     /// R24g f-N4: Notes and terminal tiles' synchronous first-responder claims (and the Notes close freeze).
     let tileResponders = TileResponders()
     let lock = LockController()
+    let wingHost = WingHostController()
+    private var wingPtyStreams: [String: UInt32] = [:]
+    private var wingLockSyncCancellable: AnyCancellable?
+    private var wingWallpaperObserver: NSObjectProtocol?
+    private var wingDefaultsObserver: NSObjectProtocol?
+    private var lastSyncedAnimationsEnabled: Bool = StockMotion.enabled
+    let copilotHUD = ControlCoPilotHUDController()
     let dictation = VoiceDictationController()
     let clipboardSync = ClipboardSyncController()
     let fileServer = FileServerController()
@@ -363,9 +429,16 @@ struct TileContext: Equatable {
     /// The Agents bar pill and popover (Omarchy 4.6 agent usage, read from the host over SSH).
     let agentUsage = AgentUsageController()
     let webFilePicker = WebFilePickerController()
+    /// Files attached without the sheet: Cmd+V of a copied file, a drop.
+    let fileDelivery = FileDeliveryEngine()
+    /// The file last copied in the web file picker's tile (`opadFileCopy`).
+    var fileClipboard: FileClipboard?
+    /// The file being dragged out of the web file picker's tile (`opadFileDrag`).
+    let fileDrag = FileDragController()
     let guiStream = RemoteDisplayBridge()
     let gameStream = GameStreamCoordinator()
     let tailscale = TailscaleBridgeController()
+    let systemTailscale = SystemTailscaleMonitor()
     /// Settings › Omarchy Sync and Setup › Omarchy Sync in the Omarchy Menu.
     lazy var omarchySync = OmarchySync(wm: self)
     let wifi = Wireless()
@@ -412,12 +485,25 @@ struct TileContext: Equatable {
         desk = NotesStore.deduplicated(Desktop.restore(from: stateFile, config: seed))
         if let name = UserDefaults.standard.string(forKey: "theme.id") { desk.theme = name }
         remote.wm = self
+        webFilePicker.terminal = { [weak self] id in
+            guard let self, let tile = self.tile(id) else { return nil }
+            return self.terminalTarget(for: tile)
+        }
+        webFilePicker.onDelivered = { [weak self] in self?.reportDelivery($0, name: $1, count: $2) }
+        webFilePicker.onClose = { [weak self] in self?.requestRefocus() }
+        if storage == nil, ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
         notifications.isFullscreen = { [weak self] in self?.desk.current.isFullscreen == true && self?.desk.scratchpad?.visible != true }
         clipboardSync.history = ClipboardHistoryStore.shared
         clipboardSync.notify = { [weak self] message, kind in self?.notifications.post(title: message, kind: kind) }
         clipboardSync.config = seed.clipboardSync ?? ClipboardSyncConfig()
         control.wm = self
+        configureWingHostCallbacks()
         control.config = seed.control ?? ControlConfig()
+        onDeviceLinux.syncSSHHosts(seed.hosts ?? [], remoteCommands: seed.remoteCommands ?? [])
         linuxSitesCancellable = onDeviceLinux.$state
             .map { if case .running = $0 { return true }; return false }
             .removeDuplicates()
@@ -434,8 +520,21 @@ struct TileContext: Equatable {
         widgets.start()
         agentUsage.wm = self
         agentUsage.start()
+        pointerLockObserver = NotificationCenter.default.addObserver(
+            forName: WebPointerLockController.stateChangedNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.reconcileGamingQuietMode() }
+        }
+        reconcileGamingQuietMode()
         // Production only (tests pass their own storage): fold the old per-web-app cookie stores into the shared one.
-        if storage == nil { WebStoreMigration.shared.start(webAppURLs: (seed.webApps ?? []).map(\.url)) }
+        if storage == nil {
+            WebStoreMigration.shared.start(webAppURLs: (seed.webApps ?? []).map(\.url))
+            if WingHostController.isAutoHostEnabled {
+                wingHost.startHosting(autoAcceptTrusted: true)
+            }
+        }
         guiStream.wm = self
         gameStream.wm = self
         notice = issue
@@ -448,14 +547,38 @@ struct TileContext: Equatable {
             // R22b p-N4: never under the lock (upstream `pidof hyprlock || omarchy-launch-screensaver`).
             return self.panel != nil || launching || trustPrompt || self.lock.isLocked
         }
-        dictation.onCommitText = { [weak self] text in
-            self?.insertDictation(text)
+        DisplayFrameFence.shared.onLivePreempted = { [weak self] _, _, _ in
+            Task { @MainActor [weak self] in
+                self?.copilotHUD.dismiss()
+            }
+        }
+        dictation.captureTargetID = { [weak self] in
+            guard let self, self.panel == nil else { return nil }
+            return self.currentTile?.id
+        }
+        dictation.onCommitTextToTarget = { [weak self] text, targetTileID in
+            guard let self else { return }
+            if FastCommandVLMConfig.voiceCommandModeEnabled(),
+               let parsed = FastCommandRouter.parse(text) {
+                let target: FastCommandTarget = (self.wingHost.isConnected && self.wingHost.activeMonitor == .wing) ? .wing : .host
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    _ = await FastCommandController.executeAction(wm: self, action: parsed, target: target, tier: "tier0-voice", runId: nil, hud: false)
+                }
+                return
+            }
+            if let targetTileID, self.panel != nil || self.currentTile?.id != targetTileID {
+                AppPasteboard.keepLocal(text)
+                self.notifications.post(title: "Copied dictation — switched tile", kind: .info)
+                return
+            }
+            self.insertDictation(text)
         }
         dictation.onPhaseChange = { [weak self] phase in
             guard let self else { return }
+            // DictationOverlayBar is the single live listening/transcribing box (it holds streamed text);
+            // never stack a duplicate persistent OSD pill above it.
             switch phase {
-            case .listening:
-                withAnimation(StockMotion.fadeIn) { self.showOSD(.dictation(.listening)) }
             case .idle where self.osd.content?.persistent == true:
                 withAnimation(StockMotion.fadeOut) { self.osd.clear() }
             case let .error(reason), let .unavailable(reason):
@@ -477,6 +600,7 @@ struct TileContext: Equatable {
         ).sink { [weak self] locked, saving in
             guard let self else { return }
             if locked || saving {
+                if locked { self.dictation.cancel() }
                 self.dictation.suspendStandby(reason: locked ? "locked" : "screensaver")
             } else {
                 self.dictation.warmStandbyIfEligible(reason: "unlocked")
@@ -507,10 +631,25 @@ struct TileContext: Equatable {
         if case let .failed(reason) = tailscale.configure(documents: dir, appSupport: state, config: seed), notice.isEmpty {
             notice = reason
         }
+        systemTailscale.isEmbeddedConnected = { [weak self] in self?.tailscale.state.isConnected == true }
+        systemTailscale.onToast = { [weak self] message, kind in
+            self?.notifications.post(title: message, kind: kind)
+        }
+        systemTailscale.onRecovered = { [weak self] tailscaleCameUp, _ in
+            guard let self else { return }
+            self.clipboardSync.tick(foreground: true)
+            self.agentUsage.tick()
+            self.wingHost.handleAppBecameActive()
+            if tailscaleCameUp {
+                self.notifications.post(title: "Tailscale connected", kind: .confirmation)
+            }
+        }
+        systemTailscale.configure(config: seed)
     }
-    @Published private(set) var tileContexts: [UUID: TileContext] = [:]
+    let tileContextStore = TileContextStore()
+    var tileContexts: [UUID: TileContext] { tileContextStore.contexts }
     func setContext(_ context: TileContext?, for id: UUID) {
-        if tileContexts[id] != context { tileContexts[id] = context }
+        tileContextStore.set(context, for: id)
     }
     func context(for tile: Tile) -> TileContext {
         if var context = tileContexts[tile.id] {
@@ -697,7 +836,525 @@ struct TileContext: Equatable {
         }
         return false
     }
-    func choose(_ theme: String) { desk.theme = theme; UserDefaults.standard.set(theme, forKey: "theme.id"); dismiss() }
+    func canOpenWallpaperPickerOnDesktopDoubleTap(hasVisibleTiles: Bool) -> Bool {
+        let hasCaptureOverlay = mogCap.regionSelectionActive || mogCap.hotkeyPickerVisible || mogCap.activeReview != nil || mogCap.quickBarVisible
+        return DesktopWallpaperDoubleTap.shouldOpenPicker(
+            hasVisibleTiles: hasVisibleTiles,
+            hasActivePanel: panel != nil,
+            isLocked: lock.isLocked,
+            isFullscreen: desk.current.isFullscreen,
+            hasCaptureOverlay: hasCaptureOverlay
+        )
+    }
+
+    @discardableResult
+    func handleDesktopWallpaperDoubleTap(hasVisibleTiles: Bool, secondaryButton: Bool = false) -> Bool {
+        guard canOpenWallpaperPickerOnDesktopDoubleTap(hasVisibleTiles: hasVisibleTiles) else { return false }
+        // Background.qml:656-660: right double-click opens Themes, left double-click/double-tap opens Backgrounds.
+        run(secondaryButton ? "Themes" : "Backgrounds")
+        return true
+    }
+
+    func choose(_ theme: String, advanceWallpaperIfActive: Bool = false) {
+        let reselected = advanceWallpaperIfActive && (theme == self.theme.id)
+        desk.theme = theme
+        UserDefaults.standard.set(theme, forKey: "theme.id")
+        if reselected {
+            let list = WallpaperCycler.wallpapers(for: self.theme, documents: documents)
+            if list.count > 1 {
+                _ = WallpaperCycler.cycle(wm: self)
+            }
+        }
+        if wingHost.isConnected {
+            wingHost.syncTheme(self.theme)
+            syncWingAppearance()
+        }
+        dismiss()
+    }
+
+    func syncWingAppearance() {
+        guard wingHost.isConnected else { return }
+        let wallpaperId = WallpaperCycler.selectedURL(for: theme, documents: documents)?.lastPathComponent
+        wingHost.syncAppearance(
+            theme: theme,
+            wallpaperId: wallpaperId,
+            barStyle: barBackground.rawValue,
+            animationsEnabled: StockMotion.enabled,
+            locked: lock.isLocked
+        )
+    }
+    private func configureWingHostCallbacks() {
+        WingPointerLockCoordinator.shared.hostController = wingHost
+        wingHost.themeProvider = { [weak self] in self?.theme }
+        wingHost.onPeerConnected = { [weak self] in
+            guard let self else { return }
+            self.wingHost.syncTheme(self.theme)
+            self.wingHost.syncLayout()
+            self.syncWingAppearance()
+            if self.screensaver.isActive {
+                self.wingHost.syncScreensaver(
+                    active: true,
+                    effect: self.screensaver.activeEffect.rawValue,
+                    seed: self.screensaver.activeSeed,
+                    startedAtMs: self.screensaver.activeStartedAtMs
+                )
+            }
+        }
+        wingHost.onWingActivity = { [weak self] in
+            self?.screensaver.recordActivity()
+        }
+        wingHost.onReceiveScreensaverSync = { [weak self] msg in
+            guard let self else { return }
+            if !msg.active {
+                self.screensaver.wake()
+                self.screensaver.recordActivity()
+            }
+        }
+        screensaver.onStateChange = { [weak self] active, effect, seed, startedAtMs in
+            guard let self, self.wingHost.isConnected else { return }
+            self.wingHost.syncScreensaver(
+                active: active,
+                effect: effect.rawValue,
+                seed: seed,
+                startedAtMs: startedAtMs
+            )
+        }
+        wingHost.onRequestHostWorkspaceSwitch = { [weak self] ws in
+            guard let self else { return }
+            let idx = Int(ws) - 1
+            if (0..<10).contains(idx) {
+                self.switchWorkspace(to: idx)
+            }
+        }
+        wingHost.onThrowActivePaneRequested = { [weak self] target in
+            guard let self, target == .wing else { return }
+            self.throwFocusedPaneToWing()
+        }
+        wingHost.onThrowActivePaneToWorkspace = { [weak self] target, targetWs in
+            guard let self, target == .wing else { return }
+            self.throwFocusedPaneToWing(targetWorkspace: targetWs)
+        }
+        wingHost.onReceiveThrownPane = { [weak self] paneId, targetWorkspace, payload, startDrag, _ in
+            guard let self else { return }
+            if startDrag && self.wingHost.activeMonitor == .wing {
+                self.wingHost.recallToHost(reason: .remoteLeave, toast: nil)
+            }
+            if let ws = targetWorkspace, (1...10).contains(Int(ws)) {
+                self.switchWorkspace(to: Int(ws) - 1)
+            }
+            switch payload {
+            case let .web(web):
+                self.open(.web, web.url)
+            case let .terminal(term):
+                if let host = term.host, !host.isEmpty {
+                    let match = self.config.hosts?.first { $0.hostname == host || $0.id == host }
+                    self.open(.terminal, match?.id ?? host)
+                } else {
+                    self.open(.terminal)
+                }
+            case let .note(note):
+                let safeId = (note.path?.isEmpty == false ? note.path! : "wing-\(paneId.prefix(8))")
+                    .replacingOccurrences(of: ".md", with: "")
+                if !note.content.isEmpty {
+                    _ = try? NotesStore.save(id: safeId, content: note.content, in: self.documents)
+                }
+                self.open(.notes, safeId)
+            }
+        }
+        wingHost.onReceivePtyFrame = { [weak self] streamId, kind, data, cols, rows in
+            guard let self else { return }
+            switch kind {
+            case .stdin:
+                guard let sid = self.wingPtyStreams[streamId], let data, !data.isEmpty else { return }
+                self.onDeviceLinux.writeSessionInput(sid, bytes: Array(data))
+            case .resize:
+                guard let sid = self.wingPtyStreams[streamId], let cols, let rows else { return }
+                self.onDeviceLinux.resizeSession(sid, cols: Int(cols), rows: Int(rows))
+            case .close:
+                if let sid = self.wingPtyStreams.removeValue(forKey: streamId) {
+                    self.onDeviceLinux.closeSession(sid)
+                }
+            case .stdout:
+                break
+            }
+        }
+        wingHost.onReceiveClipboard = { [weak self] _, text, data in
+            guard let self else { return }
+            self.wingHost.markIncomingClipboardBeforeWrite(text: text, imageData: data)
+            if let text, !text.isEmpty {
+                AppPasteboard.board.string = text
+                self.wingHost.markIncomingClipboardAfterWrite(changeCount: AppPasteboard.board.changeCount)
+                self.clipboard.record(text, source: .pasteboardRead)
+            } else if let data, let image = UIImage(data: data) {
+                AppPasteboard.board.image = image
+                self.wingHost.markIncomingClipboardAfterWrite(changeCount: AppPasteboard.board.changeCount)
+            }
+        }
+        wingLockSyncCancellable = lock.$state
+            .map(\.isLocked)
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] _ in
+                self?.syncWingAppearance()
+            }
+        wingWallpaperObserver = NotificationCenter.default.addObserver(
+            forName: WallpaperCycler.changedNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.syncWingAppearance()
+            }
+        }
+        wingDefaultsObserver = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let enabled = StockMotion.enabled
+                if enabled != self.lastSyncedAnimationsEnabled {
+                    self.lastSyncedAnimationsEnabled = enabled
+                    self.syncWingAppearance()
+                }
+            }
+        }
+    }
+
+
+    // MARK: - Window-Level Hyprland Pointer Drag (Option/Cmd + Left/Right Drag)
+
+    private func stagePoint(fromWindowPoint point: CGPoint) -> CGPoint {
+        CGPoint(x: point.x - shellFrame.minX, y: point.y - shellFrame.minY)
+    }
+
+    var effectiveStageArea: CGRect {
+        stageTileArea.width > 0 && stageTileArea.height > 0 ? stageTileArea : area
+    }
+
+    private func allFloatingCandidates(in area: CGRect) -> [(id: UUID, frame: CGRect, popout: Bool, space: Int)] {
+        var result: [(id: UUID, frame: CGRect, popout: Bool, space: Int)] = []
+        if desk.current.isFloating {
+            for (tile, frame) in desk.current.floatingFrames(in: area) {
+                result.append((tile.id, frame, false, desk.active))
+            }
+        }
+        for pop in PopoutLayer.placements(spaces: desk.spaces, active: desk.active, area: area, raised: desk.guestTile?.id) {
+            result.append((pop.tile.id, pop.frame, true, pop.space))
+        }
+        return result
+    }
+
+    func canBeginWindowPointerDrag(atWindowPoint windowPoint: CGPoint) -> Bool {
+        guard !liftoffShown, !isCompactLayout, !desk.current.isFullscreen, desk.scratchpad?.visible != true else { return false }
+        let pt = stagePoint(fromWindowPoint: windowPoint)
+        let area = effectiveStageArea
+        let floats = allFloatingCandidates(in: area).map { ($0.id, $0.frame) }
+        if WindowPointerDrag.hit(pt, windows: floats) != nil { return true }
+        let tiled = desk.current.tiledFrames(in: area).map { ($0.0.id, $0.1) }
+        return WindowPointerDrag.hitAny(pt, tiled: tiled, floating: []) != nil
+    }
+
+    func beginWindowPointerDrag(atWindowPoint windowPoint: CGPoint, secondaryButton: Bool, shift: Bool) {
+        guard !isCompactLayout, !desk.current.isFullscreen, desk.scratchpad?.visible != true else { return }
+        let pt = stagePoint(fromWindowPoint: windowPoint)
+        let area = effectiveStageArea
+        let floats = allFloatingCandidates(in: area)
+        let snapshot = desk.current
+        if let floatID = WindowPointerDrag.hit(pt, windows: floats.map { ($0.id, $0.frame) }),
+           let hit = floats.first(where: { $0.id == floatID }),
+           let action = WindowPointerDrag.action(modifier: true, shift: shift, secondaryButton: secondaryButton, start: pt, in: hit.frame) {
+            dividerDragging = true
+            if hit.popout {
+                desk.spaces[hit.space].raisePopout(hit.id)
+                if hit.space != desk.active {
+                    _ = desk.focusGuest(hit.id)
+                } else {
+                    focusTile(hit.id)
+                }
+            } else {
+                focusTile(hit.id)
+            }
+            activePointerDrag = ActivePointerDrag(
+                tileID: hit.id,
+                kind: .floating(popout: hit.popout, space: hit.space, startFrame: hit.frame, action: action),
+                snapshot: snapshot
+            )
+            return
+        }
+        let tiledFrames = desk.current.tiledFrames(in: area)
+        guard let hit = tiledFrames.last(where: { $0.1.contains(pt) }) else { return }
+        let tileID = hit.0.id
+        let frame = hit.1
+        focusTile(tileID)
+        dividerDragging = true
+        if secondaryButton || shift {
+            let corner = WindowPointerDrag.nearestCorner(of: pt, in: frame)
+            if let root = desk.current.tiledRoot {
+                let targets = WindowPointerDrag.smartResizeTargets(for: tileID, corner: corner, in: root, bounds: area)
+                activePointerDrag = ActivePointerDrag(
+                    tileID: tileID,
+                    kind: .tiledResize(targets: targets, startPoint: pt),
+                    snapshot: snapshot
+                )
+            }
+        } else {
+            activePointerDrag = ActivePointerDrag(
+                tileID: tileID,
+                kind: .tiledMove(startFrame: frame, startPoint: pt, scrolling: desk.current.isScrolling),
+                snapshot: snapshot
+            )
+            pointerDragGhost = PointerDragGhost(id: tileID, frame: frame)
+        }
+    }
+
+    func updateWindowPointerDrag(toWindowPoint windowPoint: CGPoint, translation: CGSize) {
+        guard var drag = activePointerDrag else { return }
+        let pt = stagePoint(fromWindowPoint: windowPoint)
+        let area = effectiveStageArea
+        switch drag.kind {
+        case let .floating(popout, space, startFrame, action):
+            let frame = WindowPointerDrag.frame(action, from: startFrame, translation: translation, in: area)
+            if popout {
+                desk.spaces[space].setPopoutFrame(drag.tileID, frame, in: area)
+            } else {
+                desk.spaces[space].setFloatingFrame(drag.tileID, frame, in: area)
+            }
+        case let .tiledResize(targets, startPoint):
+            guard var root = desk.current.root else { return }
+            let dx = pt.x - startPoint.x
+            let dy = pt.y - startPoint.y
+            if let sx = targets.splitX, sx.span > 1 {
+                let ratio = min(0.85, max(0.15, sx.startRatio + Double(dx / sx.span)))
+                let cand = root.resized(sx.splitID, ratio: ratio, in: area)
+                if cand.layout(in: area, gap: ShellGeometry.innerGap).allSatisfy({ $0.1.width >= FloatingLayout.minSize.width && $0.1.height >= FloatingLayout.minSize.height }) {
+                    root = cand
+                }
+            }
+            if let sy = targets.splitY, sy.span > 1 {
+                let ratio = min(0.85, max(0.15, sy.startRatio + Double(dy / sy.span)))
+                let cand = root.resized(sy.splitID, ratio: ratio, in: area)
+                if cand.layout(in: area, gap: ShellGeometry.innerGap).allSatisfy({ $0.1.width >= FloatingLayout.minSize.width && $0.1.height >= FloatingLayout.minSize.height }) {
+                    root = cand
+                }
+            }
+            desk.current.root = root
+        case let .tiledMove(startFrame, _, scrolling):
+            let ghostFrame = CGRect(
+                x: startFrame.minX + translation.width,
+                y: startFrame.minY + translation.height,
+                width: startFrame.width,
+                height: startFrame.height
+            )
+            pointerDragGhost = PointerDragGhost(id: drag.tileID, frame: ghostFrame)
+            // Check shared Wing edge for continuous cross-monitor drag handoff (Slice 2D)
+            if wingHost.isConnected {
+                let crossedWingEdge: Bool = {
+                    switch wingHost.arrangement {
+                    case .wingOnRight: return pt.x >= area.maxX - 6
+                    case .wingOnLeft: return pt.x <= area.minX + 6
+                    }
+                }()
+                if crossedWingEdge {
+                    let normY = min(0.95, max(0.05, Double((pt.y - area.minY) / max(1, area.height))))
+                    let tileID = drag.tileID
+                    activePointerDrag = nil
+                    pointerDragGhost = nil
+                    tileDropPreview = nil
+                    wingDragEdgeHighlight = false
+                    dividerDragging = false
+                    focusTile(tileID)
+                    throwFocusedPaneToWing(startDrag: true, dropNormY: normY)
+                    wingHost.enterWingContinuingTileDrag(normalizedPos: normY)
+                    return
+                }
+                let nearWingEdge: Bool = {
+                    switch wingHost.arrangement {
+                    case .wingOnRight: return pt.x >= area.maxX - 24
+                    case .wingOnLeft: return pt.x <= area.minX + 24
+                    }
+                }()
+                wingDragEdgeHighlight = nearWingEdge
+            } else {
+                wingDragEdgeHighlight = false
+            }
+            if wingDragEdgeHighlight {
+                tileDropPreview = nil
+                return
+            }
+            let frames = desk.current.tiledFrames(in: area)
+            if scrolling {
+                if let (targetTile, targetRect) = frames.first(where: { $0.0.id != drag.tileID && $0.1.contains(pt) }) {
+                    let insertLeft = pt.x < targetRect.midX
+                    let barRect = CGRect(
+                        x: insertLeft ? targetRect.minX : targetRect.maxX - 4,
+                        y: targetRect.minY,
+                        width: 4,
+                        height: targetRect.height
+                    )
+                    tileDropPreview = TileDropPreview(
+                        targetTileID: targetTile.id,
+                        zone: insertLeft ? .splitLeft : .splitRight,
+                        previewRect: barRect
+                    )
+                } else {
+                    tileDropPreview = nil
+                }
+            } else if let root = desk.current.tiledRoot {
+                tileDropPreview = WindowPointerDrag.dropPreview(
+                    draggedID: drag.tileID,
+                    at: pt,
+                    in: root,
+                    bounds: area,
+                    frames: frames
+                )
+            } else {
+                tileDropPreview = nil
+            }
+            activePointerDrag = drag
+        }
+    }
+
+    func endWindowPointerDrag(cancelled: Bool) {
+        guard let drag = activePointerDrag else { return }
+        let preview = tileDropPreview
+        let shouldThrowToWing = wingDragEdgeHighlight && wingHost.isConnected && !cancelled
+        let area = effectiveStageArea
+        activePointerDrag = nil
+        pointerDragGhost = nil
+        tileDropPreview = nil
+        wingDragEdgeHighlight = false
+        dividerDragging = false
+        if cancelled {
+            desk.current = drag.snapshot
+            return
+        }
+        if shouldThrowToWing {
+            focusTile(drag.tileID)
+            throwFocusedPaneToWing()
+            return
+        }
+        if case let .tiledMove(_, _, scrolling) = drag.kind, let preview {
+            if scrolling, let root = desk.current.root {
+                let tiles = root.tiles
+                if let targetIdx = tiles.firstIndex(where: { $0.id == preview.targetTileID }) {
+                    let insertIdx = preview.zone == .splitRight ? min(tiles.count - 1, targetIdx + 1) : targetIdx
+                    if let updated = root.reordering(drag.tileID, toIndex: insertIdx) {
+                        desk.current.root = updated
+                        desk.current.focus = drag.tileID
+                    }
+                }
+            } else if let root = desk.current.root {
+                if let updated = root.reparenting(drag.tileID, onto: preview.targetTileID, zone: preview.zone, in: area) {
+                    desk.current.root = updated
+                    desk.current.focus = drag.tileID
+                }
+            }
+        }
+    }
+
+    func cancelWindowPointerDrag() {
+        endWindowPointerDrag(cancelled: true)
+    }
+
+    func throwFocusedPaneToWing(targetWorkspace: UInt32? = nil, startDrag: Bool = false, dropNormY: Double? = nil) {
+        guard wingHost.isConnected else { return }
+        guard let tile = currentTile else { return }
+        let destWs: UInt32? = targetWorkspace.flatMap { (1...10).contains(Int($0)) ? $0 : nil }
+        let destLabel = destWs.map { " [\($0)]" } ?? ""
+        var threw = false
+        switch tile.kind {
+        case .web:
+            let liveWeb = webSurfaces.object(forKey: tile.id as NSUUID)?.web
+            let url = liveWeb?.url?.absoluteString ?? tile.address ?? "about:blank"
+            let scroll = liveWeb?.scrollView.contentOffset ?? .zero
+            let title = (liveWeb?.title?.isEmpty == false ? liveWeb?.title : nil) ?? tile.tuiTitle ?? url
+            wingHost.throwWebPane(
+                paneId: tile.id.uuidString,
+                url: url,
+                scrollX: Double(max(0, scroll.x)),
+                scrollY: Double(max(0, scroll.y)),
+                title: title,
+                desktopMode: true,
+                shieldsEnabled: UserDefaults.standard.object(forKey: "web.adBlock") as? Bool ?? true,
+                targetWorkspace: destWs,
+                startDrag: startDrag,
+                dropNormY: dropNormY
+            )
+            threw = true
+            notifications.post(title: "Moved Web pane to Wing\(destLabel)", kind: .info)
+        case .terminal, .codex:
+            let hostObj = config.hosts?.first { $0.id == tile.address || $0.hostname == tile.address }
+            if let hostObj {
+                wingHost.throwTerminalPane(
+                    paneId: tile.id.uuidString,
+                    mode: .sshAttach,
+                    host: hostObj.hostname,
+                    user: hostObj.username,
+                    port: UInt16(hostObj.port ?? 22),
+                    attachCmd: tile.tuiCommand,
+                    title: hostObj.name,
+                    targetWorkspace: destWs,
+                    startDrag: startDrag,
+                    dropNormY: dropNormY
+                )
+            } else {
+                let streamId = tile.id.uuidString
+                if let sid = try? onDeviceLinux.openTerminalSession(
+                    documents: documents,
+                    cols: 80,
+                    rows: 24,
+                    hosts: config.hosts ?? [],
+                    onStdout: { [weak self] bytes in
+                        guard let self, !bytes.isEmpty else { return }
+                        self.wingHost.sendPtyOutput(streamId: streamId, data: Data(bytes))
+                    },
+                    onExit: { [weak self] _, _ in
+                        guard let self else { return }
+                        self.wingPtyStreams.removeValue(forKey: streamId)
+                        self.wingHost.closePtyStream(streamId: streamId)
+                    }
+                ) {
+                    wingPtyStreams[streamId] = sid
+                }
+                wingHost.throwTerminalPane(
+                    paneId: streamId,
+                    mode: .ptyProxy,
+                    ptyStreamId: streamId,
+                    title: tile.tuiTitle ?? "Terminal",
+                    targetWorkspace: destWs,
+                    startDrag: startDrag,
+                    dropNormY: dropNormY
+                )
+            }
+            threw = true
+            notifications.post(title: "Moved Terminal pane to Wing\(destLabel)", kind: .info)
+        case .notes:
+            flushNotes(tile.id)
+            let noteId = tile.address ?? tile.id.uuidString
+            let markdown = NotesStore.load(id: noteId, in: documents)
+            wingHost.throwNotePane(
+                paneId: tile.id.uuidString,
+                title: tile.address ?? "Note",
+                path: noteId,
+                content: markdown,
+                targetWorkspace: destWs,
+                startDrag: startDrag,
+                dropNormY: dropNormY
+            )
+            closeNotes(tile.id)
+            threw = true
+            notifications.post(title: "Moved Note pane to Wing\(destLabel)", kind: .info)
+        default:
+            break
+        }
+        if threw {
+            desk.current.close()
+            desk.current.pruneFloating()
+        }
+    }
+
     /// R24d n-NEW-1: writes a Notes tile's unsaved text now (every tile's when `tile` is nil), before the tile goes
     /// away or another Notes tile reads the file.
     func flushNotes(_ tile: UUID? = nil) {
@@ -918,7 +1575,7 @@ struct TileContext: Equatable {
         let data = try JSONEncoder().encode(config)
         try data.write(to: configFile, options: [.atomic, .completeFileProtection])
         configDiskBytes = data
-        onDeviceLinux.syncSSHHosts(config.hosts ?? [])
+        onDeviceLinux.syncSSHHosts(config.hosts ?? [], remoteCommands: config.remoteCommands ?? [])
     }
 
     /// Applies the config file as it is on disk now (a PUT through the file server, or an edit saveConfig found).
@@ -951,6 +1608,7 @@ struct TileContext: Equatable {
         let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
         if (try? encoder.encode(loaded.config)) != (try? encoder.encode(config)) { config = loaded.config }
         if fontChanged { applyFontPreferences() }
+        onDeviceLinux.syncSSHHosts(config.hosts ?? [], remoteCommands: config.remoteCommands ?? [])
         notice = "Settings reloaded from \(data == nil ? ShellJSON.fileName : Config.fileName)"
         return true
     }
@@ -1134,6 +1792,72 @@ struct TileContext: Equatable {
     }
     /// Live Web tiles' surfaces (weak), so key routing knows whether Esc belongs to our chrome or to the page.
     let webSurfaces = NSMapTable<NSUUID, TileSurfaces>.strongToWeakObjects()
+    @Published private(set) var gamingQuietActive = false
+    private var suspendedQuietWebTiles: Set<UUID> = []
+    private var pointerLockObserver: NSObjectProtocol?
+
+    var gamingQuietModeEnabled: Bool {
+        GamingPerformanceMode.isEnabled()
+    }
+
+    func setGamingQuietModeEnabled(_ enabled: Bool) {
+        GamingPerformanceMode.setEnabled(enabled)
+        reconcileGamingQuietMode()
+    }
+
+    func setCloudGamingVideoZoom(_ mode: String) {
+        let normalized = CloudGamingVideoZoom.normalize(mode) ?? CloudGamingVideoZoom.defaultMode
+        CloudGamingVideoZoom.save(normalized)
+        let js = CloudGamingVideoZoom.applyJS(mode: normalized)
+        if let keys = webSurfaces.keyEnumerator().allObjects as? [NSUUID] {
+            for key in keys {
+                guard let web = webSurfaces.object(forKey: key)?.web,
+                      CloudGamingPWAShim.matches(url: web.url) else { continue }
+                web.evaluateJavaScript(js, in: nil, in: .page) { _ in }
+            }
+        }
+    }
+
+    func reconcileGamingQuietMode() {
+        let focused = currentTile
+        let liveURL: URL? = focused.flatMap { webSurfaces.object(forKey: $0.id as NSUUID)?.web?.url }
+        let focusedIsGaming = focused.map {
+            GamingPerformanceMode.isGamingTile(kind: $0.kind, address: $0.address, liveURL: liveURL)
+        } ?? false
+        let active = GamingPerformanceMode.shouldQuietBackground(
+            enabled: gamingQuietModeEnabled,
+            pointerLocked: WebPointerLockController.shared.isLocked,
+            focusedIsGaming: focusedIsGaming
+        )
+        let changed = active != gamingQuietActive
+        gamingQuietActive = active
+        GamingQuietSignal.isActive = active
+
+        // Suspend offscreen inactive-workspace WebKit media decoders while gaming, and resume cleanly when leaving.
+        let activeSpaceIDs = Set((desk.current.root?.tiles ?? []).map(\.id))
+        var nextSuspended: Set<UUID> = []
+        if let keys = webSurfaces.keyEnumerator().allObjects as? [NSUUID] {
+            for key in keys {
+                let id = key as UUID
+                guard let web = webSurfaces.object(forKey: key)?.web else { continue }
+                let shouldSuspend = active && !activeSpaceIDs.contains(id)
+                if shouldSuspend {
+                    nextSuspended.insert(id)
+                    if !suspendedQuietWebTiles.contains(id) {
+                        web.setAllMediaPlaybackSuspended(true)
+                    }
+                } else if suspendedQuietWebTiles.contains(id) {
+                    web.setAllMediaPlaybackSuspended(false)
+                }
+            }
+        }
+        suspendedQuietWebTiles = nextSuspended
+
+        if changed && !active {
+            widgets.tick()
+            agentUsage.tick()
+        }
+    }
     /// Esc on the focused Web tile closes our address/find/console bar or a popup; otherwise WebKit gets it.
     var webWantsEscape: Bool {
         guard let tile = currentTile, tile.kind == .web else { return false }
@@ -1149,6 +1873,59 @@ struct TileContext: Equatable {
         guard let tile = currentTile, tile.kind == .web, let surfaces = webSurfaces.object(forKey: tile.id as NSUUID) else { return }
         surfaces.pageEscape = surfaces.pageEscape.afterEscape()
     }
+    /// Dispatches a synthetic cancelable Escape keydown/keyup into the focused `.web` tile,
+    /// exiting OPad workspace fullscreen only if `exitFullscreenIfUnhandled` is true and the page
+    /// did not consume Escape (`defaultPrevented == false`, error, or 150 ms fallback timeout).
+    func dispatchEscapeToFocusedWebView(exitFullscreenIfUnhandled: Bool) {
+        WebFullscreenExit.shared.exitActiveIfAny()
+        guard let tile = currentTile, tile.kind == .web else {
+            if exitFullscreenIfUnhandled && desk.current.isFullscreen {
+                desk.current.toggleFullscreen()
+            }
+            return
+        }
+        pageTookEscape()
+        let tileID = tile.id
+        let wasFullscreen = desk.current.isFullscreen
+        let shouldMaybeExit = exitFullscreenIfUnhandled && wasFullscreen
+        let surfaces = webSurfaces.object(forKey: tileID as NSUUID)
+        let webView: WKWebView? = surfaces?.browserContainer?.activeWebView ?? surfaces?.web
+        guard let webView else {
+            if WebEscapeDispatch.shouldExitFullscreen(after: .failedOrTimedOut, wasFullscreen: shouldMaybeExit),
+               desk.current.isFullscreen,
+               currentTile?.id == tileID {
+                desk.current.toggleFullscreen()
+            }
+            return
+        }
+
+        @MainActor final class SettleGate { var settled = false }
+        let gate = SettleGate()
+        let settle: @MainActor (WebEscapeDispatch.PageResult) -> Void = { [weak self] result in
+            guard !gate.settled else { return }
+            gate.settled = true
+            guard let self, shouldMaybeExit else { return }
+            if WebEscapeDispatch.shouldExitFullscreen(after: result, wasFullscreen: wasFullscreen),
+               self.desk.current.isFullscreen,
+               self.currentTile?.id == tileID {
+                self.desk.current.toggleFullscreen()
+            }
+        }
+
+        if shouldMaybeExit {
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: WebEscapeDispatch.fullscreenFallbackTimeoutNanoseconds)
+                settle(.failedOrTimedOut)
+            }
+        }
+
+        webView.evaluateJavaScript(WebEscapeDispatch.dispatchScript()) { value, error in
+            let result = WebEscapeDispatch.interpretEvalResult(value: value, error: error)
+            Task { @MainActor in
+                settle(result)
+            }
+        }
+    }
     var webHasPopup: Bool {
         guard let tile = currentTile, tile.kind == .web else { return false }
         return webSurfaces.object(forKey: tile.id as NSUUID)?.browserContainer?.popupOverlays.isEmpty == false
@@ -1163,6 +1940,134 @@ struct TileContext: Equatable {
     @Published var chordProbe: String?
     @Published var probeDelivered = false
     @Published private(set) var unavailableChords = Set(UserDefaults.standard.stringArray(forKey:"keyboard.systemChords") ?? [])
+    /// Active press-to-rebind target inside the Keybindings sheet (captures next hardware chord live).
+    struct RebindTarget: Equatable {
+        var action: String
+        var title: String
+    }
+    @Published var rebindingTarget: RebindTarget? = nil
+    private var cachedCustomKeybindings: ([String: CustomKeybindingValue], CustomKeybindingMap) = ([:], CustomKeybindingMap())
+
+    var customKeybindingsMap: CustomKeybindingMap {
+        let current = config.keybindings ?? [:]
+        if cachedCustomKeybindings.0 != current {
+            cachedCustomKeybindings = (current, CustomKeybindingMap(current))
+        }
+        return cachedCustomKeybindings.1
+    }
+
+    private func persistKeybindings(_ updated: [String: CustomKeybindingValue]) {
+        config.keybindings = updated.isEmpty ? nil : updated
+        do {
+            try saveConfig()
+        } catch {
+            // If disk changed externally, saveConfig() reloaded it; apply our edit once more cleanly.
+            config.keybindings = updated.isEmpty ? nil : updated
+            try? saveConfig()
+        }
+        UIMenuSystem.main.setNeedsRebuild()
+        ControlDirtyTracker.shared.markDirty(scope: ControlScope.live, reason: "keybindings_changed", bumpFrameEpoch: true)
+    }
+
+    /// Returns nil on success, or a validation error message.
+    @discardableResult
+    func setCustomKeybinding(chord rawChord: String, value: CustomKeybindingValue) -> String? {
+        guard let spec = KeyChordSpec.parse(rawChord) else {
+            return "invalid chord: \(rawChord)"
+        }
+        var dict = config.keybindings ?? [:]
+        for existing in Array(dict.keys) {
+            if let existingSpec = KeyChordSpec.parse(existing), existingSpec == spec {
+                dict.removeValue(forKey: existing)
+            }
+        }
+        dict[spec.canonical] = value
+        persistKeybindings(dict)
+        return nil
+    }
+
+    /// Returns nil on success, or a validation error message.
+    @discardableResult
+    func unsetCustomKeybinding(chord rawChord: String) -> String? {
+        guard let spec = KeyChordSpec.parse(rawChord) else {
+            return "invalid chord: \(rawChord)"
+        }
+        var dict = config.keybindings ?? [:]
+        for existing in Array(dict.keys) {
+            if let existingSpec = KeyChordSpec.parse(existing), existingSpec == spec {
+                dict.removeValue(forKey: existing)
+            }
+        }
+        persistKeybindings(dict)
+        return nil
+    }
+
+    /// Rebinds `action` to `spec` live from the Keybindings sheet (press-to-rebind).
+    func rebindAction(_ action: String, title: String, to spec: KeyChordSpec, repeats: Bool? = nil) {
+        var dict = config.keybindings ?? [:]
+        for (k, v) in dict where v.action == action {
+            dict.removeValue(forKey: k)
+        }
+        for existing in Array(dict.keys) {
+            if let existingSpec = KeyChordSpec.parse(existing), existingSpec == spec {
+                dict.removeValue(forKey: existing)
+            }
+        }
+        let stock = CustomKeybindingMap.stockChords(forAction: action)
+        let isStock = stock.contains { KeyChordSpec.parse($0) == spec }
+        if !isStock {
+            for s in stock {
+                if let sSpec = KeyChordSpec.parse(s), dict[sSpec.canonical] == nil {
+                    dict[sSpec.canonical] = .unbind
+                }
+            }
+            dict[spec.canonical] = CustomKeybindingValue(action: action, repeats: repeats)
+        } else {
+            for s in stock {
+                if let sSpec = KeyChordSpec.parse(s), dict[sSpec.canonical]?.isUnbind == true {
+                    dict.removeValue(forKey: sSpec.canonical)
+                }
+            }
+        }
+        persistKeybindings(dict)
+        rebindingTarget = nil
+        notice = "Bound \(title) → \(spec.displayShortcut(leader: leader))"
+    }
+
+    /// Unbinds `action` (removes custom chords and disables any stock chords for it).
+    func unbindAction(_ action: String, title: String? = nil) {
+        var dict = config.keybindings ?? [:]
+        for (k, v) in dict where v.action == action {
+            dict.removeValue(forKey: k)
+        }
+        for s in CustomKeybindingMap.stockChords(forAction: action) {
+            if let sSpec = KeyChordSpec.parse(s) {
+                dict[sSpec.canonical] = .unbind
+            }
+        }
+        persistKeybindings(dict)
+        rebindingTarget = nil
+        if let title { notice = "Unbound \(title)" }
+    }
+
+    /// Resets custom keybindings (either all overrides, or just those affecting `action`).
+    func resetCustomKeybindings(action: String? = nil) {
+        if let action {
+            var dict = config.keybindings ?? [:]
+            for (k, v) in dict where v.action == action {
+                dict.removeValue(forKey: k)
+            }
+            for s in CustomKeybindingMap.stockChords(forAction: action) {
+                if let sSpec = KeyChordSpec.parse(s), dict[sSpec.canonical]?.isUnbind == true {
+                    dict.removeValue(forKey: sSpec.canonical)
+                }
+            }
+            persistKeybindings(dict)
+        } else {
+            persistKeybindings([:])
+        }
+        rebindingTarget = nil
+    }
 
     func recordChord(_ key: BindingKey, available: Bool) {
         if available { unavailableChords.remove(key.signature) } else { unavailableChords.insert(key.signature) }
@@ -1560,6 +2465,20 @@ struct TileContext: Equatable {
         if !routed, displays?.route(action, from: self, hardware: hardware) == true { return }
         if action == "display-focus" || action == "display-move" { return }
         if action == "probe-consumed" { return }
+        if action == "liftoff" { liftoff.toggle(self); return }
+        if liftoff.isOpen, ["escape", "terminal-escape", "modal-escape"].contains(action) { liftoff.key(.escape); return }
+        if action == "close",
+           WingSession.resolveCloseAction(
+               activePanel: panel,
+               barPanelOpen: panel.flatMap(BarPanelKind.init(rawValue:)) != nil,
+               contextBarOpen: contextBarOpen,
+               titlebarMenuOpen: titlebarMenu != nil,
+               hasFocusedTile: currentTile != nil
+           ) == .dismissPanel {
+            titlebarMenu = nil
+            dismiss()
+            return
+        }
         if desk.guestTile != nil {
             if action == "close" {
                 if let tile = desk.guestTile, tile.kind == .notes { closeNotes(tile.id) }
@@ -1567,7 +2486,7 @@ struct TileContext: Equatable {
                 return
             }
             // R22h w-G1: a send moves the guest window itself; the active workspace's own focus is never closed.
-            if action.hasPrefix("send"), let num = Int(action.dropFirst(4)), (1...9).contains(num) {
+            if action.hasPrefix("send"), let num = Int(action.dropFirst(4)), (1...10).contains(num) {
                 flushNotes()
                 desk.sendGuest(to: num - 1, in: area)
                 return
@@ -1586,7 +2505,7 @@ struct TileContext: Equatable {
         if action == "Omarchy Menu" || action == "Clipboard" || action == "Plugin Store" || PickerPanels.names.contains(action) { hardwarePanel = hardware }
         if action == "Themes" || action == "Backgrounds" || action == "AppGrid" || action == "Omarchy Menu" { Theme.refresh() }
         if action == "terminal-escape", let tile = currentTile {
-            if dictation.state.isListening { dictation.stopAndCommit(); return }
+            if dictation.state.isActive { dictation.stopAndCommit(); return }
             NotificationCenter.default.post(name: Notification.Name("opad.quickTerminalInput"), object: tile.id, userInfo: ["data": Data([0x1b])])
             return
         }
@@ -1613,7 +2532,7 @@ struct TileContext: Equatable {
             }
             if mogCap.regionSelectionActive { mogCap.cancelRegionSelection(); return }
             if mogCap.quickBarVisible { mogCap.dismissQuickBar(); return }
-            if dictation.state.isListening { dictation.stopAndCommit(); return }
+            if dictation.state.isActive { dictation.stopAndCommit(); return }
             if contextBarOpen { contextBarOpen = false; return }
             if titlebarMenu != nil { titlebarMenu = nil; return }
             if panel != nil { dismiss(); return }
@@ -1635,7 +2554,10 @@ struct TileContext: Equatable {
             if let tile = currentTile, tile.kind == .remoteDisplay { guiStream.pasteImage(tileID: tile.id, from: AppPasteboard.board) }
             return
         }
+        if action == "attach-file" { attachFile(); return }
+        if action == "paste-file" { pasteFileClipboard(); return }
         if action == "terminal-paste" {
+            if pasteFileClipboard() { return }
             if let text = AppPasteboard.board.string, !text.isEmpty {
                 clipboard.record(text, source: .pasteboardRead)
                 pasteTextIntoFocusedTile(text)
@@ -1652,6 +2574,14 @@ struct TileContext: Equatable {
                 object: tile.id,
                 userInfo: ["data": Data([0x0c])]
             )
+            return
+        }
+        if action == "web-fullscreen-escape" {
+            dispatchEscapeToFocusedWebView(exitFullscreenIfUnhandled: true)
+            return
+        }
+        if action == "web-page-escape" {
+            dispatchEscapeToFocusedWebView(exitFullscreenIfUnhandled: false)
             return
         }
         if action.hasPrefix("modal-") { keyEvent = (UUID(), action); return }
@@ -1728,6 +2658,7 @@ struct TileContext: Equatable {
         if action == "capture-modes" { dismiss(); openCaptureModes(); return }
         if action == "cycle-wallpaper" { WallpaperCycler.cycle(wm: self); return }
         if action == "start-screensaver" { dismiss(); screensaver.startNow(); return }
+        if action == MediaPlayback.action { toggleMediaPlayback(); return }
         if action == "toggle-dnd" {
             let active = notifications.toggleDND()
             if !active { notifications.post(title: "Do Not Disturb off", kind: .info) }
@@ -1761,11 +2692,11 @@ struct TileContext: Equatable {
             }
             return
         }
-        if action.hasPrefix("ws"), let num = Int(action.dropFirst(2)), (1...9).contains(num) {
+        if action.hasPrefix("ws"), let num = Int(action.dropFirst(2)), (1...10).contains(num) {
             switchWorkspace(to: num - 1)
             return
         }
-        if action.hasPrefix("workspace-preview-"), let num = Int(action.dropFirst("workspace-preview-".count)), (1...9).contains(num) {
+        if action.hasPrefix("workspace-preview-"), let num = Int(action.dropFirst("workspace-preview-".count)), (1...10).contains(num) {
             if workspacePreviewEnabled, desk.spaces[num - 1].root != nil {
                 dismiss()
                 workspaceHover.showImmediately(num - 1)
@@ -1804,7 +2735,11 @@ struct TileContext: Equatable {
                 || action.hasPrefix("resize-") || action.hasPrefix("send")
                 || Direction.allCases.contains(where: { action == $0.rawValue || action == "swap-" + $0.rawValue }) { return }
         }
-        if action.hasPrefix("send"), let num = Int(action.dropFirst(4)), (1...9).contains(num) {
+        if action.hasPrefix("send-silent"), let num = Int(action.dropFirst("send-silent".count)), (1...10).contains(num) {
+            _ = desk.sendSilent(to: num - 1, in: area)
+            return
+        }
+        if action.hasPrefix("send"), let num = Int(action.dropFirst(4)), (1...10).contains(num) {
             // R22c w-NEW-W1: every send action ends here. With no window to move (nothing focused, or the target is this
             // workspace) it used to fall through to the default case and open a dead "send2" palette.
             guard num-1 != desk.active, let tile = currentTile else { return }
@@ -1814,9 +2749,50 @@ struct TileContext: Equatable {
             }
             return
         }
+        if action == "wing-focus-toggle" {
+            if wingHost.isConnected {
+                if wingHost.activeMonitor == .wing {
+                    wingHost.recallToHost(reason: .superMonitorSwitch, toast: "Cursor returned to iPad")
+                } else {
+                    wingHost.enterWing(normalizedPos: 0.5)
+                }
+            }
+            return
+        }
         for d in Direction.allCases {
-            if action == d.rawValue { desk.moveFocus(d, in: area); return }
-            if action == "swap-" + d.rawValue { desk.current.move(d, in: area, swap: true); return }
+            if action == d.rawValue {
+                let beforeFocus = desk.current.focus
+                desk.moveFocus(d, in: area)
+                if wingHost.isConnected {
+                    let edge: WingEdge? = (d == .right) ? .right : (d == .left ? .left : nil)
+                    if let edge, WingSession.shouldHandoffBoundaryFocus(
+                        direction: edge,
+                        arrangement: wingHost.arrangement,
+                        focusChangedOnHost: desk.current.focus != beforeFocus
+                    ) {
+                        wingHost.enterWing(normalizedPos: 0.5)
+                    }
+                }
+                return
+            }
+            if action == "swap-" + d.rawValue {
+                let hadTile = currentTile != nil
+                let beforeRoot = desk.current.root
+                let beforeFocus = desk.current.focus
+                desk.current.move(d, in: area, swap: true)
+                if wingHost.isConnected {
+                    let edge: WingEdge? = (d == .right) ? .right : (d == .left ? .left : nil)
+                    if let edge, WingSession.shouldThrowSingleOrBoundaryPaneToWing(
+                        direction: edge,
+                        arrangement: wingHost.arrangement,
+                        hasFocusedTile: hadTile,
+                        layoutChangedOnHost: (desk.current.root != beforeRoot) || (desk.current.focus != beforeFocus)
+                    ) {
+                        throwFocusedPaneToWing()
+                    }
+                }
+                return
+            }
             if action == "resize-" + d.rawValue {
                 if !desk.current.resizeFocusedFloat(d, step: FloatingLayout.resizeStep, in: area) { desk.current.resize(d, step: 0.05, in: area) }
                 return
@@ -1831,6 +2807,7 @@ struct TileContext: Equatable {
             if let settings = desk.current.root?.layout(in:area).first(where:{ $0.0.kind == .settings }) { desk.scratchpad?.visible = false; desk.current.focus = settings.0.id; dismiss() } else { open(.settings) }
         case "setup-tui": openSetupTUI()
         case "setup-lock", "Lock Setup": panel = "Lock Setup"
+        case "wing", "OPad Wing": panel = "OPad Wing"
         case "terminal":
             if OnDeviceLinux.shouldOpenNewTerminalInLocalLinux(documents: documents, config: config) {
                 dismiss()
@@ -1873,6 +2850,17 @@ struct TileContext: Equatable {
             let held = NotesStore.heldNoteIDs(in: desk, excluding: UUID())
             open(.notes, NotesStore.openAddress(latest: NotesStore.lastNoteID(in: documents), held: held))
         case "close":
+            if WingSession.resolveCloseAction(
+                activePanel: panel,
+                barPanelOpen: panel.flatMap(BarPanelKind.init(rawValue:)) != nil,
+                contextBarOpen: contextBarOpen,
+                titlebarMenuOpen: titlebarMenu != nil,
+                hasFocusedTile: currentTile != nil
+            ) == .dismissPanel {
+                titlebarMenu = nil
+                dismiss()
+                return
+            }
             if let tile = currentTile, tile.kind == .notes { closeNotes(tile.id) }
             if let tile = currentTile, CaptureAnnotate.isCaptureTile(tile) {
                 CaptureAnnotate.removeUnderlay(for: tile, in: documents)
@@ -1906,23 +2894,216 @@ struct TileContext: Equatable {
             dockRevealed.toggle()
         case "tray":
             withAnimation(trayExpanded ? StockMotion.fadeOut : StockMotion.fadeIn) { trayExpanded.toggle() }
+        case "cancel-pointer-drag":
+            cancelWindowPointerDrag()
+        case "quake-console":
+            let defaultHost = OnDeviceLinux.shouldOpenNewTerminalInLocalLinux(documents: documents, config: config)
+                ? OnDeviceLinux.defaultAddress
+                : config.hosts?.first?.id
+            desk.toggleScratchpad(defaultHost: defaultHost)
+            dismiss()
+        case "quake-console-send":
+            run("move-scratchpad")
+        case "ws-next":
+            let next = (desk.active + 1) % desk.spaces.count
+            switchWorkspace(to: next)
+        case "ws-prev":
+            let prev = (desk.active - 1 + desk.spaces.count) % desk.spaces.count
+            switchWorkspace(to: prev)
+        case "ws-former":
+            if let prev = desk.previousActive, desk.spaces.indices.contains(prev) {
+                switchWorkspace(to: prev)
+            }
+        case "monitor-next", "monitor-prev":
+            if wingHost.isConnected {
+                if wingHost.activeMonitor == .wing {
+                    wingHost.recallToHost(reason: .superMonitorSwitch, toast: nil)
+                } else {
+                    wingHost.enterWing(normalizedPos: 0.5)
+                }
+            } else {
+                _ = displays?.route("display-focus", from: self, hardware: hardware)
+            }
+        case "throw-monitor-left":
+            if wingHost.isConnected, wingHost.arrangement == .wingOnLeft {
+                throwFocusedPaneToWing()
+            } else {
+                _ = displays?.route("display-move", from: self, hardware: hardware)
+            }
+        case "throw-monitor-right":
+            if wingHost.isConnected, wingHost.arrangement == .wingOnRight {
+                throwFocusedPaneToWing()
+            } else {
+                _ = displays?.route("display-move", from: self, hardware: hardware)
+            }
+        case "resize-px-narrower": _ = desk.current.resizePixels(dx: -100, dy: 0, in: area)
+        case "resize-px-wider": _ = desk.current.resizePixels(dx: 100, dy: 0, in: area)
+        case "resize-px-shorter": _ = desk.current.resizePixels(dx: 0, dy: -100, in: area)
+        case "resize-px-taller": _ = desk.current.resizePixels(dx: 0, dy: 100, in: area)
+        case "resize-px-coarse-narrower": _ = desk.current.resizePixels(dx: -300, dy: 0, in: area)
+        case "resize-px-coarse-wider": _ = desk.current.resizePixels(dx: 300, dy: 0, in: area)
+        case "resize-px-coarse-shorter": _ = desk.current.resizePixels(dx: 0, dy: -300, in: area)
+        case "resize-px-coarse-taller": _ = desk.current.resizePixels(dx: 0, dy: 300, in: area)
+        case "maximize":
+            if let id = desk.current.focus, (desk.current.isFloating || desk.current.isPopped(id)) {
+                desk.current.toggleMaximized(id, in: area)
+            } else {
+                desk.current.toggleMonocle()
+            }
+        case "save-width":
+            if desk.saveFocusedWidth(in: area) != nil {
+                showOSD(.message(glyph: "󰖲", text: "Width saved"))
+            }
+        case "restore-width":
+            if desk.restoreFocusedWidth(in: area) {
+                showOSD(.message(glyph: "󰖲", text: "Width restored"))
+            }
+        case "close-all":
+            for tile in desk.current.root?.tiles ?? [] {
+                if tile.kind == .notes { closeNotes(tile.id) }
+                if CaptureAnnotate.isCaptureTile(tile) { CaptureAnnotate.removeUnderlay(for: tile, in: documents) }
+            }
+            desk.closeAllTiles()
+            workspaceSnapshots.invalidate(workspace: desk.active)
         case "minimize":
-            if desk.current.isFloating, let id = desk.current.visibleFocus { desk.current.setMinimized(id, true) }
-            else if !desk.current.isFloating, desk.current.visibleFocus != nil {
-                // R22b w-NEW-3 / d-N10: no silent no-op. Tiled and scrolling windows have no titlebar to minimize into.
-                notifications.post(title: MinimizeNotice.floatingOnly, replaceKey: MinimizeNotice.replaceKey, glyph: LayoutNotice.glyph)
+            if desk.current.minimizeAnyFocused() {
+                showOSD(.message(glyph: "󰖰", text: "Minimized"))
             }
         case "unminimize":
-            if let id = desk.current.floating?.minimized.last { desk.current.setMinimized(id, false) }
+            _ = desk.current.unminimizeAnyLast()
         case "monocle": desk.current.toggleMonocle()
         case "fullscreen": desk.current.toggleFullscreen()
         case "togglesplit": desk.current.toggleSplit(in: area)
         case "cycle-next": desk.current.cycleFocus(forward: true, skipping: desk.coveredTiles(in: area))
         case "cycle-prev": desk.current.cycleFocus(forward: false, skipping: desk.coveredTiles(in: area))
         case "minimal": showsHeaders.toggle(); UserDefaults.standard.set(showsHeaders, forKey: "chrome.headers")
+        case "volume-up", "volume-down":
+            let step = action == "volume-up" ? 1 : -1
+            let level = AudioMute.shared.scroll(steps: step, current: Double(AVAudioSession.sharedInstance().outputVolume))
+            showOSD(BarVolume.scrollOSD(volume: level))
+        case "volume-mute":
+            let current = Double(AVAudioSession.sharedInstance().outputVolume)
+            AudioMute.shared.toggle(current: current)
+            let pct = Int((max(0, min(1, AudioMute.shared.muted ? AudioMute.shared.state.restore : current)) * 100).rounded())
+            showOSD(.mute(AudioMute.shared.muted, percent: pct))
+        case "brightness-up", "brightness-down":
+            let step = action == "brightness-up" ? 1 : -1
+            let screen = sceneWindow?.screen ?? UIScreen.main
+            let next = ScreenBrightness.stepped(Double(screen.brightness), by: step)
+            screen.brightness = CGFloat(next)
+            showOSD(ScreenBrightness.osd(brightness: next))
         default:
+            if runDynamicAction(action) { break }
             let target = BarPanelKind.panelName(for: action)
             if panel == target { dismiss() } else { preview = nil; panel = target }
+        }
+    }
+
+    private var macroDepth = 0
+
+    /// Executes parameterized runtime actions bound via `omarchy-pad.json` (`panel:`, `open:`, `ssh:`, `macro:`).
+    @discardableResult
+    private func runDynamicAction(_ action: String) -> Bool {
+        if action.hasPrefix("panel:") {
+            let raw = String(action.dropFirst("panel:".count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            if raw.lowercased() == "none" { dismiss(); return true }
+            let resolved: String
+            switch raw.lowercased() {
+            case "audio": resolved = BarPanelKind.audio.rawValue
+            case "network", "wi-fi", "wifi": resolved = BarPanelKind.network.rawValue
+            case "power", "battery": resolved = BarPanelKind.power.rawValue
+            case "calendar": resolved = BarPanelKind.calendar.rawValue
+            case "agents": resolved = BarPanelKind.agents.rawValue
+            default: resolved = BarPanelKind.panelName(for: raw)
+            }
+            if panel == resolved { dismiss() } else { preview = nil; panel = resolved }
+            return true
+        }
+        if action.hasPrefix("open:") {
+            let target = String(action.dropFirst("open:".count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !target.isEmpty else { return true }
+            if target.hasPrefix("http://") || target.hasPrefix("https://") {
+                _ = open(.web, target)
+                return true
+            }
+            if let app = availableWebApps.first(where: { $0.name.caseInsensitiveCompare(target) == .orderedSame }) {
+                _ = open(.web, app.url, webApp: true)
+                return true
+            }
+            if let tui = availableTUIApps.first(where: { $0.name.caseInsensitiveCompare(target) == .orderedSame }) {
+                openTUI(command: tui.command, title: tui.name, hostAlias: tui.host, inScratchpad: false)
+                return true
+            }
+            _ = open(.web, URLInputParser.parse(target)?.url.absoluteString ?? target)
+            return true
+        }
+        if action.hasPrefix("ssh:") {
+            let spec = String(action.dropFirst("ssh:".count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !spec.isEmpty else { return true }
+            runSSHShortcut(spec)
+            return true
+        }
+        if action.hasPrefix("macro:") {
+            guard macroDepth < 4 else { return true }
+            macroDepth += 1
+            defer { macroDepth -= 1 }
+            let steps = String(action.dropFirst("macro:".count))
+                .split(separator: ";")
+                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            for step in steps { run(step) }
+            return true
+        }
+        return false
+    }
+
+    private func runSSHShortcut(_ spec: String) {
+        let parts = spec.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+        var requestedHost: String? = nil
+        var command = spec
+        if parts.count == 2 {
+            let candidate = String(parts[0]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let rest = String(parts[1]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !candidate.isEmpty, !rest.isEmpty,
+               (config.hosts ?? []).contains(where: { $0.name.caseInsensitiveCompare(candidate) == .orderedSame || $0.id.caseInsensitiveCompare(candidate) == .orderedSame }) {
+                requestedHost = candidate
+                command = rest
+            }
+        }
+        var matched: (host: Host, ssh: SSHClient)? = nil
+        if let requestedHost {
+            for session in remote.sessions.values where session.connected {
+                if let host = session.host, let ssh = session.sshClient,
+                   host.name.caseInsensitiveCompare(requestedHost) == .orderedSame || host.id.caseInsensitiveCompare(requestedHost) == .orderedSame {
+                    matched = (host, ssh); break
+                }
+            }
+        }
+        if matched == nil, requestedHost == nil {
+            matched = widgets.activeHostConnection()
+        }
+        guard let conn = matched else {
+            let label = requestedHost ?? "host"
+            notice = "SSH hotkey: no connected session for \(label)"
+            showOSD(.message(glyph: "󰒍", text: "No SSH · \(label)"))
+            return
+        }
+        showOSD(.message(glyph: "󰒍", text: conn.host.name))
+        let ssh = conn.ssh
+        let hostName = conn.host.name
+        Task { [weak self] in
+            do {
+                let out = try await WaybarWidgetRunner.executeOverSSH(ssh: ssh, command: command, maxBytes: 2048, timeoutSeconds: 8)
+                let firstLine = out.split(whereSeparator: \.isNewline).first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
+                await MainActor.run {
+                    self?.showOSD(.message(glyph: "󰄬", text: firstLine.isEmpty ? hostName : String(firstLine.prefix(28))))
+                }
+            } catch {
+                await MainActor.run {
+                    self?.notice = "SSH hotkey failed (\(hostName)): \(error.localizedDescription)"
+                    self?.showOSD(.message(glyph: "󰅙", text: "SSH failed"))
+                }
+            }
         }
     }
 }
@@ -1953,7 +3134,8 @@ final class ShellController: UIHostingController<AnyView> {
     // KioskChrome is the one answer; the nil children keep any hosted or representable child from overriding it.
     override var prefersStatusBarHidden: Bool { KioskChrome.hidesStatusBar }
     override var prefersHomeIndicatorAutoHidden: Bool { KioskChrome.hidesHomeIndicator }
-    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { KioskChrome.deferredEdges }
+    override var prefersPointerLocked: Bool { WebPointerLockController.shared.isLocked || WingPointerLockCoordinator.shared.isLocked }
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { WingPointerLockCoordinator.shared.isWingConnected ? .all : KioskChrome.deferredEdges }
     override var childForHomeIndicatorAutoHidden: UIViewController? { nil }
     override var childForScreenEdgesDeferringSystemGestures: UIViewController? { nil }
     override var childForStatusBarHidden: UIViewController? { nil }
@@ -1967,7 +3149,7 @@ final class ShellController: UIHostingController<AnyView> {
         center.addObserver(self, selector: #selector(hardwareKeyboardConnected), name: .GCKeyboardDidConnect, object: nil)
         center.addObserver(self, selector: #selector(hardwareKeyboardDisconnected), name: .GCKeyboardDidDisconnect, object: nil)
         center.addObserver(self, selector: #selector(hardwareKeyboardDisconnected), name: UIApplication.didBecomeActiveNotification, object: nil)
-        kioskTokens = KioskChrome.observe(self)
+        kioskTokens = KioskChrome.observe(self) + [WebPointerLockController.observe(self), WingPointerLockCoordinator.observe(self)]
     }
     @objc private func hardwareKeyboardConnected() {
         updateKeyboardSafeArea(hardwareKeyboardAttached: true)
@@ -1989,21 +3171,28 @@ final class ShellController: UIHostingController<AnyView> {
     struct KeyCommandState: Equatable {
         var leader: WMLeader, unavailable: Set<String>, probe: String?, optionArrows: Bool
         var panel: String?, tile: TileKind?, contextBar: Bool, listening: Bool, capture: Bool
-        var fullscreenEscapable: Bool, webWantsEscape: Bool, graveAsEscape: Bool
+        var fullscreenEscapable: Bool, webWantsEscape: Bool, graveAsEscape: Bool, wingActive: Bool, attaching: Bool
+        var customKeybindings: [String: CustomKeybindingValue]
     }
     private(set) var keyCommandCache: (state: KeyCommandState, commands: [UIKeyCommand])?
 
     override var keyCommands: [UIKeyCommand]? {
         guard let manager, launchScene == nil || ShellLaunch.shared.acceptsDesktopInput else { return [] }
+        if WingSession.shouldSuppressLocalKeyCommands(activeMonitor: manager.wingHost.activeMonitor) {
+            return []
+        }
         let state = KeyCommandState(
             leader: manager.leader, unavailable: manager.unavailableChords, probe: manager.chordProbe,
             optionArrows: UserDefaults.standard.bool(forKey: "keyboard.optionArrows"),
             panel: manager.panel, tile: manager.currentTile?.kind, contextBar: manager.contextBarOpen,
-            listening: manager.dictation.state.isListening,
+            listening: manager.dictation.state.isActive,
             capture: manager.currentTile.map(CaptureAnnotate.isCaptureTile) == true,
             fullscreenEscapable: manager.panel == nil && FullscreenEscape.takes(fullscreen: manager.desk.current.isFullscreen,
                 terminal: manager.currentTile?.kind.isTerminalSurface == true, chromeWantsEscape: manager.webWantsEscape, page: manager.pageEscape),
-            webWantsEscape: manager.webWantsEscape, graveAsEscape: manager.graveAsEscape)
+            webWantsEscape: manager.webWantsEscape, graveAsEscape: manager.graveAsEscape,
+            wingActive: manager.wingHost.activeMonitor == .wing,
+            attaching: manager.webFilePicker.session != nil,
+            customKeybindings: manager.config.keybindings ?? [:])
         if let cache = keyCommandCache, cache.state == state { return cache.commands }
         let commands = buildKeyCommands(manager)
         keyCommandCache = (state, commands)
@@ -2013,7 +3202,8 @@ final class ShellController: UIHostingController<AnyView> {
     private func buildKeyCommands(_ manager: WindowManager) -> [UIKeyCommand] {
         // UIKit command registration cannot distinguish the two Option keys.
         // Only the HID route may claim shortcuts in right-Option mode.
-        var bindings: [BindingKey] = manager.leader == .rightOption ? [] : BindingKey.all.filter(manager.handles).map { key in
+        let customMap = manager.customKeybindingsMap
+        var bindings: [BindingKey] = manager.leader == .rightOption ? [] : BindingKey.all.filter { manager.handles($0) && !customMap.shadowsStock($0, leader: manager.leader) }.map { key in
             var result = key
             result.flags = key.effectiveFlags(manager.leader)
             return result
@@ -2027,14 +3217,15 @@ final class ShellController: UIHostingController<AnyView> {
             || manager.mogCap.hotkeyPickerVisible
         let fullscreenEscapable = manager.panel == nil && FullscreenEscape.takes(fullscreen: manager.desk.current.isFullscreen,
             terminal: manager.currentTile?.kind.isTerminalSurface == true, chromeWantsEscape: manager.webWantsEscape, page: manager.pageEscape)
-        if manager.panel != nil || manager.contextBarOpen || manager.dictation.state.isListening || captureActive || fullscreenEscapable || manager.webWantsEscape {
+        let attaching = manager.webFilePicker.session != nil
+        if attaching || manager.panel != nil || manager.contextBarOpen || manager.dictation.state.isActive || captureActive || fullscreenEscapable || manager.webWantsEscape {
             let escAction: String
-            if manager.panel == "Omarchy Menu" || manager.panel == "Clipboard" || manager.panel.map(PickerPanels.names.contains) == true {
+            if attaching || manager.panel == "Omarchy Menu" || manager.panel == "Clipboard" || manager.panel.map(PickerPanels.names.contains) == true {
                 escAction = "modal-escape"
-            } else if manager.panel != nil || manager.contextBarOpen || manager.dictation.state.isListening || captureActive {
+            } else if manager.panel != nil || manager.contextBarOpen || manager.dictation.state.isActive || captureActive {
                 escAction = "escape"
             } else if fullscreenEscapable {
-                escAction = "fullscreen"
+                escAction = manager.currentTile?.kind == .web ? "web-fullscreen-escape" : "fullscreen"
             } else {
                 escAction = "web-escape"
             }
@@ -2048,7 +3239,8 @@ final class ShellController: UIHostingController<AnyView> {
                              .init(code:.keyboardPageUp,input:UIKeyCommand.inputPageUp,action:"modal-pageup",flags:[]),
                              .init(code:.keyboardPageDown,input:UIKeyCommand.inputPageDown,action:"modal-pagedown",flags:[])]
                 if manager.panel.map(PickerPanels.carousels.contains) == true {
-                    bindings.append(.init(code:.keyboardTab,input:"\t",action:"modal-tab",flags:[]))
+                    bindings += [.init(code:.keyboardTab,input:"\t",action:"modal-tab",flags:[]),
+                                 .init(code:.keyboardTab,input:"\t",action:"modal-shift-tab",flags:[.shift])]
                 }
             }
         }
@@ -2079,6 +3271,10 @@ final class ShellController: UIHostingController<AnyView> {
     /// select (no focus change) left the Esc → fullscreen command registered from before. UIKit validates a command
     /// here at press time: when our bar or the page wants Esc now, it declines and the key goes on to the page.
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if action == #selector(chord(_:)), let manager,
+           WingSession.shouldSuppressLocalKeyCommands(activeMonitor: manager.wingHost.activeMonitor) {
+            return false
+        }
         if action == #selector(chord(_:)), let cmd = sender as? UIKeyCommand, let manager,
            !Self.escapeCommandStands(action: cmd.propertyList as? String, input: cmd.input, manager: manager) {
             return false
@@ -2088,13 +3284,22 @@ final class ShellController: UIHostingController<AnyView> {
 
     /// False for the Esc → fullscreen command when, live, Esc belongs to our bar or the page.
     static func escapeCommandStands(action: String?, input: String?, manager: WindowManager) -> Bool {
-        guard action == "fullscreen", input == UIKeyCommand.inputEscape else { return true }
+        guard (action == "fullscreen" || action == "web-fullscreen-escape"), input == UIKeyCommand.inputEscape else { return true }
         return manager.panel == nil && FullscreenEscape.takes(fullscreen: manager.desk.current.isFullscreen,
             terminal: manager.currentTile?.kind.isTerminalSurface == true, chromeWantsEscape: manager.webWantsEscape, page: manager.pageEscape)
     }
 
     @objc func chord(_ cmd: UIKeyCommand) {
         guard let manager, launchScene == nil || ShellLaunch.shared.acceptsDesktopInput, let action = cmd.propertyList as? String else { return }
+        if WingSession.shouldSuppressLocalKeyCommands(activeMonitor: manager.wingHost.activeMonitor) { return }
+        if manager.rightOptionHeld, ["resize-px-wider", "resize-px-taller", "resize-px-narrower"].contains(action) {
+            manager.run(action == "resize-px-narrower" ? "volume-down" : "volume-up", hardware: true)
+            return
+        }
+        if manager.rightOptionHeld, ["cycle-prev", "cycle-next"].contains(action) {
+            manager.run(action == "cycle-prev" ? "brightness-down" : "brightness-up", hardware: true)
+            return
+        }
         if let binding = BindingKey.all.first(where:{ $0.action == action && $0.input == cmd.input }) {
             if manager.probe(binding) { return }
             guard manager.leader != .rightOption, cmd.modifierFlags == binding.effectiveFlags(manager.leader),
@@ -2273,7 +3478,7 @@ final class ShellWindow: UIWindow {
     static let webSettleCap: TimeInterval = 0.3
 
     private func settleWebFocus() {
-        guard let manager, manager.panel == nil, let tile = manager.currentTile, tile.kind == .web,
+        guard let manager, manager.panel == nil, !manager.gamingQuietActive, let tile = manager.currentTile, tile.kind == .web,
               let surfaces = manager.webSurfaces.object(forKey: tile.id as NSUUID),
               surfaces.keyboardTarget == nil || surfaces.keyboardTarget == .page,
               let web = surfaces.web else { return }
@@ -2341,6 +3546,9 @@ final class ShellWindow: UIWindow {
     /// A text key, seen before UIKit: held behind waiting chords (true = swallowed here), else counted if it goes to Notes.
     /// R24h P0-1: only a key that will edit the note is counted (never Backspace at its start, nor an ⌥ key).
     func orderTextKey(_ code: UIKeyboardHIDUsage, characters: String, alternate: Bool = false) -> Bool {
+        // Gaming Quiet Mode (GeForce NOW, Xbox Cloud Gaming, Game Vibes, Pointer Lock): never delay, track,
+        // or run 50 ms keyOrderBeat timers on live game/chat keystrokes.
+        if manager?.gamingQuietActive == true { return false }
         let item: HeldKey = code == .keyboardDeleteOrBackspace ? .backspace
             : .text(characters)
         if let notifications = manager?.notifications {
@@ -2554,6 +3762,8 @@ final class ShellWindow: UIWindow {
         var stripModifiers: Bool
     }
     private var remoteKeys: [UIKeyboardHIDUsage: RemoteKeyRecord] = [:]
+    private var wingPressedEvdev: Set<UInt16> = []
+    private var wingSwallowedUntilUp: Set<UIKeyboardHIDUsage> = []
     /// The capture key while it is down: let go before `threshold` and it captures; still down then and the card shows
     /// the mode list instead (and the key-up does nothing).
     final class CaptureHold {
@@ -2837,6 +4047,24 @@ final class ShellWindow: UIWindow {
             }
             if swallowed { return true }
         }
+        // Full keyboard & shortcut forwarding to Fold Wing whenever Fold holds focus (G-k4c9f18b2):
+        // Intercepts BEFORE local shortcuts, keyRepeater, SwiftTerm, WKWebView, or Notes can steal keys.
+        if manager.wingHost.isConnected && manager.wingHost.activeMonitor == .wing {
+            return interceptWingKeyboard(presses, event: event, host: manager.wingHost)
+        }
+        if !wingSwallowedUntilUp.isEmpty {
+            var ate = false
+            for press in presses {
+                guard let code = press.key?.keyCode else { continue }
+                if wingSwallowedUntilUp.contains(code) {
+                    if press.phase == .ended || press.phase == .cancelled {
+                        wingSwallowedUntilUp.remove(code)
+                    }
+                    ate = true
+                }
+            }
+            if ate { return true }
+        }
         let now = CACurrentMediaTime()
         let hasOtherKeyDown = presses.contains { press in
             guard let code = press.key?.keyCode else { return false }
@@ -2897,7 +4125,8 @@ final class ShellWindow: UIWindow {
         if presses.contains(where: { $0.phase == .cancelled && $0.key == nil }) { resetModifiers() }
         // Held Delete and arrows repeat at Omarchy's pace; the system's slower repeats of that key are swallowed.
         let repeatTarget = manager.displays?.inputTarget(for: manager) ?? manager
-        if keyRepeater.handle(presses, event: event, destination: repeatTarget, window: self,
+        if repeatTarget.liftoff.isOpen { keyRepeater.cancel() }
+        else if keyRepeater.handle(presses, event: event, destination: repeatTarget, window: self,
                               flags: { [unowned self] key in
                                   var flags = hardwareFlags(key, event)
                                   if PressModifiers.rightOption(uikit: key.modifierFlags.union(event.modifierFlags),
@@ -2959,6 +4188,19 @@ final class ShellWindow: UIWindow {
                 consumed = true
                 continue
             }
+            // Keybindings sheet live press-to-rebind owns the next non-modifier key press (Esc cancels).
+            if let target = manager.rebindingTarget, !modifierKey {
+                if intercepted.press(code) {
+                    if code == .keyboardEscape && flags.isEmpty {
+                        manager.rebindingTarget = nil
+                    } else if let captured = KeyChordSpec.from(code: code, flags: flags, rightOption: rightOptionHeldNow) {
+                        manager.rebindAction(target.action, title: target.title, to: captured)
+                    }
+                }
+                if press.phase == .began, flags.contains(.alternate) { DeadKeyReset.chordFired(code) }
+                consumed = true
+                continue
+            }
             // Floating Set Hotkey picker owns keyboard chords while open (Esc cancels; any valid chord updates draft).
             if manager.mogCap.hotkeyPickerVisible, !modifierKey {
                 if intercepted.press(code) {
@@ -2989,6 +4231,12 @@ final class ShellWindow: UIWindow {
                     consumed = true
                     continue
                 }
+            }
+            // Liftoff owns every key while it is open, before the tile under it can see one.
+            if destination.liftoff.isOpen, !modifierKey {
+                liftoffPress(press, key, flags, destination, rightOption: rightOptionHeldNow)
+                consumed = true
+                continue
             }
             // R24h P0-3/4/5: the press right after an ⌥ dead-key chord. Any key press (Esc, another chord) ends UIKit's
             // pending accent, so it ends the arm too; only a key whose text carries the accent is performed by the shell.
@@ -3038,6 +4286,37 @@ final class ShellWindow: UIWindow {
                 continue
             }
             if graveAction == .escape {
+                if destination.panel == nil, destination.currentTile?.kind == .web {
+                    let fresh = intercepted.press(code)
+                    if fresh {
+                        if destination.isPointerDragging {
+                            manager.run("cancel-pointer-drag", hardware: true)
+                        } else {
+                            let overlayWantsEscape = destination.contextBarOpen
+                                || destination.titlebarMenu != nil
+                                || destination.dictation.state.isActive
+                                || destination.currentTile.map(CaptureAnnotate.isCaptureTile) == true
+                                || destination.mogCap.hotkeyPickerVisible
+                                || destination.mogCap.activeReview != nil
+                                || destination.mogCap.regionSelectionActive
+                                || destination.mogCap.quickBarVisible
+                            switch WebEscapeDispatch.routeGraveEscapeOnWeb(
+                                panelAction: nil,
+                                chromeOrOverlayWantsEscape: overlayWantsEscape,
+                                webChromeWantsEscape: destination.webWantsEscape,
+                                workspaceFullscreen: destination.desk.current.isFullscreen,
+                                pageEscape: destination.pageEscape
+                            ) {
+                            case .chromeAction(let cmd):
+                                manager.run(cmd, hardware: true)
+                            case .dispatchToWeb(let exitFullscreenIfUnhandled):
+                                manager.run(exitFullscreenIfUnhandled ? "web-fullscreen-escape" : "web-page-escape", hardware: true)
+                            }
+                        }
+                    }
+                    consumed = true
+                    continue
+                }
                 if let command = action(.keyboardEscape, [], destination, rightOption: rightOptionHeldNow) {
                     let fresh = intercepted.press(code)
                     if fresh {
@@ -3076,7 +4355,15 @@ final class ShellWindow: UIWindow {
                 consumed = true
                 continue
             }
-            if destination.panel == nil,
+            // A file copied in the web file picker: Cmd+V attaches it to the page or terminal instead of pasting.
+            if destination.panel == nil, destination.webFilePicker.session == nil,
+               code == .keyboardV, flags == .command, destination.pastesFile,
+               !hasNativeTextFieldFirstResponder(in: destination.sceneWindow ?? self) {
+                if intercepted.press(code) { destination.run("paste-file", hardware: true) }
+                consumed = true
+                continue
+            }
+            if destination.panel == nil, destination.webFilePicker.session == nil,
                destination.currentTile?.kind == .web,
                code == .keyboardV,
                flags == .command,
@@ -3126,10 +4413,18 @@ final class ShellWindow: UIWindow {
                 // Stock chord is free once user reassigned capture hotkey.
             } else if let command {
                 let fresh = intercepted.press(code)
-                if fresh || command.hasPrefix("resize-") || Direction.allCases.contains(where: { command == $0.rawValue || command == "swap-" + $0.rawValue }) {
+                if fresh || destination.customKeybindingsMap.shouldRepeat(code: code, flags: flags, rightOption: rightOptionHeldNow, leader: destination.leader, action: command) {
                     runOrdered(command)
                 }
                 if press.phase == .began, flags.contains(.alternate) { DeadKeyReset.chordFired(code) }
+                consumed = true
+            } else if destination.panel == "Themes",
+                      (flags.isEmpty || flags == .shift),
+                      key.characters.count == 1,
+                      let scalar = key.characters.unicodeScalars.first,
+                      scalar.value >= 32, scalar.value != 127 {
+                // Omarchy ImagePicker.qml:901-904: type-to-filter directly on keyboard while Themes carousel is open.
+                if intercepted.press(code) { destination.keyEvent = (UUID(), "modal-char:" + key.characters) }
                 consumed = true
             } else if destination.panel == nil, let tile = destination.currentTile, tile.kind == .remoteDisplay,
                       destination.guiStream.deliverKey(tileID: tile.id, type: "keydown", hidUsage: code.rawValue, characters: key.characters, flags: flags, isRepeat: press.phase == .changed) {
@@ -3183,6 +4478,38 @@ final class ShellWindow: UIWindow {
             }
         }
         return consumed
+    }
+    /// A key while Liftoff is open: plain ones find and choose, workspace and volume or brightness chords work as ever,
+    /// a chord that opens something closes the overview first, and the rest do nothing.
+    private func liftoffPress(_ press: UIPress, _ key: UIKey, _ flags: UIKeyModifierFlags, _ manager: WindowManager, rightOption: Bool) {
+        let code = key.keyCode, liftoff = manager.liftoff
+        let fresh = intercepted.press(code)
+        if press.phase == .began, flags.contains(.alternate) { DeadKeyReset.chordFired(code) }
+        let held = press.phase == .changed
+        let escape = code == .keyboardEscape && flags.isEmpty || code == .keyboardOpenBracket && flags == .control
+            || code == .keyboardPeriod && flags == .command
+            || GraveEscapePolicy.translate(code: code, flags: flags, enabled: manager.graveAsEscape) == .escape
+        if escape { if fresh { liftoff.key(.escape) }; return }
+        if flags.isEmpty || flags == .shift {
+            switch code {
+            case .keyboardLeftArrow: if fresh || held { liftoff.key(.left) }
+            case .keyboardRightArrow: if fresh || held { liftoff.key(.right) }
+            case .keyboardUpArrow: if fresh || held { liftoff.key(.up) }
+            case .keyboardDownArrow: if fresh || held { liftoff.key(.down) }
+            case .keyboardDeleteOrBackspace: if fresh || held { liftoff.key(.backspace) }
+            case .keyboardReturnOrEnter, .keypadEnter: if fresh { liftoff.key(.enter) }
+            default:
+                if let u = key.characters.unicodeScalars.first, key.characters.count == 1, u.value >= 32, u.value != 127,
+                   !(0xF700...0xF8FF).contains(u.value), fresh || held { liftoff.key(.text(key.characters)) }
+            }
+            return
+        }
+        guard fresh, let command = action(code, flags, manager, rightOption: rightOption) else { return }
+        switch LiftoffKeys.use(of: command) {
+        case .run: runOrdered(command)
+        case .leaveFirst: liftoff.leave(); runOrdered(command)
+        case .nothing: break
+        }
     }
     /// Keyboard navigation inside a bar dropdown (A04); Esc is handled above as the shared panel escape.
     /// Esc inside a panel: menus, pickers and Clipboard first clear their query (`modal-escape`), everything else just closes.
@@ -3302,9 +4629,131 @@ final class ShellWindow: UIWindow {
         intercepted.removeAll()
         wakeGate.reset()
         remoteKeys.removeAll()
+        wingPressedEvdev.removeAll()
+        wingSwallowedUntilUp.removeAll()
     }
+
+    /// Forwards all hardware keyboard events to Fold Wing while keeping ONLY explicit escape/return/throw
+    /// chords local on iPad (zero local Search/Terminal/Browser hijack while activeMonitor == .wing).
+    private func interceptWingKeyboard(_ presses: Set<UIPress>, event: UIEvent, host: WingHostController) -> Bool {
+        for press in presses {
+            guard let key = press.key else { continue }
+            let code = key.keyCode
+            let flags = hardwareFlags(key, event)
+            let modMask = WingSession.remapCommandToControlIfNeeded(
+                hidUsage: code.rawValue,
+                shift: flags.contains(.shift),
+                control: flags.contains(.control),
+                alternate: flags.contains(.alternate),
+                command: flags.contains(.command),
+                enabled: host.mapCommandToControl,
+                peerIsApple: host.isPeerApple
+            )
+            if press.phase == .ended || press.phase == .cancelled {
+                if keyRepeater.isRepeatingWing(code: code) || (Self.isModifierKey(code) && ![.keyboardLeftShift, .keyboardRightShift].contains(code)) {
+                    keyRepeater.cancel()
+                }
+                if let evdev = WingSession.evdevCode(fromHIDUsage: code.rawValue) {
+                    wingPressedEvdev.remove(evdev)
+                    host.handleKeyEvent(evdevCode: evdev, pressed: false, modifiersBitmask: modMask)
+                }
+                continue
+            }
+            guard press.phase == .began || press.phase == .changed else { continue }
+            if press.phase == .changed && keyRepeater.isRepeatingWing(code: code) {
+                continue
+            }
+            var candidateEvdev = wingPressedEvdev
+            if let evdev = WingSession.evdevCode(fromHIDUsage: code.rawValue) {
+                candidateEvdev.insert(evdev)
+            }
+            let route = WingSession.routeKeyWhileOnWing(
+                hidUsage: code.rawValue,
+                shift: flags.contains(.shift),
+                control: flags.contains(.control),
+                alternate: flags.contains(.alternate),
+                command: flags.contains(.command),
+                pressedEvdev: Array(candidateEvdev),
+                arrangement: host.arrangement,
+                isConnected: host.isConnected,
+                mapCommandToControl: host.mapCommandToControl,
+                peerIsApple: host.isPeerApple
+            )
+            switch route {
+            case .panicRecall:
+                keyRepeater.cancel()
+                wingPressedEvdev.removeAll()
+                wingSwallowedUntilUp.insert(code)
+                host.recallToHost(reason: .panicChord, toast: "Cursor returned to iPad")
+                return true
+            case let .switchHostWorkspaceAndRecall(ws):
+                keyRepeater.cancel()
+                wingPressedEvdev.removeAll()
+                wingSwallowedUntilUp.insert(code)
+                host.onRequestHostWorkspaceSwitch?(ws)
+                host.recallToHost(reason: .superMonitorSwitch)
+                return true
+            case let .switchWingWorkspace(ws):
+                keyRepeater.cancel()
+                host.switchWingWorkspace(ws, enterIfOnHost: false)
+                continue
+            case let .throwWingPaneToHost(ws):
+                keyRepeater.cancel()
+                host.requestWingThrowFocusedToHost(targetWorkspace: ws)
+                continue
+            case .recallToHostByArrow:
+                keyRepeater.cancel()
+                wingPressedEvdev.removeAll()
+                wingSwallowedUntilUp.insert(code)
+                host.recallToHost(reason: .superMonitorSwitch)
+                return true
+            case let .forwardToWing(evdev, modifiers):
+                wingPressedEvdev.insert(evdev)
+                host.handleKeyEvent(evdevCode: evdev, pressed: true, modifiersBitmask: modifiers)
+                if press.phase == .began {
+                    if Self.isModifierKey(code) {
+                        if ![.keyboardLeftShift, .keyboardRightShift].contains(code) {
+                            keyRepeater.cancel()
+                        }
+                    } else if WingSession.isRepeatableWingKey(hidUsage: code.rawValue, modifiers: modifiers),
+                              let manager {
+                        keyRepeater.beginWingRepeat(
+                            code: code,
+                            evdev: evdev,
+                            modifiers: modifiers,
+                            host: host,
+                            destination: manager
+                        )
+                    } else {
+                        keyRepeater.cancel()
+                    }
+                }
+            case .ignore:
+                break
+            }
+        }
+        return true
+    }
+    func resolveHardwareAction(code: UIKeyboardHIDUsage, flags: UIKeyModifierFlags, rightOption: Bool = false) -> String? {
+        guard let manager else { return nil }
+        return action(code, flags, manager, rightOption: rightOption)
+    }
+
     private func action(_ code: UIKeyboardHIDUsage, _ flags: UIKeyModifierFlags, _ manager: WindowManager, rightOption: Bool) -> String? {
+        if code == .keyboardEscape && manager.isPointerDragging { return "cancel-pointer-drag" }
+        // The attach sheet sits over everything but the lock.
+        if manager.webFilePicker.session != nil, !manager.lock.isLocked,
+           (code == .keyboardEscape && flags.isEmpty) || (code == .keyboardPeriod && flags == .command) { return "modal-escape" }
+        if let customMatch = manager.customKeybindingsMap.match(code: code, flags: flags, rightOption: rightOption, leader: manager.leader) {
+            switch customMatch {
+            case let .action(act, _): return act
+            case .unbind: return nil
+            }
+        }
         if let sysCapture = SystemCaptureShortcut.action(code: code, flags: flags) { return sysCapture }
+        if let volume = VolumeShortcut.action(code: code, flags: flags, rightOption: rightOption) { return volume }
+        if let brightness = BrightnessShortcut.action(code: code, flags: flags, rightOption: rightOption) { return brightness }
+        if let extra = OmarchyExtraShortcut.action(code: code, flags: flags) { return extra }
         let escapeAlias = (code == .keyboardOpenBracket && flags == .control) || (code == .keyboardPeriod && flags == .command)
         if escapeAlias {
             if manager.panel == "Omarchy Menu" || manager.panel == "Clipboard" || manager.panel.map(PickerPanels.names.contains) == true { return "modal-escape" }
@@ -3331,17 +4780,19 @@ final class ShellWindow: UIWindow {
                 case (.keyboardPageUp,[]) where panel == "Omarchy Menu" || isPicker: return "modal-pageup"
                 case (.keyboardPageDown,[]) where panel == "Omarchy Menu" || isPicker: return "modal-pagedown"
                 case (.keyboardTab,[]) where PickerPanels.carousels.contains(panel): return "modal-tab"
+                case (.keyboardTab,.shift) where PickerPanels.carousels.contains(panel): return "modal-shift-tab"
+                case (.keyboardDeleteOrBackspace,[]) where panel == "Themes": return "modal-backspace"
                 case (.keyboardReturnOrEnter,.shift) where panel == "Clipboard": return "modal-shift-return"
                 case (.keyboardDeleteOrBackspace,[]) where panel == "Clipboard" && !hasNonEmptyTextInput(): return "modal-delete"
                 case (.keyboardDeleteForward,[]) where panel == "Clipboard": return "modal-delete"
                 default: break
                 }
             }
-        } else if code == .keyboardEscape && (manager.contextBarOpen || manager.titlebarMenu != nil || manager.dictation.state.isListening || manager.currentTile.map(CaptureAnnotate.isCaptureTile) == true) {
+        } else if code == .keyboardEscape && (manager.contextBarOpen || manager.titlebarMenu != nil || manager.dictation.state.isActive || manager.currentTile.map(CaptureAnnotate.isCaptureTile) == true || manager.mogCap.hotkeyPickerVisible || manager.mogCap.activeReview != nil || manager.mogCap.regionSelectionActive || manager.mogCap.quickBarVisible) {
             return "escape"
-        } else if FullscreenEscape.takes(fullscreen: manager.desk.current.isFullscreen, terminal: manager.currentTile?.kind == .terminal,
+        } else if FullscreenEscape.takes(fullscreen: manager.desk.current.isFullscreen, terminal: manager.currentTile?.kind.isTerminalSurface == true,
                                          chromeWantsEscape: manager.webWantsEscape, page: manager.pageEscape) && code == .keyboardEscape && flags.isEmpty {
-            return "fullscreen"
+            return manager.currentTile?.kind == .web ? "web-fullscreen-escape" : "fullscreen"
         } else if manager.currentTile?.kind.isTerminalSurface == true, let zoomAction = TerminalZoomShortcut.action(code: code, flags: flags) {
             return zoomAction
         } else if manager.currentTile?.kind == .web {
@@ -3378,10 +4829,25 @@ final class ShellApplication: UIApplication {
         let shellWindows = connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).compactMap { $0 as? ShellWindow }
         let tablet = shellWindows.first { $0.isKeyWindow } ?? shellWindows.first
         let targetWindow = tagged ?? tablet
-        if event.type == .touches || event.type == .scroll { MainActor.assumeIsolated { GestureDebugLog.record(event) } }
+        MainActor.assumeIsolated { GestureDebugLog.record(event); TrackpadFingers.watch(event, manager: targetWindow?.manager) }
+        if event.type == .touches {
+            if event.allTouches?.contains(where: { $0.phase == .began }) == true {
+                let isIndirect = event.allTouches?.contains(where: { $0.type == .indirectPointer }) == true
+                DisplayFrameFence.shared.handlePhysicalInput(source: isIndirect ? .mouse : .touch)
+            }
+        } else if event.type == .scroll {
+            DisplayFrameFence.shared.handlePhysicalInput(source: .mouse)
+        } else if event.type == .presses,
+                  let presses = (event as? UIPressesEvent)?.allPresses,
+                  presses.contains(where: { $0.phase == .began }) {
+            DisplayFrameFence.shared.handlePhysicalInput(source: .keyboard)
+        }
         if event.type == .touches || event.type == .hover || event.type == .scroll {
             if targetWindow?.manager?.screensaver.recordActivity() == true { return }
         }
+        // Esc while pointer-locked releases hardware cursor capture cleanly before shell or fullscreen Esc handling.
+        if let presses = (event as? UIPressesEvent)?.allPresses, !presses.isEmpty,
+           MainActor.assumeIsolated({ WebPointerLockController.shared.takesEscapePresses(presses) }) { return }
         // Esc in a fullscreen video: UIKit hands it to WebKit's player window, which ignores it, so it is taken here first.
         if let presses = (event as? UIPressesEvent)?.allPresses, !presses.isEmpty,
            MainActor.assumeIsolated({ WebFullscreenExit.shared.takes(presses) }) { return }
@@ -3425,6 +4891,7 @@ final class ShellScene: UIResponder, UIWindowSceneDelegate {
     func sceneDidBecomeActive(_ scene: UIScene) {
         WaybarPower.shared.sceneActive(scene, true)
         (window as? ShellWindow)?.manager?.onDeviceLinux.handleDidBecomeActive()
+        (window as? ShellWindow)?.manager?.systemTailscale.handleDidBecomeActive()
         if ProcessInfo.processInfo.environment["OPAD_PARITY_LANDSCAPE"] == "1",
            let windowScene = scene as? UIWindowScene {
             windowScene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { _ in }
@@ -3434,11 +4901,13 @@ final class ShellScene: UIResponder, UIWindowSceneDelegate {
         (window as? ShellWindow)?.manager?.flushDeskPersistence(sync: true)
         (window as? ShellWindow)?.manager?.screenRecorder.stop()
         (window as? ShellWindow)?.manager?.onDeviceLinux.handleDidEnterBackground()
+        (window as? ShellWindow)?.manager?.wingHost.handleDidEnterBackground()
+        (window as? ShellWindow)?.manager?.systemTailscale.handleDidEnterBackground()
         WaybarPower.shared.sceneActive(scene, false)
     }
     func sceneWillResignActive(_ scene: UIScene) {
         (window as? ShellWindow)?.manager?.flushDeskPersistence(sync: false)
-        (window as? ShellWindow)?.manager?.screenRecorder.stop()
+        (window as? ShellWindow)?.manager?.screenRecorder.handleWillResignActive()
         (window as? ShellWindow)?.manager?.onDeviceLinux.handleWillResignActive()
         WaybarPower.shared.sceneActive(scene, false)
         (window as? ShellWindow)?.resetModifiers()
@@ -3626,7 +5095,7 @@ extension WindowManager {
                         term.stop()
                     }
                     notesBuffers.close(tile.id) { id, content in _ = try NotesStore.save(id: id, content: content, in: documents) }
-                    tileContexts.removeValue(forKey: tile.id)
+                    tileContextStore.remove(tile.id)
                 }
             }
             desk.agentSpaces.removeValue(forKey: name)

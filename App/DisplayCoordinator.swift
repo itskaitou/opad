@@ -63,7 +63,7 @@ import UIKit
         syncing = true
         var state = tablet.desk
         state.joinDisplays(tabletBounds:tablet.area)
-        tablet.visibleSpaces = Array(5..<9)
+        tablet.visibleSpaces = Array(5..<10)
         monitor.visibleSpaces = Array(0..<5)
         tablet.desk = state
         state.active = min(4,max(0,state.displayMemory?.externalWorkspace ?? 0))
@@ -83,7 +83,7 @@ import UIKit
             var state = tablet.desk
             state.displayMemory?.externalScratchpad = monitor.desk.scratchpad
             state.leaveDisplays(external:monitor.desk.active,tablet:tablet.desk.active,tabletBounds:tablet.area)
-            tablet.visibleSpaces = Array(0..<9)
+            tablet.visibleSpaces = Array(0..<10)
             tablet.desk = state
             syncing = false
             persist(tablet)
@@ -173,9 +173,17 @@ import UIKit
             return true
         }
         var destination = source
-        if action.hasPrefix("ws"), let n = Int(action.dropFirst(2)), (1...9).contains(n) {
+        if action.hasPrefix("ws"), let n = Int(action.dropFirst(2)), (1...10).contains(n) {
             destination = n <= 5 ? monitor : tablet
-        } else if action.hasPrefix("send"), let n = Int(action.dropFirst(4)), (1...9).contains(n),
+        } else if action.hasPrefix("send-silent"), let n = Int(action.dropFirst("send-silent".count)), (1...10).contains(n),
+                  !source.visibleSpaces.contains(n-1), let tile = source.currentTile {
+            guard tile.kind != .pencil || n >= 6 else { source.notice = "Sketch stays on iPad"; return true }
+            var state = source.desk
+            if state.transferDisplayTile(tile,from:state.active,into:n-1,bounds:other.area) {
+                source.desk = state
+            } else { source.notice = "No room on the other display" }
+            return true
+        } else if action.hasPrefix("send"), let n = Int(action.dropFirst(4)), (1...10).contains(n),
                   !source.visibleSpaces.contains(n-1), let tile = source.currentTile {
             guard tile.kind != .pencil || n >= 6 else { source.notice = "Sketch stays on iPad"; return true }
             var state = source.desk

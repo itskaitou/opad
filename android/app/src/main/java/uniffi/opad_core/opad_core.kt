@@ -852,6 +852,184 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -871,6 +1049,62 @@ internal interface UniffiLib : Library {
         }
     }
 
+    fun uniffi_opad_core_fn_clone_wingcursortracker(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Pointer
+    fun uniffi_opad_core_fn_free_wingcursortracker(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opad_core_fn_constructor_wingcursortracker_new(`layout`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Pointer
+    fun uniffi_opad_core_fn_method_wingcursortracker_current_normalized_position(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wingcursortracker_current_position(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wingcursortracker_enter_wing(`ptr`: Pointer,`normalizedPos`: Double,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wingcursortracker_set_normalized_position(`ptr`: Pointer,`nx`: Double,`ny`: Double,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wingcursortracker_step_remote_cursor(`ptr`: Pointer,`dx`: Double,`dy`: Double,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wingcursortracker_step_remote_cursor_normalized(`ptr`: Pointer,`dx`: Double,`dy`: Double,`hostScale`: Double,`wingScale`: Double,`dtMs`: Double,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wingcursortracker_update_layout(`ptr`: Pointer,`layout`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opad_core_fn_clone_wingreplaywindow(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Pointer
+    fun uniffi_opad_core_fn_free_wingreplaywindow(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opad_core_fn_constructor_wingreplaywindow_new(`width`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): Pointer
+    fun uniffi_opad_core_fn_method_wingreplaywindow_check_and_record(`ptr`: Pointer,`seq`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_opad_core_fn_method_wingreplaywindow_reset(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opad_core_fn_clone_wingsessionfsm(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Pointer
+    fun uniffi_opad_core_fn_free_wingsessionfsm(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opad_core_fn_constructor_wingsessionfsm_new(`watchdogTimeoutMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Pointer
+    fun uniffi_opad_core_fn_method_wingsessionfsm_active_monitor(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wingsessionfsm_begin_pairing(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wingsessionfsm_on_connected(`ptr`: Pointer,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wingsessionfsm_on_disconnected(`ptr`: Pointer,`reason`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wingsessionfsm_on_enter_wing(`ptr`: Pointer,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wingsessionfsm_on_escape(`ptr`: Pointer,`reason`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wingsessionfsm_on_pong(`ptr`: Pointer,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_opad_core_fn_method_wingsessionfsm_on_watchdog_tick(`ptr`: Pointer,`nowMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wingsessionfsm_start_discovery(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wingsessionfsm_state(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_opad_core_fn_clone_wmengine(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Pointer
     fun uniffi_opad_core_fn_free_wmengine(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -879,39 +1113,83 @@ internal interface UniffiLib : Library {
     ): Pointer
     fun uniffi_opad_core_fn_method_wmengine_active_workspace(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Int
+    fun uniffi_opad_core_fn_method_wmengine_begin_corner_resize(`ptr`: Pointer,`tileId`: RustBuffer.ByValue,`cursorX`: Double,`cursorY`: Double,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wmengine_close_all_tiles(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_opad_core_fn_method_wmengine_close_focused(`ptr`: Pointer,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opad_core_fn_method_wmengine_close_tile(`ptr`: Pointer,`tileId`: RustBuffer.ByValue,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
+    fun uniffi_opad_core_fn_method_wmengine_commit_tile_drop(`ptr`: Pointer,`draggedId`: RustBuffer.ByValue,`cursorX`: Double,`cursorY`: Double,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_opad_core_fn_method_wmengine_cycle_focus(`ptr`: Pointer,`forward`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_opad_core_fn_method_wmengine_cycle_layout(`ptr`: Pointer,`backwards`: Byte,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wmengine_end_corner_resize(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_opad_core_fn_method_wmengine_focus_direction(`ptr`: Pointer,`direction`: RustBuffer.ByValue,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opad_core_fn_method_wmengine_focus_tile(`ptr`: Pointer,`tileId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     fun uniffi_opad_core_fn_method_wmengine_layout_placements(`ptr`: Pointer,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wmengine_move_direction_structural(`ptr`: Pointer,`direction`: RustBuffer.ByValue,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_opad_core_fn_method_wmengine_move_floating(`ptr`: Pointer,`tileId`: RustBuffer.ByValue,`dx`: Double,`dy`: Double,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    fun uniffi_opad_core_fn_method_wmengine_move_focused_to_workspace(`ptr`: Pointer,`targetIndex`: Int,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_opad_core_fn_method_wmengine_move_focused_to_scratchpad(`ptr`: Pointer,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_opad_core_fn_method_wmengine_move_focused_to_workspace(`ptr`: Pointer,`targetIndex`: Int,`follow`: Byte,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     fun uniffi_opad_core_fn_method_wmengine_open_tile(`ptr`: Pointer,`kind`: RustBuffer.ByValue,`title`: RustBuffer.ByValue,`address`: RustBuffer.ByValue,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wmengine_preview_tile_drop(`ptr`: Pointer,`draggedId`: RustBuffer.ByValue,`cursorX`: Double,`cursorY`: Double,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wmengine_previous_workspace(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wmengine_reorder_scrolling_tile(`ptr`: Pointer,`draggedId`: RustBuffer.ByValue,`targetIndex`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_opad_core_fn_method_wmengine_resize_floating(`ptr`: Pointer,`tileId`: RustBuffer.ByValue,`dw`: Double,`dh`: Double,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opad_core_fn_method_wmengine_resize_focused(`ptr`: Pointer,`direction`: RustBuffer.ByValue,`delta`: Double,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
+    fun uniffi_opad_core_fn_method_wmengine_resize_focused_pixels(`ptr`: Pointer,`dx`: Double,`dy`: Double,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_opad_core_fn_method_wmengine_restore_focused_width(`ptr`: Pointer,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_opad_core_fn_method_wmengine_restore_minimized(`ptr`: Pointer,`tileId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_opad_core_fn_method_wmengine_save_focused_width(`ptr`: Pointer,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wmengine_scratchpad_count(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
+    fun uniffi_opad_core_fn_method_wmengine_scratchpad_visible(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_opad_core_fn_method_wmengine_set_divider_ratio(`ptr`: Pointer,`splitId`: RustBuffer.ByValue,`ratio`: Double,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     fun uniffi_opad_core_fn_method_wmengine_set_layout(`ptr`: Pointer,`mode`: RustBuffer.ByValue,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wmengine_set_tile_gap(`ptr`: Pointer,`gapPt`: Double,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_opad_core_fn_method_wmengine_snapshot(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opad_core_fn_method_wmengine_swap_direction(`ptr`: Pointer,`direction`: RustBuffer.ByValue,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
+    fun uniffi_opad_core_fn_method_wmengine_switch_to_former_workspace(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
     fun uniffi_opad_core_fn_method_wmengine_switch_workspace(`ptr`: Pointer,`index`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
+    fun uniffi_opad_core_fn_method_wmengine_switch_workspace_relative(`ptr`: Pointer,`delta`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
+    fun uniffi_opad_core_fn_method_wmengine_tiled_dividers(`ptr`: Pointer,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_opad_core_fn_method_wmengine_toggle_fullscreen(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_opad_core_fn_method_wmengine_toggle_gaps_disabled(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_opad_core_fn_method_wmengine_toggle_maximized(`ptr`: Pointer,`tileId`: RustBuffer.ByValue,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     fun uniffi_opad_core_fn_method_wmengine_toggle_minimize(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
@@ -921,10 +1199,16 @@ internal interface UniffiLib : Library {
     ): Byte
     fun uniffi_opad_core_fn_method_wmengine_toggle_popout(`ptr`: Pointer,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
+    fun uniffi_opad_core_fn_method_wmengine_toggle_scratchpad(`ptr`: Pointer,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_opad_core_fn_method_wmengine_toggle_single_square_aspect(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_opad_core_fn_method_wmengine_toggle_split(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     fun uniffi_opad_core_fn_method_wmengine_unminimize_last(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_method_wmengine_update_corner_resize(`ptr`: Pointer,`tileId`: RustBuffer.ByValue,`corner`: RustBuffer.ByValue,`dx`: Double,`dy`: Double,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_opad_core_fn_method_wmengine_workspace_preview_input(`ptr`: Pointer,`workspaceIndex`: Int,`area`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opad_core_fn_func_bar_cycle_background(`current`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -967,7 +1251,13 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_opad_core_fn_func_installed_plugin_slugs_from_config(`configJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_is_valid_remote_command_name(`command`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_opad_core_fn_func_merge_managed_ssh_config(`existing`: RustBuffer.ByValue,`managed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_opad_core_fn_func_merge_shell_json(`existingJson`: RustBuffer.ByValue,`updates`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_normalize_host_aliases(`hosts`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opad_core_fn_func_parse_plugin_catalog(`rawJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -979,7 +1269,17 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_opad_core_fn_func_parse_theme_summary(`slug`: RustBuffer.ByValue,`colorsToml`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_posix_shell_quote(`arg`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_opad_core_fn_func_remove_plugin_from_config(`configJson`: RustBuffer.ByValue,`slug`: RustBuffer.ByValue,`kind`: RustBuffer.ByValue,`widgetName`: RustBuffer.ByValue,`webAppName`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_render_hosts_shell_profile(`hosts`: RustBuffer.ByValue,`remoteCommands`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_render_managed_ssh_config(`hosts`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_resolve_default_host(`hosts`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_resolve_remote_command(`command`: RustBuffer.ByValue,`args`: RustBuffer.ByValue,`hosts`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opad_core_fn_func_sort_theme_catalog(`themes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1013,6 +1313,68 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_opad_core_fn_func_validate_plugin_slug(`slug`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_base64_decode(`raw`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_base64_encode(`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_check_edge_crossing(`layout`: RustBuffer.ByValue,`hostX`: Double,`hostY`: Double,`dx`: Double,`dy`: Double,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_classify_auto_trust(`transport`: RustBuffer.ByValue,`peerIp`: RustBuffer.ByValue,`alreadyPaired`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_classify_interface(`ifaceName`: RustBuffer.ByValue,`ip`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_decode_control_json(`raw`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_decode_discovery_beacon(`raw`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_decode_packet(`raw`: RustBuffer.ByValue,`lanKeys`: RustBuffer.ByValue,`requireEncrypted`: Byte,`replayWindow`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_decode_pairing_uri(`uri`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_default_release_chord(uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_derive_lan_keys(`secret`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_encode_control_json(`envelope`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_encode_discovery_beacon(`beacon`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_encode_packet(`event`: RustBuffer.ByValue,`lanKeys`: RustBuffer.ByValue,`epoch`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_encode_pairing_uri(`payload`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_evdev_button_code(`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_evdev_from_name(`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_evdev_to_mac_keycode(`keycode`: Short,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_evdev_to_name(`keycode`: Short,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_is_release_chord_pressed(`pressedEvdevCodes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_opad_core_fn_func_wing_is_tailscale_ipv4(`ip`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_opad_core_fn_func_wing_mac_to_evdev_keycode(`macKeycode`: Short,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_opposite_edge(`edge`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_pairing_confirm_code(`secret`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_protocol_defaults(uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_rank_connect_addresses(`ips`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_rank_interfaces(`candidates`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_scale_pointer_delta(`dx`: Double,`dy`: Double,`hostScale`: Double,`wingScale`: Double,`dtMs`: Double,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_sha256_hex(`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opad_core_fn_func_wing_should_auto_pair(`transport`: RustBuffer.ByValue,`peerIp`: RustBuffer.ByValue,`alreadyPaired`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_opad_core_fn_func_wing_should_auto_release(`nowMs`: Long,`lastPongMs`: Long,`timeoutMs`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun ffi_opad_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun ffi_opad_core_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1165,7 +1527,13 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_opad_core_checksum_func_installed_plugin_slugs_from_config(
     ): Short
+    fun uniffi_opad_core_checksum_func_is_valid_remote_command_name(
+    ): Short
+    fun uniffi_opad_core_checksum_func_merge_managed_ssh_config(
+    ): Short
     fun uniffi_opad_core_checksum_func_merge_shell_json(
+    ): Short
+    fun uniffi_opad_core_checksum_func_normalize_host_aliases(
     ): Short
     fun uniffi_opad_core_checksum_func_parse_plugin_catalog(
     ): Short
@@ -1177,7 +1545,17 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_opad_core_checksum_func_parse_theme_summary(
     ): Short
+    fun uniffi_opad_core_checksum_func_posix_shell_quote(
+    ): Short
     fun uniffi_opad_core_checksum_func_remove_plugin_from_config(
+    ): Short
+    fun uniffi_opad_core_checksum_func_render_hosts_shell_profile(
+    ): Short
+    fun uniffi_opad_core_checksum_func_render_managed_ssh_config(
+    ): Short
+    fun uniffi_opad_core_checksum_func_resolve_default_host(
+    ): Short
+    fun uniffi_opad_core_checksum_func_resolve_remote_command(
     ): Short
     fun uniffi_opad_core_checksum_func_sort_theme_catalog(
     ): Short
@@ -1211,13 +1589,123 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_opad_core_checksum_func_validate_plugin_slug(
     ): Short
+    fun uniffi_opad_core_checksum_func_wing_base64_decode(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_base64_encode(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_check_edge_crossing(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_classify_auto_trust(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_classify_interface(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_decode_control_json(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_decode_discovery_beacon(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_decode_packet(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_decode_pairing_uri(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_default_release_chord(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_derive_lan_keys(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_encode_control_json(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_encode_discovery_beacon(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_encode_packet(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_encode_pairing_uri(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_evdev_button_code(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_evdev_from_name(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_evdev_to_mac_keycode(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_evdev_to_name(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_is_release_chord_pressed(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_is_tailscale_ipv4(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_mac_to_evdev_keycode(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_opposite_edge(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_pairing_confirm_code(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_protocol_defaults(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_rank_connect_addresses(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_rank_interfaces(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_scale_pointer_delta(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_sha256_hex(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_should_auto_pair(
+    ): Short
+    fun uniffi_opad_core_checksum_func_wing_should_auto_release(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingcursortracker_current_normalized_position(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingcursortracker_current_position(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingcursortracker_enter_wing(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingcursortracker_set_normalized_position(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingcursortracker_step_remote_cursor(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingcursortracker_step_remote_cursor_normalized(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingcursortracker_update_layout(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingreplaywindow_check_and_record(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingreplaywindow_reset(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingsessionfsm_active_monitor(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingsessionfsm_begin_pairing(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingsessionfsm_on_connected(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingsessionfsm_on_disconnected(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingsessionfsm_on_enter_wing(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingsessionfsm_on_escape(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingsessionfsm_on_pong(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingsessionfsm_on_watchdog_tick(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingsessionfsm_start_discovery(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wingsessionfsm_state(
+    ): Short
     fun uniffi_opad_core_checksum_method_wmengine_active_workspace(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_begin_corner_resize(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_close_all_tiles(
     ): Short
     fun uniffi_opad_core_checksum_method_wmengine_close_focused(
     ): Short
     fun uniffi_opad_core_checksum_method_wmengine_close_tile(
     ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_commit_tile_drop(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_cycle_focus(
+    ): Short
     fun uniffi_opad_core_checksum_method_wmengine_cycle_layout(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_end_corner_resize(
     ): Short
     fun uniffi_opad_core_checksum_method_wmengine_focus_direction(
     ): Short
@@ -1225,27 +1713,61 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_opad_core_checksum_method_wmengine_layout_placements(
     ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_move_direction_structural(
+    ): Short
     fun uniffi_opad_core_checksum_method_wmengine_move_floating(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_move_focused_to_scratchpad(
     ): Short
     fun uniffi_opad_core_checksum_method_wmengine_move_focused_to_workspace(
     ): Short
     fun uniffi_opad_core_checksum_method_wmengine_open_tile(
     ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_preview_tile_drop(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_previous_workspace(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_reorder_scrolling_tile(
+    ): Short
     fun uniffi_opad_core_checksum_method_wmengine_resize_floating(
     ): Short
     fun uniffi_opad_core_checksum_method_wmengine_resize_focused(
     ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_resize_focused_pixels(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_restore_focused_width(
+    ): Short
     fun uniffi_opad_core_checksum_method_wmengine_restore_minimized(
     ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_save_focused_width(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_scratchpad_count(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_scratchpad_visible(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_set_divider_ratio(
+    ): Short
     fun uniffi_opad_core_checksum_method_wmengine_set_layout(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_set_tile_gap(
     ): Short
     fun uniffi_opad_core_checksum_method_wmengine_snapshot(
     ): Short
     fun uniffi_opad_core_checksum_method_wmengine_swap_direction(
     ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_switch_to_former_workspace(
+    ): Short
     fun uniffi_opad_core_checksum_method_wmengine_switch_workspace(
     ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_switch_workspace_relative(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_tiled_dividers(
+    ): Short
     fun uniffi_opad_core_checksum_method_wmengine_toggle_fullscreen(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_toggle_gaps_disabled(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_toggle_maximized(
     ): Short
     fun uniffi_opad_core_checksum_method_wmengine_toggle_minimize(
     ): Short
@@ -1255,11 +1777,23 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_opad_core_checksum_method_wmengine_toggle_popout(
     ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_toggle_scratchpad(
+    ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_toggle_single_square_aspect(
+    ): Short
     fun uniffi_opad_core_checksum_method_wmengine_toggle_split(
     ): Short
     fun uniffi_opad_core_checksum_method_wmengine_unminimize_last(
     ): Short
+    fun uniffi_opad_core_checksum_method_wmengine_update_corner_resize(
+    ): Short
     fun uniffi_opad_core_checksum_method_wmengine_workspace_preview_input(
+    ): Short
+    fun uniffi_opad_core_checksum_constructor_wingcursortracker_new(
+    ): Short
+    fun uniffi_opad_core_checksum_constructor_wingreplaywindow_new(
+    ): Short
+    fun uniffi_opad_core_checksum_constructor_wingsessionfsm_new(
     ): Short
     fun uniffi_opad_core_checksum_constructor_wmengine_new(
     ): Short
@@ -1340,7 +1874,16 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_opad_core_checksum_func_installed_plugin_slugs_from_config() != 39741.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_opad_core_checksum_func_is_valid_remote_command_name() != 9158.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_merge_managed_ssh_config() != 41699.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opad_core_checksum_func_merge_shell_json() != 13209.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_normalize_host_aliases() != 23083.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opad_core_checksum_func_parse_plugin_catalog() != 59244.toShort()) {
@@ -1358,7 +1901,22 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_opad_core_checksum_func_parse_theme_summary() != 25311.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_opad_core_checksum_func_posix_shell_quote() != 46690.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opad_core_checksum_func_remove_plugin_from_config() != 61264.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_render_hosts_shell_profile() != 56173.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_render_managed_ssh_config() != 60657.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_resolve_default_host() != 14640.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_resolve_remote_command() != 366.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opad_core_checksum_func_sort_theme_catalog() != 12562.toShort()) {
@@ -1409,16 +1967,181 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_opad_core_checksum_func_validate_plugin_slug() != 55066.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_opad_core_checksum_func_wing_base64_decode() != 2008.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_base64_encode() != 25509.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_check_edge_crossing() != 41353.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_classify_auto_trust() != 20187.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_classify_interface() != 2866.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_decode_control_json() != 37037.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_decode_discovery_beacon() != 31501.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_decode_packet() != 50291.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_decode_pairing_uri() != 17692.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_default_release_chord() != 61350.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_derive_lan_keys() != 53415.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_encode_control_json() != 32885.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_encode_discovery_beacon() != 9694.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_encode_packet() != 26320.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_encode_pairing_uri() != 29911.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_evdev_button_code() != 26695.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_evdev_from_name() != 31852.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_evdev_to_mac_keycode() != 25088.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_evdev_to_name() != 38220.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_is_release_chord_pressed() != 42411.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_is_tailscale_ipv4() != 13566.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_mac_to_evdev_keycode() != 20085.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_opposite_edge() != 34110.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_pairing_confirm_code() != 55915.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_protocol_defaults() != 14760.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_rank_connect_addresses() != 18255.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_rank_interfaces() != 34055.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_scale_pointer_delta() != 50542.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_sha256_hex() != 30160.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_should_auto_pair() != 26671.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_func_wing_should_auto_release() != 11015.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingcursortracker_current_normalized_position() != 16676.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingcursortracker_current_position() != 56898.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingcursortracker_enter_wing() != 41222.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingcursortracker_set_normalized_position() != 51234.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingcursortracker_step_remote_cursor() != 22577.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingcursortracker_step_remote_cursor_normalized() != 42843.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingcursortracker_update_layout() != 14223.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingreplaywindow_check_and_record() != 46831.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingreplaywindow_reset() != 22515.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingsessionfsm_active_monitor() != 3279.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingsessionfsm_begin_pairing() != 39912.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingsessionfsm_on_connected() != 27663.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingsessionfsm_on_disconnected() != 12672.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingsessionfsm_on_enter_wing() != 62718.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingsessionfsm_on_escape() != 48540.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingsessionfsm_on_pong() != 11084.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingsessionfsm_on_watchdog_tick() != 1604.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingsessionfsm_start_discovery() != 26359.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wingsessionfsm_state() != 6854.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opad_core_checksum_method_wmengine_active_workspace() != 18117.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_begin_corner_resize() != 43268.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_close_all_tiles() != 26843.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opad_core_checksum_method_wmengine_close_focused() != 15158.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_opad_core_checksum_method_wmengine_close_tile() != 44587.toShort()) {
+    if (lib.uniffi_opad_core_checksum_method_wmengine_close_tile() != 8160.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_commit_tile_drop() != 19884.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_cycle_focus() != 21411.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opad_core_checksum_method_wmengine_cycle_layout() != 36766.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_end_corner_resize() != 6302.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opad_core_checksum_method_wmengine_focus_direction() != 48076.toShort()) {
@@ -1430,13 +2153,28 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_opad_core_checksum_method_wmengine_layout_placements() != 337.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_move_direction_structural() != 27116.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opad_core_checksum_method_wmengine_move_floating() != 49664.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_opad_core_checksum_method_wmengine_move_focused_to_workspace() != 64997.toShort()) {
+    if (lib.uniffi_opad_core_checksum_method_wmengine_move_focused_to_scratchpad() != 40847.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_move_focused_to_workspace() != 28014.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opad_core_checksum_method_wmengine_open_tile() != 32791.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_preview_tile_drop() != 58133.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_previous_workspace() != 50429.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_reorder_scrolling_tile() != 60619.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opad_core_checksum_method_wmengine_resize_floating() != 47502.toShort()) {
@@ -1445,10 +2183,31 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_opad_core_checksum_method_wmengine_resize_focused() != 11622.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_resize_focused_pixels() != 8223.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_restore_focused_width() != 16245.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opad_core_checksum_method_wmengine_restore_minimized() != 21174.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_save_focused_width() != 39151.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_scratchpad_count() != 27124.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_scratchpad_visible() != 16288.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_set_divider_ratio() != 9008.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opad_core_checksum_method_wmengine_set_layout() != 60620.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_set_tile_gap() != 41834.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opad_core_checksum_method_wmengine_snapshot() != 38281.toShort()) {
@@ -1457,13 +2216,28 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_opad_core_checksum_method_wmengine_swap_direction() != 55158.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_switch_to_former_workspace() != 6549.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opad_core_checksum_method_wmengine_switch_workspace() != 17480.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_switch_workspace_relative() != 14225.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_tiled_dividers() != 22811.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opad_core_checksum_method_wmengine_toggle_fullscreen() != 57591.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_opad_core_checksum_method_wmengine_toggle_minimize() != 43942.toShort()) {
+    if (lib.uniffi_opad_core_checksum_method_wmengine_toggle_gaps_disabled() != 54639.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_toggle_maximized() != 35491.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_toggle_minimize() != 31675.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opad_core_checksum_method_wmengine_toggle_monocle() != 34711.toShort()) {
@@ -1472,7 +2246,13 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_opad_core_checksum_method_wmengine_toggle_pin() != 1617.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_opad_core_checksum_method_wmengine_toggle_popout() != 54647.toShort()) {
+    if (lib.uniffi_opad_core_checksum_method_wmengine_toggle_popout() != 42003.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_toggle_scratchpad() != 19195.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_toggle_single_square_aspect() != 39158.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opad_core_checksum_method_wmengine_toggle_split() != 403.toShort()) {
@@ -1481,7 +2261,19 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_opad_core_checksum_method_wmengine_unminimize_last() != 3211.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_opad_core_checksum_method_wmengine_update_corner_resize() != 18298.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_opad_core_checksum_method_wmengine_workspace_preview_input() != 39673.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_constructor_wingcursortracker_new() != 5909.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_constructor_wingreplaywindow_new() != 38379.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opad_core_checksum_constructor_wingsessionfsm_new() != 8802.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opad_core_checksum_constructor_wmengine_new() != 47950.toShort()) {
@@ -1560,6 +2352,29 @@ public object FfiConverterUByte: FfiConverter<UByte, Byte> {
 /**
  * @suppress
  */
+public object FfiConverterUShort: FfiConverter<UShort, Short> {
+    override fun lift(value: Short): UShort {
+        return value.toUShort()
+    }
+
+    override fun read(buf: ByteBuffer): UShort {
+        return lift(buf.getShort())
+    }
+
+    override fun lower(value: UShort): Short {
+        return value.toShort()
+    }
+
+    override fun allocationSize(value: UShort) = 2UL
+
+    override fun write(value: UShort, buf: ByteBuffer) {
+        buf.putShort(value.toShort())
+    }
+}
+
+/**
+ * @suppress
+ */
 public object FfiConverterUInt: FfiConverter<UInt, Int> {
     override fun lift(value: Int): UInt {
         return value.toUInt()
@@ -1583,6 +2398,29 @@ public object FfiConverterUInt: FfiConverter<UInt, Int> {
 /**
  * @suppress
  */
+public object FfiConverterInt: FfiConverter<Int, Int> {
+    override fun lift(value: Int): Int {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Int {
+        return buf.getInt()
+    }
+
+    override fun lower(value: Int): Int {
+        return value
+    }
+
+    override fun allocationSize(value: Int) = 4UL
+
+    override fun write(value: Int, buf: ByteBuffer) {
+        buf.putInt(value)
+    }
+}
+
+/**
+ * @suppress
+ */
 public object FfiConverterULong: FfiConverter<ULong, Long> {
     override fun lift(value: Long): ULong {
         return value.toULong()
@@ -1600,6 +2438,29 @@ public object FfiConverterULong: FfiConverter<ULong, Long> {
 
     override fun write(value: ULong, buf: ByteBuffer) {
         buf.putLong(value.toLong())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterFloat: FfiConverter<Float, Float> {
+    override fun lift(value: Float): Float {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Float {
+        return buf.getFloat()
+    }
+
+    override fun lower(value: Float): Float {
+        return value
+    }
+
+    override fun allocationSize(value: Float) = 4UL
+
+    override fun write(value: Float, buf: ByteBuffer) {
+        buf.putFloat(value)
     }
 }
 
@@ -1703,6 +2564,25 @@ public object FfiConverterString: FfiConverter<String, RustBuffer.ByValue> {
         val byteBuf = toUtf8(value)
         buf.putInt(byteBuf.limit())
         buf.put(byteBuf)
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterByteArray: FfiConverterRustBuffer<ByteArray> {
+    override fun read(buf: ByteBuffer): ByteArray {
+        val len = buf.getInt()
+        val byteArr = ByteArray(len)
+        buf.get(byteArr)
+        return byteArr
+    }
+    override fun allocationSize(value: ByteArray): ULong {
+        return 4UL + value.size.toULong()
+    }
+    override fun write(value: ByteArray, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        buf.put(value)
     }
 }
 
@@ -1868,18 +2748,1020 @@ private class JavaLangRefCleanable(
 ) : UniffiCleaner.Cleanable {
     override fun clean() = cleanable.clean()
 }
+public interface WingCursorTrackerInterface {
+    
+    fun `currentNormalizedPosition`(): WingCursorPoint
+    
+    fun `currentPosition`(): WingCursorPoint
+    
+    fun `enterWing`(`normalizedPos`: kotlin.Double): WingCursorPoint
+    
+    /**
+     * Snaps the tracker to authoritative normalized coordinates `(nx, ny)` in `0.0..=1.0`.
+     */
+    fun `setNormalizedPosition`(`nx`: kotlin.Double, `ny`: kotlin.Double): WingCursorPoint
+    
+    /**
+     * Advances the emulated remote cursor on Wing by `(dx, dy)` and immediately reports
+     * authoritative normalized `(nx, ny)` in `0.0..=1.0` plus reciprocal slide-back into Host.
+     */
+    fun `stepRemoteCursor`(`dx`: kotlin.Double, `dy`: kotlin.Double): WingCursorStep
+    
+    /**
+     * Applies DPI/scale normalization and the velocity curve to `(dx, dy)` before stepping
+     * the authoritative tracker, returning `(x, y)`, normalized `(nx, ny)`, and any crossing.
+     */
+    fun `stepRemoteCursorNormalized`(`dx`: kotlin.Double, `dy`: kotlin.Double, `hostScale`: kotlin.Double, `wingScale`: kotlin.Double, `dtMs`: kotlin.Double): WingCursorStep
+    
+    fun `updateLayout`(`layout`: WingDeskLayout)
+    
+    companion object
+}
+
+open class WingCursorTracker: Disposable, AutoCloseable, WingCursorTrackerInterface {
+
+    constructor(pointer: Pointer) {
+        this.pointer = pointer
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
+    }
+
+    /**
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noPointer: NoPointer) {
+        this.pointer = null
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
+    }
+    constructor(`layout`: WingDeskLayout) :
+        this(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_constructor_wingcursortracker_new(
+        FfiConverterTypeWingDeskLayout.lower(`layout`),_status)
+}
+    )
+
+    protected val pointer: Pointer?
+    protected val cleanable: UniffiCleaner.Cleanable
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithPointer(block: (ptr: Pointer) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the pointer being freed concurrently.
+        try {
+            return block(this.uniffiClonePointer())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val pointer: Pointer?) : Runnable {
+        override fun run() {
+            pointer?.let { ptr ->
+                uniffiRustCall { status ->
+                    UniffiLib.INSTANCE.uniffi_opad_core_fn_free_wingcursortracker(ptr, status)
+                }
+            }
+        }
+    }
+
+    fun uniffiClonePointer(): Pointer {
+        return uniffiRustCall() { status ->
+            UniffiLib.INSTANCE.uniffi_opad_core_fn_clone_wingcursortracker(pointer!!, status)
+        }
+    }
+
+    override fun `currentNormalizedPosition`(): WingCursorPoint {
+            return FfiConverterTypeWingCursorPoint.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingcursortracker_current_normalized_position(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `currentPosition`(): WingCursorPoint {
+            return FfiConverterTypeWingCursorPoint.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingcursortracker_current_position(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `enterWing`(`normalizedPos`: kotlin.Double): WingCursorPoint {
+            return FfiConverterTypeWingCursorPoint.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingcursortracker_enter_wing(
+        it, FfiConverterDouble.lower(`normalizedPos`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Snaps the tracker to authoritative normalized coordinates `(nx, ny)` in `0.0..=1.0`.
+     */override fun `setNormalizedPosition`(`nx`: kotlin.Double, `ny`: kotlin.Double): WingCursorPoint {
+            return FfiConverterTypeWingCursorPoint.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingcursortracker_set_normalized_position(
+        it, FfiConverterDouble.lower(`nx`),FfiConverterDouble.lower(`ny`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Advances the emulated remote cursor on Wing by `(dx, dy)` and immediately reports
+     * authoritative normalized `(nx, ny)` in `0.0..=1.0` plus reciprocal slide-back into Host.
+     */override fun `stepRemoteCursor`(`dx`: kotlin.Double, `dy`: kotlin.Double): WingCursorStep {
+            return FfiConverterTypeWingCursorStep.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingcursortracker_step_remote_cursor(
+        it, FfiConverterDouble.lower(`dx`),FfiConverterDouble.lower(`dy`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Applies DPI/scale normalization and the velocity curve to `(dx, dy)` before stepping
+     * the authoritative tracker, returning `(x, y)`, normalized `(nx, ny)`, and any crossing.
+     */override fun `stepRemoteCursorNormalized`(`dx`: kotlin.Double, `dy`: kotlin.Double, `hostScale`: kotlin.Double, `wingScale`: kotlin.Double, `dtMs`: kotlin.Double): WingCursorStep {
+            return FfiConverterTypeWingCursorStep.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingcursortracker_step_remote_cursor_normalized(
+        it, FfiConverterDouble.lower(`dx`),FfiConverterDouble.lower(`dy`),FfiConverterDouble.lower(`hostScale`),FfiConverterDouble.lower(`wingScale`),FfiConverterDouble.lower(`dtMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `updateLayout`(`layout`: WingDeskLayout)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingcursortracker_update_layout(
+        it, FfiConverterTypeWingDeskLayout.lower(`layout`),_status)
+}
+    }
+    
+    
+
+    
+
+    
+    
+    companion object
+    
+}
+
 /**
- * Stateful Omarchy 4.6 window manager exposed to Swift and Kotlin over UniFFI.
+ * @suppress
+ */
+public object FfiConverterTypeWingCursorTracker: FfiConverter<WingCursorTracker, Pointer> {
+
+    override fun lower(value: WingCursorTracker): Pointer {
+        return value.uniffiClonePointer()
+    }
+
+    override fun lift(value: Pointer): WingCursorTracker {
+        return WingCursorTracker(value)
+    }
+
+    override fun read(buf: ByteBuffer): WingCursorTracker {
+        // The Rust code always writes pointers as 8 bytes, and will
+        // fail to compile if they don't fit.
+        return lift(Pointer(buf.getLong()))
+    }
+
+    override fun allocationSize(value: WingCursorTracker) = 8UL
+
+    override fun write(value: WingCursorTracker, buf: ByteBuffer) {
+        // The Rust code always expects pointers written as 8 bytes,
+        // and will fail to compile if they don't fit.
+        buf.putLong(Pointer.nativeValue(lower(value)))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a Pointer/Arc<T>
+// to the live Rust struct on the other side of the FFI.
+//
+// Each instance implements core operations for working with the Rust `Arc<T>` and the
+// Kotlin Pointer to work with the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque pointer to the underlying Rust struct.
+//     Method calls need to read this pointer from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its pointer should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the pointer, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the pointer, but is interrupted
+//      before it can pass the pointer over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read pointer value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+public interface WingReplayWindowInterface {
+    
+    fun `checkAndRecord`(`seq`: kotlin.UInt): kotlin.Boolean
+    
+    fun `reset`()
+    
+    companion object
+}
+
+open class WingReplayWindow: Disposable, AutoCloseable, WingReplayWindowInterface {
+
+    constructor(pointer: Pointer) {
+        this.pointer = pointer
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
+    }
+
+    /**
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noPointer: NoPointer) {
+        this.pointer = null
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
+    }
+    constructor(`width`: kotlin.UInt) :
+        this(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_constructor_wingreplaywindow_new(
+        FfiConverterUInt.lower(`width`),_status)
+}
+    )
+
+    protected val pointer: Pointer?
+    protected val cleanable: UniffiCleaner.Cleanable
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithPointer(block: (ptr: Pointer) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the pointer being freed concurrently.
+        try {
+            return block(this.uniffiClonePointer())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val pointer: Pointer?) : Runnable {
+        override fun run() {
+            pointer?.let { ptr ->
+                uniffiRustCall { status ->
+                    UniffiLib.INSTANCE.uniffi_opad_core_fn_free_wingreplaywindow(ptr, status)
+                }
+            }
+        }
+    }
+
+    fun uniffiClonePointer(): Pointer {
+        return uniffiRustCall() { status ->
+            UniffiLib.INSTANCE.uniffi_opad_core_fn_clone_wingreplaywindow(pointer!!, status)
+        }
+    }
+
+    override fun `checkAndRecord`(`seq`: kotlin.UInt): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingreplaywindow_check_and_record(
+        it, FfiConverterUInt.lower(`seq`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `reset`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingreplaywindow_reset(
+        it, _status)
+}
+    }
+    
+    
+
+    
+
+    
+    
+    companion object
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingReplayWindow: FfiConverter<WingReplayWindow, Pointer> {
+
+    override fun lower(value: WingReplayWindow): Pointer {
+        return value.uniffiClonePointer()
+    }
+
+    override fun lift(value: Pointer): WingReplayWindow {
+        return WingReplayWindow(value)
+    }
+
+    override fun read(buf: ByteBuffer): WingReplayWindow {
+        // The Rust code always writes pointers as 8 bytes, and will
+        // fail to compile if they don't fit.
+        return lift(Pointer(buf.getLong()))
+    }
+
+    override fun allocationSize(value: WingReplayWindow) = 8UL
+
+    override fun write(value: WingReplayWindow, buf: ByteBuffer) {
+        // The Rust code always expects pointers written as 8 bytes,
+        // and will fail to compile if they don't fit.
+        buf.putLong(Pointer.nativeValue(lower(value)))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a Pointer/Arc<T>
+// to the live Rust struct on the other side of the FFI.
+//
+// Each instance implements core operations for working with the Rust `Arc<T>` and the
+// Kotlin Pointer to work with the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque pointer to the underlying Rust struct.
+//     Method calls need to read this pointer from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its pointer should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the pointer, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the pointer, but is interrupted
+//      before it can pass the pointer over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read pointer value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+public interface WingSessionFsmInterface {
+    
+    fun `activeMonitor`(): WingMonitor
+    
+    fun `beginPairing`(): WingSessionAction
+    
+    fun `onConnected`(`nowMs`: kotlin.ULong): WingSessionAction
+    
+    fun `onDisconnected`(`reason`: WingEscapeReason): WingSessionAction
+    
+    fun `onEnterWing`(`nowMs`: kotlin.ULong): WingSessionAction
+    
+    /**
+     * Always returns control safely to Host (or Disconnected on socket/manual disconnect)
+     * and emits ReleaseAll so no stuck pointer or held key can ever occur.
+     */
+    fun `onEscape`(`reason`: WingEscapeReason): WingSessionAction
+    
+    fun `onPong`(`nowMs`: kotlin.ULong)
+    
+    fun `onWatchdogTick`(`nowMs`: kotlin.ULong): WingSessionAction
+    
+    fun `startDiscovery`(): WingSessionAction
+    
+    fun `state`(): WingSessionState
+    
+    companion object
+}
+
+open class WingSessionFsm: Disposable, AutoCloseable, WingSessionFsmInterface {
+
+    constructor(pointer: Pointer) {
+        this.pointer = pointer
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
+    }
+
+    /**
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noPointer: NoPointer) {
+        this.pointer = null
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(pointer))
+    }
+    constructor(`watchdogTimeoutMs`: kotlin.ULong) :
+        this(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_constructor_wingsessionfsm_new(
+        FfiConverterULong.lower(`watchdogTimeoutMs`),_status)
+}
+    )
+
+    protected val pointer: Pointer?
+    protected val cleanable: UniffiCleaner.Cleanable
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithPointer(block: (ptr: Pointer) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the pointer being freed concurrently.
+        try {
+            return block(this.uniffiClonePointer())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val pointer: Pointer?) : Runnable {
+        override fun run() {
+            pointer?.let { ptr ->
+                uniffiRustCall { status ->
+                    UniffiLib.INSTANCE.uniffi_opad_core_fn_free_wingsessionfsm(ptr, status)
+                }
+            }
+        }
+    }
+
+    fun uniffiClonePointer(): Pointer {
+        return uniffiRustCall() { status ->
+            UniffiLib.INSTANCE.uniffi_opad_core_fn_clone_wingsessionfsm(pointer!!, status)
+        }
+    }
+
+    override fun `activeMonitor`(): WingMonitor {
+            return FfiConverterTypeWingMonitor.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingsessionfsm_active_monitor(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `beginPairing`(): WingSessionAction {
+            return FfiConverterTypeWingSessionAction.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingsessionfsm_begin_pairing(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `onConnected`(`nowMs`: kotlin.ULong): WingSessionAction {
+            return FfiConverterTypeWingSessionAction.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingsessionfsm_on_connected(
+        it, FfiConverterULong.lower(`nowMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `onDisconnected`(`reason`: WingEscapeReason): WingSessionAction {
+            return FfiConverterTypeWingSessionAction.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingsessionfsm_on_disconnected(
+        it, FfiConverterTypeWingEscapeReason.lower(`reason`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `onEnterWing`(`nowMs`: kotlin.ULong): WingSessionAction {
+            return FfiConverterTypeWingSessionAction.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingsessionfsm_on_enter_wing(
+        it, FfiConverterULong.lower(`nowMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Always returns control safely to Host (or Disconnected on socket/manual disconnect)
+     * and emits ReleaseAll so no stuck pointer or held key can ever occur.
+     */override fun `onEscape`(`reason`: WingEscapeReason): WingSessionAction {
+            return FfiConverterTypeWingSessionAction.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingsessionfsm_on_escape(
+        it, FfiConverterTypeWingEscapeReason.lower(`reason`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `onPong`(`nowMs`: kotlin.ULong)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingsessionfsm_on_pong(
+        it, FfiConverterULong.lower(`nowMs`),_status)
+}
+    }
+    
+    
+
+    override fun `onWatchdogTick`(`nowMs`: kotlin.ULong): WingSessionAction {
+            return FfiConverterTypeWingSessionAction.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingsessionfsm_on_watchdog_tick(
+        it, FfiConverterULong.lower(`nowMs`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `startDiscovery`(): WingSessionAction {
+            return FfiConverterTypeWingSessionAction.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingsessionfsm_start_discovery(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `state`(): WingSessionState {
+            return FfiConverterTypeWingSessionState.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wingsessionfsm_state(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+    
+    companion object
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingSessionFsm: FfiConverter<WingSessionFsm, Pointer> {
+
+    override fun lower(value: WingSessionFsm): Pointer {
+        return value.uniffiClonePointer()
+    }
+
+    override fun lift(value: Pointer): WingSessionFsm {
+        return WingSessionFsm(value)
+    }
+
+    override fun read(buf: ByteBuffer): WingSessionFsm {
+        // The Rust code always writes pointers as 8 bytes, and will
+        // fail to compile if they don't fit.
+        return lift(Pointer(buf.getLong()))
+    }
+
+    override fun allocationSize(value: WingSessionFsm) = 8UL
+
+    override fun write(value: WingSessionFsm, buf: ByteBuffer) {
+        // The Rust code always expects pointers written as 8 bytes,
+        // and will fail to compile if they don't fit.
+        buf.putLong(Pointer.nativeValue(lower(value)))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a Pointer/Arc<T>
+// to the live Rust struct on the other side of the FFI.
+//
+// Each instance implements core operations for working with the Rust `Arc<T>` and the
+// Kotlin Pointer to work with the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque pointer to the underlying Rust struct.
+//     Method calls need to read this pointer from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its pointer should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the pointer, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the pointer, but is interrupted
+//      before it can pass the pointer over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read pointer value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * Stateful Omarchy 4.6 / Hyprland 0.57.2 window manager exposed to Swift and Kotlin over UniFFI.
  */
 public interface WmEngineInterface {
     
     fun `activeWorkspace`(): kotlin.UInt
     
+    /**
+     * Hyprland `smart_resizing = true` corner resize start (`SUPER + mouse:273` or floating border grab).
+     */
+    fun `beginCornerResize`(`tileId`: kotlin.String, `cursorX`: kotlin.Double, `cursorY`: kotlin.Double, `area`: WmRect): WmCorner?
+    
+    /**
+     * `CTRL + ALT + DELETE` (`omarchy-hyprland-window-close-all`): closes every tile across
+     * all workspaces and scratchpad, and returns to workspace 0.
+     */
+    fun `closeAllTiles`(): List<kotlin.String>
+    
     fun `closeFocused`(`area`: WmRect): kotlin.String?
     
     fun `closeTile`(`tileId`: kotlin.String, `area`: WmRect): kotlin.Boolean
     
+    /**
+     * Commits a tiled/scrolling drag drop at `(cursor_x, cursor_y)` onto the active workspace.
+     * Dropping onto self or empty space is a strict no-op (`false`).
+     */
+    fun `commitTileDrop`(`draggedId`: kotlin.String, `cursorX`: kotlin.Double, `cursorY`: kotlin.Double, `area`: WmRect): kotlin.Boolean
+    
+    /**
+     * `ALT + TAB` (`forward = true`) / `ALT + SHIFT + TAB` (`forward = false`) with exact
+     * stock `tiling.lua:57-62` floating z-order raise/lower semantics to prevent ping-pong.
+     */
+    fun `cycleFocus`(`forward`: kotlin.Boolean): kotlin.String?
+    
     fun `cycleLayout`(`backwards`: kotlin.Boolean, `area`: WmRect): WmLayoutMode
+    
+    fun `endCornerResize`()
     
     fun `focusDirection`(`direction`: WmDirection, `area`: WmRect): kotlin.String?
     
@@ -1887,39 +3769,128 @@ public interface WmEngineInterface {
     
     fun `layoutPlacements`(`area`: WmRect): List<WmTilePlacement>
     
+    /**
+     * Hyprland `movewindow <dir>`: structurally reparents the focused tile into the adjacent
+     * neighbor split in `direction` (with automatic min-size fallback to Swap).
+     */
+    fun `moveDirectionStructural`(`direction`: WmDirection, `area`: WmRect): kotlin.Boolean
+    
     fun `moveFloating`(`tileId`: kotlin.String, `dx`: kotlin.Double, `dy`: kotlin.Double, `area`: WmRect): WmRect?
     
-    fun `moveFocusedToWorkspace`(`targetIndex`: kotlin.UInt, `area`: WmRect): kotlin.Boolean
+    /**
+     * `SUPER + ALT + S`: moves focused tile silently into the special scratchpad workspace (`follow = false`).
+     */
+    fun `moveFocusedToScratchpad`(`area`: WmRect): kotlin.Boolean
+    
+    /**
+     * Moves the focused tile to `target_index` (0..=9).
+     * - `follow = true`: `SUPER + SHIFT + 1..0` — follows focus to `target_index`
+     * - `follow = false`: `SUPER + SHIFT + ALT + 1..0` — silent move, stays on active workspace
+     */
+    fun `moveFocusedToWorkspace`(`targetIndex`: kotlin.UInt, `follow`: kotlin.Boolean, `area`: WmRect): kotlin.Boolean
     
     fun `openTile`(`kind`: kotlin.String, `title`: kotlin.String, `address`: kotlin.String?, `area`: WmRect): kotlin.String?
+    
+    /**
+     * 5-zone drag-and-drop preview for tiled Dwindle & Scrolling grab-to-rearrange (`SUPER + mouse:272`).
+     */
+    fun `previewTileDrop`(`draggedId`: kotlin.String, `cursorX`: kotlin.Double, `cursorY`: kotlin.Double, `area`: WmRect): WmDropPreview?
+    
+    fun `previousWorkspace`(): kotlin.UInt?
+    
+    fun `reorderScrollingTile`(`draggedId`: kotlin.String, `targetIndex`: kotlin.UInt): kotlin.Boolean
     
     fun `resizeFloating`(`tileId`: kotlin.String, `dw`: kotlin.Double, `dh`: kotlin.Double, `area`: WmRect): WmRect?
     
     fun `resizeFocused`(`direction`: WmDirection, `delta`: kotlin.Double, `area`: WmRect): kotlin.Boolean
     
+    /**
+     * Stock Omarchy pixel resize (`SUPER + -/=` ±100 px, `SUPER + ALT + -/=` ±25 px,
+     * `SUPER + CTRL + -/=` ±300 px horizontal/vertical).
+     */
+    fun `resizeFocusedPixels`(`dx`: kotlin.Double, `dy`: kotlin.Double, `area`: WmRect): kotlin.Boolean
+    
+    /**
+     * `SUPER + Home` (`omarchy-hyprland-window-width restore`).
+     */
+    fun `restoreFocusedWidth`(`area`: WmRect): kotlin.Boolean
+    
     fun `restoreMinimized`(`tileId`: kotlin.String): kotlin.Boolean
     
+    /**
+     * `SUPER + ALT + Home` (`omarchy-hyprland-window-width save`).
+     */
+    fun `saveFocusedWidth`(`area`: WmRect): kotlin.Double?
+    
+    fun `scratchpadCount`(): kotlin.UInt
+    
+    fun `scratchpadVisible`(): kotlin.Boolean
+    
+    fun `setDividerRatio`(`splitId`: kotlin.String, `ratio`: kotlin.Double, `area`: WmRect): kotlin.Boolean
+    
     fun `setLayout`(`mode`: WmLayoutMode, `area`: WmRect): WmLayoutMode
+    
+    fun `setTileGap`(`gapPt`: kotlin.Double)
     
     fun `snapshot`(): WmDesktopSnapshot
     
     fun `swapDirection`(`direction`: WmDirection, `area`: WmRect): kotlin.Boolean
     
+    /**
+     * `SUPER + CTRL + TAB` — toggles to previously active workspace.
+     */
+    fun `switchToFormerWorkspace`(): kotlin.UInt
+    
     fun `switchWorkspace`(`index`: kotlin.UInt): kotlin.Boolean
+    
+    /**
+     * `SUPER + TAB` (`delta = 1`) / `SUPER + SHIFT + TAB` (`delta = -1`).
+     */
+    fun `switchWorkspaceRelative`(`delta`: kotlin.Int): kotlin.UInt
+    
+    fun `tiledDividers`(`area`: WmRect): List<WmDividerInfo>
     
     fun `toggleFullscreen`(): kotlin.Boolean
     
+    fun `toggleGapsDisabled`(): kotlin.Boolean
+    
+    /**
+     * `SUPER + ALT + F` / floating titlebar double-click: maximizes a floating/popout window to `area`
+     * while preserving bar & gaps, restoring its prior frame on second toggle.
+     */
+    fun `toggleMaximized`(`tileId`: kotlin.String?, `area`: WmRect): kotlin.Boolean
+    
+    /**
+     * `SUPER + M` (`omarchy-hyprland-window-minimize`): works on Dwindle, Floating, AND Scrolling!
+     */
     fun `toggleMinimize`(): kotlin.Boolean
     
     fun `toggleMonocle`(): kotlin.Boolean
     
     fun `togglePin`(`area`: WmRect): kotlin.Boolean
     
+    /**
+     * `SUPER + T`: toggles floating/tiled on the focused window across BOTH Dwindle AND Floating modes
+     * (including a single focused floating window in Floating mode!).
+     */
     fun `togglePopout`(`area`: WmRect): kotlin.Boolean
+    
+    /**
+     * `SUPER + S`: toggles special scratchpad overlay visibility.
+     */
+    fun `toggleScratchpad`(`area`: WmRect): kotlin.Boolean
+    
+    fun `toggleSingleSquareAspect`(): kotlin.Boolean
     
     fun `toggleSplit`(): kotlin.Boolean
     
     fun `unminimizeLast`(): kotlin.String?
+    
+    /**
+     * Updates an in-flight corner resize by cumulative drag delta `(dx, dy)` (or starts one lazily
+     * if called directly without `begin_corner_resize`).
+     */
+    fun `updateCornerResize`(`tileId`: kotlin.String, `corner`: WmCorner, `dx`: kotlin.Double, `dy`: kotlin.Double, `area`: WmRect): kotlin.Boolean
     
     fun `workspacePreviewInput`(`workspaceIndex`: kotlin.UInt, `area`: WmRect): WorkspacePreviewInput
     
@@ -1927,7 +3898,7 @@ public interface WmEngineInterface {
 }
 
 /**
- * Stateful Omarchy 4.6 window manager exposed to Swift and Kotlin over UniFFI.
+ * Stateful Omarchy 4.6 / Hyprland 0.57.2 window manager exposed to Swift and Kotlin over UniFFI.
  */
 open class WmEngine: Disposable, AutoCloseable, WmEngineInterface {
 
@@ -2029,6 +4000,37 @@ open class WmEngine: Disposable, AutoCloseable, WmEngineInterface {
     }
     
 
+    
+    /**
+     * Hyprland `smart_resizing = true` corner resize start (`SUPER + mouse:273` or floating border grab).
+     */override fun `beginCornerResize`(`tileId`: kotlin.String, `cursorX`: kotlin.Double, `cursorY`: kotlin.Double, `area`: WmRect): WmCorner? {
+            return FfiConverterOptionalTypeWmCorner.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_begin_corner_resize(
+        it, FfiConverterString.lower(`tileId`),FfiConverterDouble.lower(`cursorX`),FfiConverterDouble.lower(`cursorY`),FfiConverterTypeWmRect.lower(`area`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * `CTRL + ALT + DELETE` (`omarchy-hyprland-window-close-all`): closes every tile across
+     * all workspaces and scratchpad, and returns to workspace 0.
+     */override fun `closeAllTiles`(): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_close_all_tiles(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
     override fun `closeFocused`(`area`: WmRect): kotlin.String? {
             return FfiConverterOptionalString.lift(
     callWithPointer {
@@ -2053,6 +4055,38 @@ open class WmEngine: Disposable, AutoCloseable, WmEngineInterface {
     }
     
 
+    
+    /**
+     * Commits a tiled/scrolling drag drop at `(cursor_x, cursor_y)` onto the active workspace.
+     * Dropping onto self or empty space is a strict no-op (`false`).
+     */override fun `commitTileDrop`(`draggedId`: kotlin.String, `cursorX`: kotlin.Double, `cursorY`: kotlin.Double, `area`: WmRect): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_commit_tile_drop(
+        it, FfiConverterString.lower(`draggedId`),FfiConverterDouble.lower(`cursorX`),FfiConverterDouble.lower(`cursorY`),FfiConverterTypeWmRect.lower(`area`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * `ALT + TAB` (`forward = true`) / `ALT + SHIFT + TAB` (`forward = false`) with exact
+     * stock `tiling.lua:57-62` floating z-order raise/lower semantics to prevent ping-pong.
+     */override fun `cycleFocus`(`forward`: kotlin.Boolean): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_cycle_focus(
+        it, FfiConverterBoolean.lower(`forward`),_status)
+}
+    }
+    )
+    }
+    
+
     override fun `cycleLayout`(`backwards`: kotlin.Boolean, `area`: WmRect): WmLayoutMode {
             return FfiConverterTypeWmLayoutMode.lift(
     callWithPointer {
@@ -2063,6 +4097,17 @@ open class WmEngine: Disposable, AutoCloseable, WmEngineInterface {
     }
     )
     }
+    
+
+    override fun `endCornerResize`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_end_corner_resize(
+        it, _status)
+}
+    }
+    
     
 
     override fun `focusDirection`(`direction`: WmDirection, `area`: WmRect): kotlin.String? {
@@ -2101,6 +4146,22 @@ open class WmEngine: Disposable, AutoCloseable, WmEngineInterface {
     }
     
 
+    
+    /**
+     * Hyprland `movewindow <dir>`: structurally reparents the focused tile into the adjacent
+     * neighbor split in `direction` (with automatic min-size fallback to Swap).
+     */override fun `moveDirectionStructural`(`direction`: WmDirection, `area`: WmRect): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_move_direction_structural(
+        it, FfiConverterTypeWmDirection.lower(`direction`),FfiConverterTypeWmRect.lower(`area`),_status)
+}
+    }
+    )
+    }
+    
+
     override fun `moveFloating`(`tileId`: kotlin.String, `dx`: kotlin.Double, `dy`: kotlin.Double, `area`: WmRect): WmRect? {
             return FfiConverterOptionalTypeWmRect.lift(
     callWithPointer {
@@ -2113,12 +4174,32 @@ open class WmEngine: Disposable, AutoCloseable, WmEngineInterface {
     }
     
 
-    override fun `moveFocusedToWorkspace`(`targetIndex`: kotlin.UInt, `area`: WmRect): kotlin.Boolean {
+    
+    /**
+     * `SUPER + ALT + S`: moves focused tile silently into the special scratchpad workspace (`follow = false`).
+     */override fun `moveFocusedToScratchpad`(`area`: WmRect): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_move_focused_to_scratchpad(
+        it, FfiConverterTypeWmRect.lower(`area`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Moves the focused tile to `target_index` (0..=9).
+     * - `follow = true`: `SUPER + SHIFT + 1..0` — follows focus to `target_index`
+     * - `follow = false`: `SUPER + SHIFT + ALT + 1..0` — silent move, stays on active workspace
+     */override fun `moveFocusedToWorkspace`(`targetIndex`: kotlin.UInt, `follow`: kotlin.Boolean, `area`: WmRect): kotlin.Boolean {
             return FfiConverterBoolean.lift(
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_move_focused_to_workspace(
-        it, FfiConverterUInt.lower(`targetIndex`),FfiConverterTypeWmRect.lower(`area`),_status)
+        it, FfiConverterUInt.lower(`targetIndex`),FfiConverterBoolean.lower(`follow`),FfiConverterTypeWmRect.lower(`area`),_status)
 }
     }
     )
@@ -2131,6 +4212,45 @@ open class WmEngine: Disposable, AutoCloseable, WmEngineInterface {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_open_tile(
         it, FfiConverterString.lower(`kind`),FfiConverterString.lower(`title`),FfiConverterOptionalString.lower(`address`),FfiConverterTypeWmRect.lower(`area`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * 5-zone drag-and-drop preview for tiled Dwindle & Scrolling grab-to-rearrange (`SUPER + mouse:272`).
+     */override fun `previewTileDrop`(`draggedId`: kotlin.String, `cursorX`: kotlin.Double, `cursorY`: kotlin.Double, `area`: WmRect): WmDropPreview? {
+            return FfiConverterOptionalTypeWmDropPreview.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_preview_tile_drop(
+        it, FfiConverterString.lower(`draggedId`),FfiConverterDouble.lower(`cursorX`),FfiConverterDouble.lower(`cursorY`),FfiConverterTypeWmRect.lower(`area`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `previousWorkspace`(): kotlin.UInt? {
+            return FfiConverterOptionalUInt.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_previous_workspace(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `reorderScrollingTile`(`draggedId`: kotlin.String, `targetIndex`: kotlin.UInt): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_reorder_scrolling_tile(
+        it, FfiConverterString.lower(`draggedId`),FfiConverterUInt.lower(`targetIndex`),_status)
 }
     }
     )
@@ -2161,12 +4281,94 @@ open class WmEngine: Disposable, AutoCloseable, WmEngineInterface {
     }
     
 
+    
+    /**
+     * Stock Omarchy pixel resize (`SUPER + -/=` ±100 px, `SUPER + ALT + -/=` ±25 px,
+     * `SUPER + CTRL + -/=` ±300 px horizontal/vertical).
+     */override fun `resizeFocusedPixels`(`dx`: kotlin.Double, `dy`: kotlin.Double, `area`: WmRect): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_resize_focused_pixels(
+        it, FfiConverterDouble.lower(`dx`),FfiConverterDouble.lower(`dy`),FfiConverterTypeWmRect.lower(`area`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * `SUPER + Home` (`omarchy-hyprland-window-width restore`).
+     */override fun `restoreFocusedWidth`(`area`: WmRect): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_restore_focused_width(
+        it, FfiConverterTypeWmRect.lower(`area`),_status)
+}
+    }
+    )
+    }
+    
+
     override fun `restoreMinimized`(`tileId`: kotlin.String): kotlin.Boolean {
             return FfiConverterBoolean.lift(
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_restore_minimized(
         it, FfiConverterString.lower(`tileId`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * `SUPER + ALT + Home` (`omarchy-hyprland-window-width save`).
+     */override fun `saveFocusedWidth`(`area`: WmRect): kotlin.Double? {
+            return FfiConverterOptionalDouble.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_save_focused_width(
+        it, FfiConverterTypeWmRect.lower(`area`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `scratchpadCount`(): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_scratchpad_count(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `scratchpadVisible`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_scratchpad_visible(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `setDividerRatio`(`splitId`: kotlin.String, `ratio`: kotlin.Double, `area`: WmRect): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_set_divider_ratio(
+        it, FfiConverterString.lower(`splitId`),FfiConverterDouble.lower(`ratio`),FfiConverterTypeWmRect.lower(`area`),_status)
 }
     }
     )
@@ -2183,6 +4385,17 @@ open class WmEngine: Disposable, AutoCloseable, WmEngineInterface {
     }
     )
     }
+    
+
+    override fun `setTileGap`(`gapPt`: kotlin.Double)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_set_tile_gap(
+        it, FfiConverterDouble.lower(`gapPt`),_status)
+}
+    }
+    
     
 
     override fun `snapshot`(): WmDesktopSnapshot {
@@ -2209,12 +4422,54 @@ open class WmEngine: Disposable, AutoCloseable, WmEngineInterface {
     }
     
 
+    
+    /**
+     * `SUPER + CTRL + TAB` — toggles to previously active workspace.
+     */override fun `switchToFormerWorkspace`(): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_switch_to_former_workspace(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
     override fun `switchWorkspace`(`index`: kotlin.UInt): kotlin.Boolean {
             return FfiConverterBoolean.lift(
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_switch_workspace(
         it, FfiConverterUInt.lower(`index`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * `SUPER + TAB` (`delta = 1`) / `SUPER + SHIFT + TAB` (`delta = -1`).
+     */override fun `switchWorkspaceRelative`(`delta`: kotlin.Int): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_switch_workspace_relative(
+        it, FfiConverterInt.lower(`delta`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `tiledDividers`(`area`: WmRect): List<WmDividerInfo> {
+            return FfiConverterSequenceTypeWmDividerInfo.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_tiled_dividers(
+        it, FfiConverterTypeWmRect.lower(`area`),_status)
 }
     }
     )
@@ -2233,7 +4488,38 @@ open class WmEngine: Disposable, AutoCloseable, WmEngineInterface {
     }
     
 
-    override fun `toggleMinimize`(): kotlin.Boolean {
+    override fun `toggleGapsDisabled`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_toggle_gaps_disabled(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * `SUPER + ALT + F` / floating titlebar double-click: maximizes a floating/popout window to `area`
+     * while preserving bar & gaps, restoring its prior frame on second toggle.
+     */override fun `toggleMaximized`(`tileId`: kotlin.String?, `area`: WmRect): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_toggle_maximized(
+        it, FfiConverterOptionalString.lower(`tileId`),FfiConverterTypeWmRect.lower(`area`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * `SUPER + M` (`omarchy-hyprland-window-minimize`): works on Dwindle, Floating, AND Scrolling!
+     */override fun `toggleMinimize`(): kotlin.Boolean {
             return FfiConverterBoolean.lift(
     callWithPointer {
     uniffiRustCall() { _status ->
@@ -2269,12 +4555,43 @@ open class WmEngine: Disposable, AutoCloseable, WmEngineInterface {
     }
     
 
-    override fun `togglePopout`(`area`: WmRect): kotlin.Boolean {
+    
+    /**
+     * `SUPER + T`: toggles floating/tiled on the focused window across BOTH Dwindle AND Floating modes
+     * (including a single focused floating window in Floating mode!).
+     */override fun `togglePopout`(`area`: WmRect): kotlin.Boolean {
             return FfiConverterBoolean.lift(
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_toggle_popout(
         it, FfiConverterTypeWmRect.lower(`area`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * `SUPER + S`: toggles special scratchpad overlay visibility.
+     */override fun `toggleScratchpad`(`area`: WmRect): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_toggle_scratchpad(
+        it, FfiConverterTypeWmRect.lower(`area`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `toggleSingleSquareAspect`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_toggle_single_square_aspect(
+        it, _status)
 }
     }
     )
@@ -2299,6 +4616,22 @@ open class WmEngine: Disposable, AutoCloseable, WmEngineInterface {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_unminimize_last(
         it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Updates an in-flight corner resize by cumulative drag delta `(dx, dy)` (or starts one lazily
+     * if called directly without `begin_corner_resize`).
+     */override fun `updateCornerResize`(`tileId`: kotlin.String, `corner`: WmCorner, `dx`: kotlin.Double, `dy`: kotlin.Double, `area`: WmRect): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_method_wmengine_update_corner_resize(
+        it, FfiConverterString.lower(`tileId`),FfiConverterTypeWmCorner.lower(`corner`),FfiConverterDouble.lower(`dx`),FfiConverterDouble.lower(`dy`),FfiConverterTypeWmRect.lower(`area`),_status)
 }
     }
     )
@@ -2875,6 +5208,62 @@ public object FfiConverterTypeMotionLeaf: FfiConverterRustBuffer<MotionLeaf> {
 
 
 
+data class NormalizedSshHost (
+    var `id`: kotlin.String, 
+    var `label`: kotlin.String, 
+    var `primaryAlias`: kotlin.String, 
+    var `aliases`: List<kotlin.String>, 
+    var `hostname`: kotlin.String, 
+    var `user`: kotlin.String, 
+    var `port`: kotlin.UShort, 
+    var `isDefault`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeNormalizedSshHost: FfiConverterRustBuffer<NormalizedSshHost> {
+    override fun read(buf: ByteBuffer): NormalizedSshHost {
+        return NormalizedSshHost(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUShort.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: NormalizedSshHost) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`label`) +
+            FfiConverterString.allocationSize(value.`primaryAlias`) +
+            FfiConverterSequenceString.allocationSize(value.`aliases`) +
+            FfiConverterString.allocationSize(value.`hostname`) +
+            FfiConverterString.allocationSize(value.`user`) +
+            FfiConverterUShort.allocationSize(value.`port`) +
+            FfiConverterBoolean.allocationSize(value.`isDefault`)
+    )
+
+    override fun write(value: NormalizedSshHost, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`label`, buf)
+            FfiConverterString.write(value.`primaryAlias`, buf)
+            FfiConverterSequenceString.write(value.`aliases`, buf)
+            FfiConverterString.write(value.`hostname`, buf)
+            FfiConverterString.write(value.`user`, buf)
+            FfiConverterUShort.write(value.`port`, buf)
+            FfiConverterBoolean.write(value.`isDefault`, buf)
+    }
+}
+
+
+
 data class OmarchyMenuEntry (
     var `id`: kotlin.String, 
     var `icon`: kotlin.String, 
@@ -3359,6 +5748,62 @@ public object FfiConverterTypePreviewTileInput: FfiConverterRustBuffer<PreviewTi
 
 
 
+data class RemoteCommandResolution (
+    var `ok`: kotlin.Boolean, 
+    var `targetAlias`: kotlin.String?, 
+    var `targetHost`: NormalizedSshHost?, 
+    var `command`: kotlin.String, 
+    var `remoteArgs`: List<kotlin.String>, 
+    var `remoteExec`: kotlin.String?, 
+    var `sshCommandLine`: kotlin.String?, 
+    var `guidance`: kotlin.String?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRemoteCommandResolution: FfiConverterRustBuffer<RemoteCommandResolution> {
+    override fun read(buf: ByteBuffer): RemoteCommandResolution {
+        return RemoteCommandResolution(
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalTypeNormalizedSshHost.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RemoteCommandResolution) = (
+            FfiConverterBoolean.allocationSize(value.`ok`) +
+            FfiConverterOptionalString.allocationSize(value.`targetAlias`) +
+            FfiConverterOptionalTypeNormalizedSshHost.allocationSize(value.`targetHost`) +
+            FfiConverterString.allocationSize(value.`command`) +
+            FfiConverterSequenceString.allocationSize(value.`remoteArgs`) +
+            FfiConverterOptionalString.allocationSize(value.`remoteExec`) +
+            FfiConverterOptionalString.allocationSize(value.`sshCommandLine`) +
+            FfiConverterOptionalString.allocationSize(value.`guidance`)
+    )
+
+    override fun write(value: RemoteCommandResolution, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`ok`, buf)
+            FfiConverterOptionalString.write(value.`targetAlias`, buf)
+            FfiConverterOptionalTypeNormalizedSshHost.write(value.`targetHost`, buf)
+            FfiConverterString.write(value.`command`, buf)
+            FfiConverterSequenceString.write(value.`remoteArgs`, buf)
+            FfiConverterOptionalString.write(value.`remoteExec`, buf)
+            FfiConverterOptionalString.write(value.`sshCommandLine`, buf)
+            FfiConverterOptionalString.write(value.`guidance`, buf)
+    }
+}
+
+
+
 data class SettingsOptionSpec (
     var `key`: kotlin.String, 
     var `label`: kotlin.String, 
@@ -3498,6 +5943,58 @@ public object FfiConverterTypeShellJsonSettings: FfiConverterRustBuffer<ShellJso
             FfiConverterOptionalString.write(value.`workspaceLayout`, buf)
             FfiConverterOptionalString.write(value.`windowOpacity`, buf)
             FfiConverterOptionalBoolean.write(value.`animationsEnabled`, buf)
+    }
+}
+
+
+
+data class SshHostSpec (
+    var `id`: kotlin.String, 
+    var `label`: kotlin.String, 
+    var `hostname`: kotlin.String, 
+    var `user`: kotlin.String, 
+    var `port`: kotlin.UShort, 
+    var `explicitAlias`: kotlin.String?, 
+    var `isDefault`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSshHostSpec: FfiConverterRustBuffer<SshHostSpec> {
+    override fun read(buf: ByteBuffer): SshHostSpec {
+        return SshHostSpec(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUShort.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SshHostSpec) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`label`) +
+            FfiConverterString.allocationSize(value.`hostname`) +
+            FfiConverterString.allocationSize(value.`user`) +
+            FfiConverterUShort.allocationSize(value.`port`) +
+            FfiConverterOptionalString.allocationSize(value.`explicitAlias`) +
+            FfiConverterBoolean.allocationSize(value.`isDefault`)
+    )
+
+    override fun write(value: SshHostSpec, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`label`, buf)
+            FfiConverterString.write(value.`hostname`, buf)
+            FfiConverterString.write(value.`user`, buf)
+            FfiConverterUShort.write(value.`port`, buf)
+            FfiConverterOptionalString.write(value.`explicitAlias`, buf)
+            FfiConverterBoolean.write(value.`isDefault`, buf)
     }
 }
 
@@ -3775,6 +6272,625 @@ public object FfiConverterTypeUiMotionSpec: FfiConverterRustBuffer<UiMotionSpec>
 
 
 
+data class WingControlEvent (
+    var `msgType`: WingMsgType, 
+    var `seq`: kotlin.UInt, 
+    var `tsMs`: kotlin.UInt, 
+    var `edge`: WingEdge?, 
+    var `pos`: kotlin.Float, 
+    var `dx`: kotlin.Float, 
+    var `dy`: kotlin.Float, 
+    var `nx`: kotlin.Float, 
+    var `ny`: kotlin.Float, 
+    var `button`: kotlin.UShort, 
+    var `keycode`: kotlin.UShort, 
+    var `state`: kotlin.UByte, 
+    var `modifiers`: kotlin.UShort, 
+    var `depressed`: kotlin.UInt, 
+    var `latched`: kotlin.UInt, 
+    var `locked`: kotlin.UInt, 
+    var `sessionId`: kotlin.ULong, 
+    var `roleFlags`: kotlin.UShort, 
+    var `nonceVal`: kotlin.ULong
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingControlEvent: FfiConverterRustBuffer<WingControlEvent> {
+    override fun read(buf: ByteBuffer): WingControlEvent {
+        return WingControlEvent(
+            FfiConverterTypeWingMsgType.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterOptionalTypeWingEdge.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterUShort.read(buf),
+            FfiConverterUShort.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterUShort.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterUShort.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WingControlEvent) = (
+            FfiConverterTypeWingMsgType.allocationSize(value.`msgType`) +
+            FfiConverterUInt.allocationSize(value.`seq`) +
+            FfiConverterUInt.allocationSize(value.`tsMs`) +
+            FfiConverterOptionalTypeWingEdge.allocationSize(value.`edge`) +
+            FfiConverterFloat.allocationSize(value.`pos`) +
+            FfiConverterFloat.allocationSize(value.`dx`) +
+            FfiConverterFloat.allocationSize(value.`dy`) +
+            FfiConverterFloat.allocationSize(value.`nx`) +
+            FfiConverterFloat.allocationSize(value.`ny`) +
+            FfiConverterUShort.allocationSize(value.`button`) +
+            FfiConverterUShort.allocationSize(value.`keycode`) +
+            FfiConverterUByte.allocationSize(value.`state`) +
+            FfiConverterUShort.allocationSize(value.`modifiers`) +
+            FfiConverterUInt.allocationSize(value.`depressed`) +
+            FfiConverterUInt.allocationSize(value.`latched`) +
+            FfiConverterUInt.allocationSize(value.`locked`) +
+            FfiConverterULong.allocationSize(value.`sessionId`) +
+            FfiConverterUShort.allocationSize(value.`roleFlags`) +
+            FfiConverterULong.allocationSize(value.`nonceVal`)
+    )
+
+    override fun write(value: WingControlEvent, buf: ByteBuffer) {
+            FfiConverterTypeWingMsgType.write(value.`msgType`, buf)
+            FfiConverterUInt.write(value.`seq`, buf)
+            FfiConverterUInt.write(value.`tsMs`, buf)
+            FfiConverterOptionalTypeWingEdge.write(value.`edge`, buf)
+            FfiConverterFloat.write(value.`pos`, buf)
+            FfiConverterFloat.write(value.`dx`, buf)
+            FfiConverterFloat.write(value.`dy`, buf)
+            FfiConverterFloat.write(value.`nx`, buf)
+            FfiConverterFloat.write(value.`ny`, buf)
+            FfiConverterUShort.write(value.`button`, buf)
+            FfiConverterUShort.write(value.`keycode`, buf)
+            FfiConverterUByte.write(value.`state`, buf)
+            FfiConverterUShort.write(value.`modifiers`, buf)
+            FfiConverterUInt.write(value.`depressed`, buf)
+            FfiConverterUInt.write(value.`latched`, buf)
+            FfiConverterUInt.write(value.`locked`, buf)
+            FfiConverterULong.write(value.`sessionId`, buf)
+            FfiConverterUShort.write(value.`roleFlags`, buf)
+            FfiConverterULong.write(value.`nonceVal`, buf)
+    }
+}
+
+
+
+data class WingCursorPoint (
+    var `x`: kotlin.Double, 
+    var `y`: kotlin.Double
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingCursorPoint: FfiConverterRustBuffer<WingCursorPoint> {
+    override fun read(buf: ByteBuffer): WingCursorPoint {
+        return WingCursorPoint(
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WingCursorPoint) = (
+            FfiConverterDouble.allocationSize(value.`x`) +
+            FfiConverterDouble.allocationSize(value.`y`)
+    )
+
+    override fun write(value: WingCursorPoint, buf: ByteBuffer) {
+            FfiConverterDouble.write(value.`x`, buf)
+            FfiConverterDouble.write(value.`y`, buf)
+    }
+}
+
+
+
+data class WingCursorStep (
+    var `x`: kotlin.Double, 
+    var `y`: kotlin.Double, 
+    var `nx`: kotlin.Double, 
+    var `ny`: kotlin.Double, 
+    var `crossing`: WingEdgeCrossing?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingCursorStep: FfiConverterRustBuffer<WingCursorStep> {
+    override fun read(buf: ByteBuffer): WingCursorStep {
+        return WingCursorStep(
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterOptionalTypeWingEdgeCrossing.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WingCursorStep) = (
+            FfiConverterDouble.allocationSize(value.`x`) +
+            FfiConverterDouble.allocationSize(value.`y`) +
+            FfiConverterDouble.allocationSize(value.`nx`) +
+            FfiConverterDouble.allocationSize(value.`ny`) +
+            FfiConverterOptionalTypeWingEdgeCrossing.allocationSize(value.`crossing`)
+    )
+
+    override fun write(value: WingCursorStep, buf: ByteBuffer) {
+            FfiConverterDouble.write(value.`x`, buf)
+            FfiConverterDouble.write(value.`y`, buf)
+            FfiConverterDouble.write(value.`nx`, buf)
+            FfiConverterDouble.write(value.`ny`, buf)
+            FfiConverterOptionalTypeWingEdgeCrossing.write(value.`crossing`, buf)
+    }
+}
+
+
+
+data class WingDecodedPacket (
+    var `event`: WingControlEvent, 
+    var `wasEncrypted`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingDecodedPacket: FfiConverterRustBuffer<WingDecodedPacket> {
+    override fun read(buf: ByteBuffer): WingDecodedPacket {
+        return WingDecodedPacket(
+            FfiConverterTypeWingControlEvent.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WingDecodedPacket) = (
+            FfiConverterTypeWingControlEvent.allocationSize(value.`event`) +
+            FfiConverterBoolean.allocationSize(value.`wasEncrypted`)
+    )
+
+    override fun write(value: WingDecodedPacket, buf: ByteBuffer) {
+            FfiConverterTypeWingControlEvent.write(value.`event`, buf)
+            FfiConverterBoolean.write(value.`wasEncrypted`, buf)
+    }
+}
+
+
+
+data class WingDeskLayout (
+    var `hostDisplay`: WingDisplayRect, 
+    var `wingDisplay`: WingDisplayRect, 
+    var `arrangement`: WingArrangement, 
+    /**
+     * Vertical alignment offset in [-1.0, 1.0]. Positive shifts Wing downward relative to Host.
+     */
+    var `verticalOffset`: kotlin.Double
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingDeskLayout: FfiConverterRustBuffer<WingDeskLayout> {
+    override fun read(buf: ByteBuffer): WingDeskLayout {
+        return WingDeskLayout(
+            FfiConverterTypeWingDisplayRect.read(buf),
+            FfiConverterTypeWingDisplayRect.read(buf),
+            FfiConverterTypeWingArrangement.read(buf),
+            FfiConverterDouble.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WingDeskLayout) = (
+            FfiConverterTypeWingDisplayRect.allocationSize(value.`hostDisplay`) +
+            FfiConverterTypeWingDisplayRect.allocationSize(value.`wingDisplay`) +
+            FfiConverterTypeWingArrangement.allocationSize(value.`arrangement`) +
+            FfiConverterDouble.allocationSize(value.`verticalOffset`)
+    )
+
+    override fun write(value: WingDeskLayout, buf: ByteBuffer) {
+            FfiConverterTypeWingDisplayRect.write(value.`hostDisplay`, buf)
+            FfiConverterTypeWingDisplayRect.write(value.`wingDisplay`, buf)
+            FfiConverterTypeWingArrangement.write(value.`arrangement`, buf)
+            FfiConverterDouble.write(value.`verticalOffset`, buf)
+    }
+}
+
+
+
+data class WingDiscoveryBeacon (
+    var `nodeId`: kotlin.String, 
+    var `deviceName`: kotlin.String, 
+    var `os`: kotlin.String, 
+    var `tcpPort`: kotlin.UShort, 
+    var `udpPort`: kotlin.UShort, 
+    var `pairingActive`: kotlin.Boolean, 
+    var `arrangement`: WingArrangement, 
+    var `hosts`: List<kotlin.String>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingDiscoveryBeacon: FfiConverterRustBuffer<WingDiscoveryBeacon> {
+    override fun read(buf: ByteBuffer): WingDiscoveryBeacon {
+        return WingDiscoveryBeacon(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUShort.read(buf),
+            FfiConverterUShort.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterTypeWingArrangement.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WingDiscoveryBeacon) = (
+            FfiConverterString.allocationSize(value.`nodeId`) +
+            FfiConverterString.allocationSize(value.`deviceName`) +
+            FfiConverterString.allocationSize(value.`os`) +
+            FfiConverterUShort.allocationSize(value.`tcpPort`) +
+            FfiConverterUShort.allocationSize(value.`udpPort`) +
+            FfiConverterBoolean.allocationSize(value.`pairingActive`) +
+            FfiConverterTypeWingArrangement.allocationSize(value.`arrangement`) +
+            FfiConverterSequenceString.allocationSize(value.`hosts`)
+    )
+
+    override fun write(value: WingDiscoveryBeacon, buf: ByteBuffer) {
+            FfiConverterString.write(value.`nodeId`, buf)
+            FfiConverterString.write(value.`deviceName`, buf)
+            FfiConverterString.write(value.`os`, buf)
+            FfiConverterUShort.write(value.`tcpPort`, buf)
+            FfiConverterUShort.write(value.`udpPort`, buf)
+            FfiConverterBoolean.write(value.`pairingActive`, buf)
+            FfiConverterTypeWingArrangement.write(value.`arrangement`, buf)
+            FfiConverterSequenceString.write(value.`hosts`, buf)
+    }
+}
+
+
+
+data class WingDisplayRect (
+    var `name`: kotlin.String, 
+    var `width`: kotlin.Double, 
+    var `height`: kotlin.Double, 
+    var `scale`: kotlin.Double
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingDisplayRect: FfiConverterRustBuffer<WingDisplayRect> {
+    override fun read(buf: ByteBuffer): WingDisplayRect {
+        return WingDisplayRect(
+            FfiConverterString.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WingDisplayRect) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterDouble.allocationSize(value.`width`) +
+            FfiConverterDouble.allocationSize(value.`height`) +
+            FfiConverterDouble.allocationSize(value.`scale`)
+    )
+
+    override fun write(value: WingDisplayRect, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterDouble.write(value.`width`, buf)
+            FfiConverterDouble.write(value.`height`, buf)
+            FfiConverterDouble.write(value.`scale`, buf)
+    }
+}
+
+
+
+data class WingEdgeCrossing (
+    var `fromMonitor`: WingMonitor, 
+    var `toMonitor`: WingMonitor, 
+    var `exitEdge`: WingEdge, 
+    var `entryEdge`: WingEdge, 
+    var `normalizedPos`: kotlin.Double, 
+    var `entryX`: kotlin.Double, 
+    var `entryY`: kotlin.Double
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingEdgeCrossing: FfiConverterRustBuffer<WingEdgeCrossing> {
+    override fun read(buf: ByteBuffer): WingEdgeCrossing {
+        return WingEdgeCrossing(
+            FfiConverterTypeWingMonitor.read(buf),
+            FfiConverterTypeWingMonitor.read(buf),
+            FfiConverterTypeWingEdge.read(buf),
+            FfiConverterTypeWingEdge.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WingEdgeCrossing) = (
+            FfiConverterTypeWingMonitor.allocationSize(value.`fromMonitor`) +
+            FfiConverterTypeWingMonitor.allocationSize(value.`toMonitor`) +
+            FfiConverterTypeWingEdge.allocationSize(value.`exitEdge`) +
+            FfiConverterTypeWingEdge.allocationSize(value.`entryEdge`) +
+            FfiConverterDouble.allocationSize(value.`normalizedPos`) +
+            FfiConverterDouble.allocationSize(value.`entryX`) +
+            FfiConverterDouble.allocationSize(value.`entryY`)
+    )
+
+    override fun write(value: WingEdgeCrossing, buf: ByteBuffer) {
+            FfiConverterTypeWingMonitor.write(value.`fromMonitor`, buf)
+            FfiConverterTypeWingMonitor.write(value.`toMonitor`, buf)
+            FfiConverterTypeWingEdge.write(value.`exitEdge`, buf)
+            FfiConverterTypeWingEdge.write(value.`entryEdge`, buf)
+            FfiConverterDouble.write(value.`normalizedPos`, buf)
+            FfiConverterDouble.write(value.`entryX`, buf)
+            FfiConverterDouble.write(value.`entryY`, buf)
+    }
+}
+
+
+
+data class WingInterfaceCandidate (
+    var `ifaceName`: kotlin.String, 
+    var `ip`: kotlin.String, 
+    var `kind`: WingTransportKind, 
+    var `priority`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingInterfaceCandidate: FfiConverterRustBuffer<WingInterfaceCandidate> {
+    override fun read(buf: ByteBuffer): WingInterfaceCandidate {
+        return WingInterfaceCandidate(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeWingTransportKind.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WingInterfaceCandidate) = (
+            FfiConverterString.allocationSize(value.`ifaceName`) +
+            FfiConverterString.allocationSize(value.`ip`) +
+            FfiConverterTypeWingTransportKind.allocationSize(value.`kind`) +
+            FfiConverterUInt.allocationSize(value.`priority`)
+    )
+
+    override fun write(value: WingInterfaceCandidate, buf: ByteBuffer) {
+            FfiConverterString.write(value.`ifaceName`, buf)
+            FfiConverterString.write(value.`ip`, buf)
+            FfiConverterTypeWingTransportKind.write(value.`kind`, buf)
+            FfiConverterUInt.write(value.`priority`, buf)
+    }
+}
+
+
+
+data class WingLanKeys (
+    var `encKey`: kotlin.ByteArray, 
+    var `macKey`: kotlin.ByteArray
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingLanKeys: FfiConverterRustBuffer<WingLanKeys> {
+    override fun read(buf: ByteBuffer): WingLanKeys {
+        return WingLanKeys(
+            FfiConverterByteArray.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WingLanKeys) = (
+            FfiConverterByteArray.allocationSize(value.`encKey`) +
+            FfiConverterByteArray.allocationSize(value.`macKey`)
+    )
+
+    override fun write(value: WingLanKeys, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`encKey`, buf)
+            FfiConverterByteArray.write(value.`macKey`, buf)
+    }
+}
+
+
+
+data class WingPairingPayload (
+    var `version`: kotlin.UByte, 
+    var `deviceName`: kotlin.String, 
+    var `hostIps`: List<kotlin.String>, 
+    var `tcpPort`: kotlin.UShort, 
+    var `udpPort`: kotlin.UShort, 
+    var `secret`: kotlin.String, 
+    var `arrangement`: WingArrangement, 
+    var `confirmCode`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingPairingPayload: FfiConverterRustBuffer<WingPairingPayload> {
+    override fun read(buf: ByteBuffer): WingPairingPayload {
+        return WingPairingPayload(
+            FfiConverterUByte.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterUShort.read(buf),
+            FfiConverterUShort.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeWingArrangement.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WingPairingPayload) = (
+            FfiConverterUByte.allocationSize(value.`version`) +
+            FfiConverterString.allocationSize(value.`deviceName`) +
+            FfiConverterSequenceString.allocationSize(value.`hostIps`) +
+            FfiConverterUShort.allocationSize(value.`tcpPort`) +
+            FfiConverterUShort.allocationSize(value.`udpPort`) +
+            FfiConverterString.allocationSize(value.`secret`) +
+            FfiConverterTypeWingArrangement.allocationSize(value.`arrangement`) +
+            FfiConverterString.allocationSize(value.`confirmCode`)
+    )
+
+    override fun write(value: WingPairingPayload, buf: ByteBuffer) {
+            FfiConverterUByte.write(value.`version`, buf)
+            FfiConverterString.write(value.`deviceName`, buf)
+            FfiConverterSequenceString.write(value.`hostIps`, buf)
+            FfiConverterUShort.write(value.`tcpPort`, buf)
+            FfiConverterUShort.write(value.`udpPort`, buf)
+            FfiConverterString.write(value.`secret`, buf)
+            FfiConverterTypeWingArrangement.write(value.`arrangement`, buf)
+            FfiConverterString.write(value.`confirmCode`, buf)
+    }
+}
+
+
+
+data class WingProtocolDefaults (
+    var `udpPort`: kotlin.UShort, 
+    var `tcpPort`: kotlin.UShort, 
+    var `discoveryGroup`: kotlin.String, 
+    var `discoveryPort`: kotlin.UShort, 
+    var `mdnsServiceType`: kotlin.String, 
+    var `watchdogTimeoutMs`: kotlin.ULong, 
+    var `replayWindowWidth`: kotlin.UInt
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingProtocolDefaults: FfiConverterRustBuffer<WingProtocolDefaults> {
+    override fun read(buf: ByteBuffer): WingProtocolDefaults {
+        return WingProtocolDefaults(
+            FfiConverterUShort.read(buf),
+            FfiConverterUShort.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUShort.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WingProtocolDefaults) = (
+            FfiConverterUShort.allocationSize(value.`udpPort`) +
+            FfiConverterUShort.allocationSize(value.`tcpPort`) +
+            FfiConverterString.allocationSize(value.`discoveryGroup`) +
+            FfiConverterUShort.allocationSize(value.`discoveryPort`) +
+            FfiConverterString.allocationSize(value.`mdnsServiceType`) +
+            FfiConverterULong.allocationSize(value.`watchdogTimeoutMs`) +
+            FfiConverterUInt.allocationSize(value.`replayWindowWidth`)
+    )
+
+    override fun write(value: WingProtocolDefaults, buf: ByteBuffer) {
+            FfiConverterUShort.write(value.`udpPort`, buf)
+            FfiConverterUShort.write(value.`tcpPort`, buf)
+            FfiConverterString.write(value.`discoveryGroup`, buf)
+            FfiConverterUShort.write(value.`discoveryPort`, buf)
+            FfiConverterString.write(value.`mdnsServiceType`, buf)
+            FfiConverterULong.write(value.`watchdogTimeoutMs`, buf)
+            FfiConverterUInt.write(value.`replayWindowWidth`, buf)
+    }
+}
+
+
+
+data class WingSessionAction (
+    var `state`: WingSessionState, 
+    var `activeMonitor`: WingMonitor, 
+    var `emitReleaseAll`: kotlin.Boolean, 
+    var `reason`: WingEscapeReason?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingSessionAction: FfiConverterRustBuffer<WingSessionAction> {
+    override fun read(buf: ByteBuffer): WingSessionAction {
+        return WingSessionAction(
+            FfiConverterTypeWingSessionState.read(buf),
+            FfiConverterTypeWingMonitor.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalTypeWingEscapeReason.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WingSessionAction) = (
+            FfiConverterTypeWingSessionState.allocationSize(value.`state`) +
+            FfiConverterTypeWingMonitor.allocationSize(value.`activeMonitor`) +
+            FfiConverterBoolean.allocationSize(value.`emitReleaseAll`) +
+            FfiConverterOptionalTypeWingEscapeReason.allocationSize(value.`reason`)
+    )
+
+    override fun write(value: WingSessionAction, buf: ByteBuffer) {
+            FfiConverterTypeWingSessionState.write(value.`state`, buf)
+            FfiConverterTypeWingMonitor.write(value.`activeMonitor`, buf)
+            FfiConverterBoolean.write(value.`emitReleaseAll`, buf)
+            FfiConverterOptionalTypeWingEscapeReason.write(value.`reason`, buf)
+    }
+}
+
+
+
 data class WmDesktopSnapshot (
     var `activeWorkspace`: kotlin.UInt, 
     var `workspaces`: List<WmWorkspaceSnapshot>
@@ -3802,6 +6918,82 @@ public object FfiConverterTypeWmDesktopSnapshot: FfiConverterRustBuffer<WmDeskto
     override fun write(value: WmDesktopSnapshot, buf: ByteBuffer) {
             FfiConverterUInt.write(value.`activeWorkspace`, buf)
             FfiConverterSequenceTypeWmWorkspaceSnapshot.write(value.`workspaces`, buf)
+    }
+}
+
+
+
+data class WmDividerInfo (
+    var `splitId`: kotlin.String, 
+    var `isColumns`: kotlin.Boolean, 
+    var `bounds`: WmRect, 
+    var `ratio`: kotlin.Double
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWmDividerInfo: FfiConverterRustBuffer<WmDividerInfo> {
+    override fun read(buf: ByteBuffer): WmDividerInfo {
+        return WmDividerInfo(
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterTypeWmRect.read(buf),
+            FfiConverterDouble.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WmDividerInfo) = (
+            FfiConverterString.allocationSize(value.`splitId`) +
+            FfiConverterBoolean.allocationSize(value.`isColumns`) +
+            FfiConverterTypeWmRect.allocationSize(value.`bounds`) +
+            FfiConverterDouble.allocationSize(value.`ratio`)
+    )
+
+    override fun write(value: WmDividerInfo, buf: ByteBuffer) {
+            FfiConverterString.write(value.`splitId`, buf)
+            FfiConverterBoolean.write(value.`isColumns`, buf)
+            FfiConverterTypeWmRect.write(value.`bounds`, buf)
+            FfiConverterDouble.write(value.`ratio`, buf)
+    }
+}
+
+
+
+data class WmDropPreview (
+    var `targetTileId`: kotlin.String, 
+    var `zone`: WmDropZone, 
+    var `previewRect`: WmRect
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWmDropPreview: FfiConverterRustBuffer<WmDropPreview> {
+    override fun read(buf: ByteBuffer): WmDropPreview {
+        return WmDropPreview(
+            FfiConverterString.read(buf),
+            FfiConverterTypeWmDropZone.read(buf),
+            FfiConverterTypeWmRect.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WmDropPreview) = (
+            FfiConverterString.allocationSize(value.`targetTileId`) +
+            FfiConverterTypeWmDropZone.allocationSize(value.`zone`) +
+            FfiConverterTypeWmRect.allocationSize(value.`previewRect`)
+    )
+
+    override fun write(value: WmDropPreview, buf: ByteBuffer) {
+            FfiConverterString.write(value.`targetTileId`, buf)
+            FfiConverterTypeWmDropZone.write(value.`zone`, buf)
+            FfiConverterTypeWmRect.write(value.`previewRect`, buf)
     }
 }
 
@@ -4606,6 +7798,91 @@ public object FfiConverterTypeShellJsonError : FfiConverterRustBuffer<ShellJsonE
 
 
 
+sealed class SshHostException: kotlin.Exception() {
+    
+    class UnsafeField(
+        
+        val `field`: kotlin.String, 
+        
+        val `detail`: kotlin.String
+        ) : SshHostException() {
+        override val message
+            get() = "field=${ `field` }, detail=${ `detail` }"
+    }
+    
+    class InvalidCommandName(
+        
+        val `command`: kotlin.String
+        ) : SshHostException() {
+        override val message
+            get() = "command=${ `command` }"
+    }
+    
+
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<SshHostException> {
+        override fun lift(error_buf: RustBuffer.ByValue): SshHostException = FfiConverterTypeSshHostError.lift(error_buf)
+    }
+
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSshHostError : FfiConverterRustBuffer<SshHostException> {
+    override fun read(buf: ByteBuffer): SshHostException {
+        
+
+        return when(buf.getInt()) {
+            1 -> SshHostException.UnsafeField(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                )
+            2 -> SshHostException.InvalidCommandName(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: SshHostException): ULong {
+        return when(value) {
+            is SshHostException.UnsafeField -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`field`)
+                + FfiConverterString.allocationSize(value.`detail`)
+            )
+            is SshHostException.InvalidCommandName -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`command`)
+            )
+        }
+    }
+
+    override fun write(value: SshHostException, buf: ByteBuffer) {
+        when(value) {
+            is SshHostException.UnsafeField -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`field`, buf)
+                FfiConverterString.write(value.`detail`, buf)
+                Unit
+            }
+            is SshHostException.InvalidCommandName -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`command`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+
+}
+
+
+
+
+
 sealed class ThemeException: kotlin.Exception() {
     
     class TooLarge(
@@ -4732,6 +8009,1346 @@ public object FfiConverterTypeThemeError : FfiConverterRustBuffer<ThemeException
 
 
 
+enum class WingArrangement {
+    
+    WING_ON_LEFT,
+    WING_ON_RIGHT;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingArrangement: FfiConverterRustBuffer<WingArrangement> {
+    override fun read(buf: ByteBuffer) = try {
+        WingArrangement.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: WingArrangement) = 4UL
+
+    override fun write(value: WingArrangement, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class WingAutoTrustPolicy {
+    
+    USB_TETHER,
+    TAILSCALE_CGNAT,
+    PREVIOUSLY_PAIRED,
+    REQUIRE_MANUAL_OR_CONTROL_API;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingAutoTrustPolicy: FfiConverterRustBuffer<WingAutoTrustPolicy> {
+    override fun read(buf: ByteBuffer) = try {
+        WingAutoTrustPolicy.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: WingAutoTrustPolicy) = 4UL
+
+    override fun write(value: WingAutoTrustPolicy, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+sealed class WingControlEnvelope {
+    
+    data class Hello(
+        val `deviceName`: kotlin.String, 
+        val `os`: kotlin.String, 
+        val `width`: kotlin.UInt, 
+        val `height`: kotlin.UInt, 
+        val `scale`: kotlin.Double, 
+        val `mode`: kotlin.String) : WingControlEnvelope() {
+        companion object
+    }
+    
+    data class ThemeSync(
+        val `slug`: kotlin.String, 
+        val `name`: kotlin.String, 
+        val `isDark`: kotlin.Boolean, 
+        val `paletteHex`: Map<kotlin.String, kotlin.String>) : WingControlEnvelope() {
+        companion object
+    }
+    
+    data class WorkspaceStripSync(
+        val `hostWorkspaces`: List<kotlin.UInt>, 
+        val `wingWorkspaces`: List<kotlin.UInt>, 
+        val `activeWorkspace`: kotlin.UInt, 
+        val `activeMonitor`: WingMonitor) : WingControlEnvelope() {
+        companion object
+    }
+    
+    data class ClipboardSync(
+        val `mimeType`: kotlin.String, 
+        val `text`: kotlin.String?, 
+        val `bytesBase64`: kotlin.String?, 
+        val `sha256Hex`: kotlin.String, 
+        val `timestampMs`: kotlin.ULong) : WingControlEnvelope() {
+        companion object
+    }
+    
+    data class PaneThrow(
+        val `paneId`: kotlin.String, 
+        val `targetMonitor`: WingMonitor, 
+        val `targetWorkspace`: kotlin.UInt?, 
+        val `payload`: WingPanePayload, 
+        val `startDrag`: kotlin.Boolean, 
+        val `dropNormY`: kotlin.Double?) : WingControlEnvelope() {
+        companion object
+    }
+    
+    data class PtyFrame(
+        val `streamId`: kotlin.String, 
+        val `kind`: WingPtyFrameKind, 
+        val `dataBase64`: kotlin.String?, 
+        val `cols`: kotlin.UShort?, 
+        val `rows`: kotlin.UShort?) : WingControlEnvelope() {
+        companion object
+    }
+    
+    data class Heartbeat(
+        val `seq`: kotlin.ULong, 
+        val `sentAtMs`: kotlin.ULong, 
+        val `rttMs`: kotlin.Double?) : WingControlEnvelope() {
+        companion object
+    }
+    
+    data class ReleaseAll(
+        val `reason`: kotlin.String) : WingControlEnvelope() {
+        companion object
+    }
+    
+    data class Disconnect(
+        val `reason`: kotlin.String) : WingControlEnvelope() {
+        companion object
+    }
+    
+    data class AutoPairRequest(
+        val `deviceName`: kotlin.String, 
+        val `os`: kotlin.String, 
+        val `width`: kotlin.UInt, 
+        val `height`: kotlin.UInt, 
+        val `scale`: kotlin.Double, 
+        val `transport`: WingTransportKind) : WingControlEnvelope() {
+        companion object
+    }
+    
+    data class AutoPairGrant(
+        val `secretB64`: kotlin.String, 
+        val `udpPort`: kotlin.UShort, 
+        val `hostName`: kotlin.String, 
+        val `side`: WingArrangement, 
+        val `verticalAlign`: kotlin.Double, 
+        val `themeSlug`: kotlin.String?, 
+        val `themeName`: kotlin.String?, 
+        val `themeIsDark`: kotlin.Boolean?, 
+        val `themePaletteHex`: Map<kotlin.String, kotlin.String>?) : WingControlEnvelope() {
+        companion object
+    }
+    
+    data class PairPending(
+        val `hostName`: kotlin.String, 
+        val `peerIp`: kotlin.String, 
+        val `expiresInSecs`: kotlin.UShort) : WingControlEnvelope() {
+        companion object
+    }
+    
+    data class AutoPairDenied(
+        val `reason`: kotlin.String) : WingControlEnvelope() {
+        companion object
+    }
+    
+    data class WorkspaceSwitch(
+        val `targetMonitor`: WingMonitor, 
+        val `workspace`: kotlin.UInt) : WingControlEnvelope() {
+        companion object
+    }
+    
+    data class ThrowFocusedRequest(
+        val `targetMonitor`: WingMonitor, 
+        val `targetWorkspace`: kotlin.UInt?) : WingControlEnvelope() {
+        companion object
+    }
+    
+    data class LayoutSync(
+        val `arrangement`: WingArrangement, 
+        val `verticalAlign`: kotlin.Double) : WingControlEnvelope() {
+        companion object
+    }
+    
+    data class ScreensaverSync(
+        val `active`: kotlin.Boolean, 
+        val `effect`: kotlin.String, 
+        val `seed`: kotlin.ULong, 
+        val `startedAtMs`: kotlin.ULong) : WingControlEnvelope() {
+        companion object
+    }
+    
+    data class AppearanceSync(
+        val `themeSlug`: kotlin.String, 
+        val `themeName`: kotlin.String, 
+        val `isDark`: kotlin.Boolean, 
+        val `paletteHex`: Map<kotlin.String, kotlin.String>, 
+        val `wallpaperId`: kotlin.String?, 
+        val `barStyle`: kotlin.String?, 
+        val `animationsEnabled`: kotlin.Boolean?, 
+        val `locked`: kotlin.Boolean?) : WingControlEnvelope() {
+        companion object
+    }
+    
+    data class CursorShape(
+        val `shape`: kotlin.String) : WingControlEnvelope() {
+        companion object
+    }
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingControlEnvelope : FfiConverterRustBuffer<WingControlEnvelope>{
+    override fun read(buf: ByteBuffer): WingControlEnvelope {
+        return when(buf.getInt()) {
+            1 -> WingControlEnvelope.Hello(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterUInt.read(buf),
+                FfiConverterUInt.read(buf),
+                FfiConverterDouble.read(buf),
+                FfiConverterString.read(buf),
+                )
+            2 -> WingControlEnvelope.ThemeSync(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterBoolean.read(buf),
+                FfiConverterMapStringString.read(buf),
+                )
+            3 -> WingControlEnvelope.WorkspaceStripSync(
+                FfiConverterSequenceUInt.read(buf),
+                FfiConverterSequenceUInt.read(buf),
+                FfiConverterUInt.read(buf),
+                FfiConverterTypeWingMonitor.read(buf),
+                )
+            4 -> WingControlEnvelope.ClipboardSync(
+                FfiConverterString.read(buf),
+                FfiConverterOptionalString.read(buf),
+                FfiConverterOptionalString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterULong.read(buf),
+                )
+            5 -> WingControlEnvelope.PaneThrow(
+                FfiConverterString.read(buf),
+                FfiConverterTypeWingMonitor.read(buf),
+                FfiConverterOptionalUInt.read(buf),
+                FfiConverterTypeWingPanePayload.read(buf),
+                FfiConverterBoolean.read(buf),
+                FfiConverterOptionalDouble.read(buf),
+                )
+            6 -> WingControlEnvelope.PtyFrame(
+                FfiConverterString.read(buf),
+                FfiConverterTypeWingPtyFrameKind.read(buf),
+                FfiConverterOptionalString.read(buf),
+                FfiConverterOptionalUShort.read(buf),
+                FfiConverterOptionalUShort.read(buf),
+                )
+            7 -> WingControlEnvelope.Heartbeat(
+                FfiConverterULong.read(buf),
+                FfiConverterULong.read(buf),
+                FfiConverterOptionalDouble.read(buf),
+                )
+            8 -> WingControlEnvelope.ReleaseAll(
+                FfiConverterString.read(buf),
+                )
+            9 -> WingControlEnvelope.Disconnect(
+                FfiConverterString.read(buf),
+                )
+            10 -> WingControlEnvelope.AutoPairRequest(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterUInt.read(buf),
+                FfiConverterUInt.read(buf),
+                FfiConverterDouble.read(buf),
+                FfiConverterTypeWingTransportKind.read(buf),
+                )
+            11 -> WingControlEnvelope.AutoPairGrant(
+                FfiConverterString.read(buf),
+                FfiConverterUShort.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterTypeWingArrangement.read(buf),
+                FfiConverterDouble.read(buf),
+                FfiConverterOptionalString.read(buf),
+                FfiConverterOptionalString.read(buf),
+                FfiConverterOptionalBoolean.read(buf),
+                FfiConverterOptionalMapStringString.read(buf),
+                )
+            12 -> WingControlEnvelope.PairPending(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterUShort.read(buf),
+                )
+            13 -> WingControlEnvelope.AutoPairDenied(
+                FfiConverterString.read(buf),
+                )
+            14 -> WingControlEnvelope.WorkspaceSwitch(
+                FfiConverterTypeWingMonitor.read(buf),
+                FfiConverterUInt.read(buf),
+                )
+            15 -> WingControlEnvelope.ThrowFocusedRequest(
+                FfiConverterTypeWingMonitor.read(buf),
+                FfiConverterOptionalUInt.read(buf),
+                )
+            16 -> WingControlEnvelope.LayoutSync(
+                FfiConverterTypeWingArrangement.read(buf),
+                FfiConverterDouble.read(buf),
+                )
+            17 -> WingControlEnvelope.ScreensaverSync(
+                FfiConverterBoolean.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterULong.read(buf),
+                FfiConverterULong.read(buf),
+                )
+            18 -> WingControlEnvelope.AppearanceSync(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterBoolean.read(buf),
+                FfiConverterMapStringString.read(buf),
+                FfiConverterOptionalString.read(buf),
+                FfiConverterOptionalString.read(buf),
+                FfiConverterOptionalBoolean.read(buf),
+                FfiConverterOptionalBoolean.read(buf),
+                )
+            19 -> WingControlEnvelope.CursorShape(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: WingControlEnvelope) = when(value) {
+        is WingControlEnvelope.Hello -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`deviceName`)
+                + FfiConverterString.allocationSize(value.`os`)
+                + FfiConverterUInt.allocationSize(value.`width`)
+                + FfiConverterUInt.allocationSize(value.`height`)
+                + FfiConverterDouble.allocationSize(value.`scale`)
+                + FfiConverterString.allocationSize(value.`mode`)
+            )
+        }
+        is WingControlEnvelope.ThemeSync -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`slug`)
+                + FfiConverterString.allocationSize(value.`name`)
+                + FfiConverterBoolean.allocationSize(value.`isDark`)
+                + FfiConverterMapStringString.allocationSize(value.`paletteHex`)
+            )
+        }
+        is WingControlEnvelope.WorkspaceStripSync -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterSequenceUInt.allocationSize(value.`hostWorkspaces`)
+                + FfiConverterSequenceUInt.allocationSize(value.`wingWorkspaces`)
+                + FfiConverterUInt.allocationSize(value.`activeWorkspace`)
+                + FfiConverterTypeWingMonitor.allocationSize(value.`activeMonitor`)
+            )
+        }
+        is WingControlEnvelope.ClipboardSync -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`mimeType`)
+                + FfiConverterOptionalString.allocationSize(value.`text`)
+                + FfiConverterOptionalString.allocationSize(value.`bytesBase64`)
+                + FfiConverterString.allocationSize(value.`sha256Hex`)
+                + FfiConverterULong.allocationSize(value.`timestampMs`)
+            )
+        }
+        is WingControlEnvelope.PaneThrow -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`paneId`)
+                + FfiConverterTypeWingMonitor.allocationSize(value.`targetMonitor`)
+                + FfiConverterOptionalUInt.allocationSize(value.`targetWorkspace`)
+                + FfiConverterTypeWingPanePayload.allocationSize(value.`payload`)
+                + FfiConverterBoolean.allocationSize(value.`startDrag`)
+                + FfiConverterOptionalDouble.allocationSize(value.`dropNormY`)
+            )
+        }
+        is WingControlEnvelope.PtyFrame -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`streamId`)
+                + FfiConverterTypeWingPtyFrameKind.allocationSize(value.`kind`)
+                + FfiConverterOptionalString.allocationSize(value.`dataBase64`)
+                + FfiConverterOptionalUShort.allocationSize(value.`cols`)
+                + FfiConverterOptionalUShort.allocationSize(value.`rows`)
+            )
+        }
+        is WingControlEnvelope.Heartbeat -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterULong.allocationSize(value.`seq`)
+                + FfiConverterULong.allocationSize(value.`sentAtMs`)
+                + FfiConverterOptionalDouble.allocationSize(value.`rttMs`)
+            )
+        }
+        is WingControlEnvelope.ReleaseAll -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+        }
+        is WingControlEnvelope.Disconnect -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+        }
+        is WingControlEnvelope.AutoPairRequest -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`deviceName`)
+                + FfiConverterString.allocationSize(value.`os`)
+                + FfiConverterUInt.allocationSize(value.`width`)
+                + FfiConverterUInt.allocationSize(value.`height`)
+                + FfiConverterDouble.allocationSize(value.`scale`)
+                + FfiConverterTypeWingTransportKind.allocationSize(value.`transport`)
+            )
+        }
+        is WingControlEnvelope.AutoPairGrant -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`secretB64`)
+                + FfiConverterUShort.allocationSize(value.`udpPort`)
+                + FfiConverterString.allocationSize(value.`hostName`)
+                + FfiConverterTypeWingArrangement.allocationSize(value.`side`)
+                + FfiConverterDouble.allocationSize(value.`verticalAlign`)
+                + FfiConverterOptionalString.allocationSize(value.`themeSlug`)
+                + FfiConverterOptionalString.allocationSize(value.`themeName`)
+                + FfiConverterOptionalBoolean.allocationSize(value.`themeIsDark`)
+                + FfiConverterOptionalMapStringString.allocationSize(value.`themePaletteHex`)
+            )
+        }
+        is WingControlEnvelope.PairPending -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`hostName`)
+                + FfiConverterString.allocationSize(value.`peerIp`)
+                + FfiConverterUShort.allocationSize(value.`expiresInSecs`)
+            )
+        }
+        is WingControlEnvelope.AutoPairDenied -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`reason`)
+            )
+        }
+        is WingControlEnvelope.WorkspaceSwitch -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeWingMonitor.allocationSize(value.`targetMonitor`)
+                + FfiConverterUInt.allocationSize(value.`workspace`)
+            )
+        }
+        is WingControlEnvelope.ThrowFocusedRequest -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeWingMonitor.allocationSize(value.`targetMonitor`)
+                + FfiConverterOptionalUInt.allocationSize(value.`targetWorkspace`)
+            )
+        }
+        is WingControlEnvelope.LayoutSync -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeWingArrangement.allocationSize(value.`arrangement`)
+                + FfiConverterDouble.allocationSize(value.`verticalAlign`)
+            )
+        }
+        is WingControlEnvelope.ScreensaverSync -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterBoolean.allocationSize(value.`active`)
+                + FfiConverterString.allocationSize(value.`effect`)
+                + FfiConverterULong.allocationSize(value.`seed`)
+                + FfiConverterULong.allocationSize(value.`startedAtMs`)
+            )
+        }
+        is WingControlEnvelope.AppearanceSync -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`themeSlug`)
+                + FfiConverterString.allocationSize(value.`themeName`)
+                + FfiConverterBoolean.allocationSize(value.`isDark`)
+                + FfiConverterMapStringString.allocationSize(value.`paletteHex`)
+                + FfiConverterOptionalString.allocationSize(value.`wallpaperId`)
+                + FfiConverterOptionalString.allocationSize(value.`barStyle`)
+                + FfiConverterOptionalBoolean.allocationSize(value.`animationsEnabled`)
+                + FfiConverterOptionalBoolean.allocationSize(value.`locked`)
+            )
+        }
+        is WingControlEnvelope.CursorShape -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`shape`)
+            )
+        }
+    }
+
+    override fun write(value: WingControlEnvelope, buf: ByteBuffer) {
+        when(value) {
+            is WingControlEnvelope.Hello -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`deviceName`, buf)
+                FfiConverterString.write(value.`os`, buf)
+                FfiConverterUInt.write(value.`width`, buf)
+                FfiConverterUInt.write(value.`height`, buf)
+                FfiConverterDouble.write(value.`scale`, buf)
+                FfiConverterString.write(value.`mode`, buf)
+                Unit
+            }
+            is WingControlEnvelope.ThemeSync -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`slug`, buf)
+                FfiConverterString.write(value.`name`, buf)
+                FfiConverterBoolean.write(value.`isDark`, buf)
+                FfiConverterMapStringString.write(value.`paletteHex`, buf)
+                Unit
+            }
+            is WingControlEnvelope.WorkspaceStripSync -> {
+                buf.putInt(3)
+                FfiConverterSequenceUInt.write(value.`hostWorkspaces`, buf)
+                FfiConverterSequenceUInt.write(value.`wingWorkspaces`, buf)
+                FfiConverterUInt.write(value.`activeWorkspace`, buf)
+                FfiConverterTypeWingMonitor.write(value.`activeMonitor`, buf)
+                Unit
+            }
+            is WingControlEnvelope.ClipboardSync -> {
+                buf.putInt(4)
+                FfiConverterString.write(value.`mimeType`, buf)
+                FfiConverterOptionalString.write(value.`text`, buf)
+                FfiConverterOptionalString.write(value.`bytesBase64`, buf)
+                FfiConverterString.write(value.`sha256Hex`, buf)
+                FfiConverterULong.write(value.`timestampMs`, buf)
+                Unit
+            }
+            is WingControlEnvelope.PaneThrow -> {
+                buf.putInt(5)
+                FfiConverterString.write(value.`paneId`, buf)
+                FfiConverterTypeWingMonitor.write(value.`targetMonitor`, buf)
+                FfiConverterOptionalUInt.write(value.`targetWorkspace`, buf)
+                FfiConverterTypeWingPanePayload.write(value.`payload`, buf)
+                FfiConverterBoolean.write(value.`startDrag`, buf)
+                FfiConverterOptionalDouble.write(value.`dropNormY`, buf)
+                Unit
+            }
+            is WingControlEnvelope.PtyFrame -> {
+                buf.putInt(6)
+                FfiConverterString.write(value.`streamId`, buf)
+                FfiConverterTypeWingPtyFrameKind.write(value.`kind`, buf)
+                FfiConverterOptionalString.write(value.`dataBase64`, buf)
+                FfiConverterOptionalUShort.write(value.`cols`, buf)
+                FfiConverterOptionalUShort.write(value.`rows`, buf)
+                Unit
+            }
+            is WingControlEnvelope.Heartbeat -> {
+                buf.putInt(7)
+                FfiConverterULong.write(value.`seq`, buf)
+                FfiConverterULong.write(value.`sentAtMs`, buf)
+                FfiConverterOptionalDouble.write(value.`rttMs`, buf)
+                Unit
+            }
+            is WingControlEnvelope.ReleaseAll -> {
+                buf.putInt(8)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is WingControlEnvelope.Disconnect -> {
+                buf.putInt(9)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is WingControlEnvelope.AutoPairRequest -> {
+                buf.putInt(10)
+                FfiConverterString.write(value.`deviceName`, buf)
+                FfiConverterString.write(value.`os`, buf)
+                FfiConverterUInt.write(value.`width`, buf)
+                FfiConverterUInt.write(value.`height`, buf)
+                FfiConverterDouble.write(value.`scale`, buf)
+                FfiConverterTypeWingTransportKind.write(value.`transport`, buf)
+                Unit
+            }
+            is WingControlEnvelope.AutoPairGrant -> {
+                buf.putInt(11)
+                FfiConverterString.write(value.`secretB64`, buf)
+                FfiConverterUShort.write(value.`udpPort`, buf)
+                FfiConverterString.write(value.`hostName`, buf)
+                FfiConverterTypeWingArrangement.write(value.`side`, buf)
+                FfiConverterDouble.write(value.`verticalAlign`, buf)
+                FfiConverterOptionalString.write(value.`themeSlug`, buf)
+                FfiConverterOptionalString.write(value.`themeName`, buf)
+                FfiConverterOptionalBoolean.write(value.`themeIsDark`, buf)
+                FfiConverterOptionalMapStringString.write(value.`themePaletteHex`, buf)
+                Unit
+            }
+            is WingControlEnvelope.PairPending -> {
+                buf.putInt(12)
+                FfiConverterString.write(value.`hostName`, buf)
+                FfiConverterString.write(value.`peerIp`, buf)
+                FfiConverterUShort.write(value.`expiresInSecs`, buf)
+                Unit
+            }
+            is WingControlEnvelope.AutoPairDenied -> {
+                buf.putInt(13)
+                FfiConverterString.write(value.`reason`, buf)
+                Unit
+            }
+            is WingControlEnvelope.WorkspaceSwitch -> {
+                buf.putInt(14)
+                FfiConverterTypeWingMonitor.write(value.`targetMonitor`, buf)
+                FfiConverterUInt.write(value.`workspace`, buf)
+                Unit
+            }
+            is WingControlEnvelope.ThrowFocusedRequest -> {
+                buf.putInt(15)
+                FfiConverterTypeWingMonitor.write(value.`targetMonitor`, buf)
+                FfiConverterOptionalUInt.write(value.`targetWorkspace`, buf)
+                Unit
+            }
+            is WingControlEnvelope.LayoutSync -> {
+                buf.putInt(16)
+                FfiConverterTypeWingArrangement.write(value.`arrangement`, buf)
+                FfiConverterDouble.write(value.`verticalAlign`, buf)
+                Unit
+            }
+            is WingControlEnvelope.ScreensaverSync -> {
+                buf.putInt(17)
+                FfiConverterBoolean.write(value.`active`, buf)
+                FfiConverterString.write(value.`effect`, buf)
+                FfiConverterULong.write(value.`seed`, buf)
+                FfiConverterULong.write(value.`startedAtMs`, buf)
+                Unit
+            }
+            is WingControlEnvelope.AppearanceSync -> {
+                buf.putInt(18)
+                FfiConverterString.write(value.`themeSlug`, buf)
+                FfiConverterString.write(value.`themeName`, buf)
+                FfiConverterBoolean.write(value.`isDark`, buf)
+                FfiConverterMapStringString.write(value.`paletteHex`, buf)
+                FfiConverterOptionalString.write(value.`wallpaperId`, buf)
+                FfiConverterOptionalString.write(value.`barStyle`, buf)
+                FfiConverterOptionalBoolean.write(value.`animationsEnabled`, buf)
+                FfiConverterOptionalBoolean.write(value.`locked`, buf)
+                Unit
+            }
+            is WingControlEnvelope.CursorShape -> {
+                buf.putInt(19)
+                FfiConverterString.write(value.`shape`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+
+enum class WingEdge {
+    
+    LEFT,
+    RIGHT,
+    TOP,
+    BOTTOM;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingEdge: FfiConverterRustBuffer<WingEdge> {
+    override fun read(buf: ByteBuffer) = try {
+        WingEdge.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: WingEdge) = 4UL
+
+    override fun write(value: WingEdge, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+
+sealed class WingException: kotlin.Exception() {
+    
+    class InvalidSecret(
+        
+        val `detail`: kotlin.String
+        ) : WingException() {
+        override val message
+            get() = "detail=${ `detail` }"
+    }
+    
+    class InvalidPacket(
+        
+        val `detail`: kotlin.String
+        ) : WingException() {
+        override val message
+            get() = "detail=${ `detail` }"
+    }
+    
+    class AuthFailed(
+        
+        val `detail`: kotlin.String
+        ) : WingException() {
+        override val message
+            get() = "detail=${ `detail` }"
+    }
+    
+    class ReplayDetected(
+        
+        val `seq`: kotlin.UInt
+        ) : WingException() {
+        override val message
+            get() = "seq=${ `seq` }"
+    }
+    
+    class InvalidLayout(
+        
+        val `detail`: kotlin.String
+        ) : WingException() {
+        override val message
+            get() = "detail=${ `detail` }"
+    }
+    
+    class InvalidControlMessage(
+        
+        val `detail`: kotlin.String
+        ) : WingException() {
+        override val message
+            get() = "detail=${ `detail` }"
+    }
+    
+    class InvalidPairingPayload(
+        
+        val `detail`: kotlin.String
+        ) : WingException() {
+        override val message
+            get() = "detail=${ `detail` }"
+    }
+    
+    class InvalidBeacon(
+        
+        val `detail`: kotlin.String
+        ) : WingException() {
+        override val message
+            get() = "detail=${ `detail` }"
+    }
+    
+
+    companion object ErrorHandler : UniffiRustCallStatusErrorHandler<WingException> {
+        override fun lift(error_buf: RustBuffer.ByValue): WingException = FfiConverterTypeWingError.lift(error_buf)
+    }
+
+    
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingError : FfiConverterRustBuffer<WingException> {
+    override fun read(buf: ByteBuffer): WingException {
+        
+
+        return when(buf.getInt()) {
+            1 -> WingException.InvalidSecret(
+                FfiConverterString.read(buf),
+                )
+            2 -> WingException.InvalidPacket(
+                FfiConverterString.read(buf),
+                )
+            3 -> WingException.AuthFailed(
+                FfiConverterString.read(buf),
+                )
+            4 -> WingException.ReplayDetected(
+                FfiConverterUInt.read(buf),
+                )
+            5 -> WingException.InvalidLayout(
+                FfiConverterString.read(buf),
+                )
+            6 -> WingException.InvalidControlMessage(
+                FfiConverterString.read(buf),
+                )
+            7 -> WingException.InvalidPairingPayload(
+                FfiConverterString.read(buf),
+                )
+            8 -> WingException.InvalidBeacon(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: WingException): ULong {
+        return when(value) {
+            is WingException.InvalidSecret -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`detail`)
+            )
+            is WingException.InvalidPacket -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`detail`)
+            )
+            is WingException.AuthFailed -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`detail`)
+            )
+            is WingException.ReplayDetected -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterUInt.allocationSize(value.`seq`)
+            )
+            is WingException.InvalidLayout -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`detail`)
+            )
+            is WingException.InvalidControlMessage -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`detail`)
+            )
+            is WingException.InvalidPairingPayload -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`detail`)
+            )
+            is WingException.InvalidBeacon -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`detail`)
+            )
+        }
+    }
+
+    override fun write(value: WingException, buf: ByteBuffer) {
+        when(value) {
+            is WingException.InvalidSecret -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`detail`, buf)
+                Unit
+            }
+            is WingException.InvalidPacket -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`detail`, buf)
+                Unit
+            }
+            is WingException.AuthFailed -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`detail`, buf)
+                Unit
+            }
+            is WingException.ReplayDetected -> {
+                buf.putInt(4)
+                FfiConverterUInt.write(value.`seq`, buf)
+                Unit
+            }
+            is WingException.InvalidLayout -> {
+                buf.putInt(5)
+                FfiConverterString.write(value.`detail`, buf)
+                Unit
+            }
+            is WingException.InvalidControlMessage -> {
+                buf.putInt(6)
+                FfiConverterString.write(value.`detail`, buf)
+                Unit
+            }
+            is WingException.InvalidPairingPayload -> {
+                buf.putInt(7)
+                FfiConverterString.write(value.`detail`, buf)
+                Unit
+            }
+            is WingException.InvalidBeacon -> {
+                buf.putInt(8)
+                FfiConverterString.write(value.`detail`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+
+}
+
+
+
+
+enum class WingEscapeReason {
+    
+    SUPER_MONITOR_SWITCH,
+    PANIC_CHORD,
+    HOST_TOUCH,
+    WATCHDOG_TIMEOUT,
+    APP_BACKGROUND_OR_LOCK,
+    SOCKET_ERROR,
+    REMOTE_LEAVE,
+    MANUAL_DISCONNECT;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingEscapeReason: FfiConverterRustBuffer<WingEscapeReason> {
+    override fun read(buf: ByteBuffer) = try {
+        WingEscapeReason.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: WingEscapeReason) = 4UL
+
+    override fun write(value: WingEscapeReason, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class WingMonitor {
+    
+    HOST,
+    WING;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingMonitor: FfiConverterRustBuffer<WingMonitor> {
+    override fun read(buf: ByteBuffer) = try {
+        WingMonitor.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: WingMonitor) = 4UL
+
+    override fun write(value: WingMonitor, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class WingMsgType {
+    
+    HELLO,
+    PING,
+    PONG,
+    ENTER,
+    LEAVE,
+    POINTER_REL,
+    POINTER_ABS,
+    BUTTON,
+    SCROLL,
+    KEY,
+    MODIFIERS,
+    RELEASE_ALL;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingMsgType: FfiConverterRustBuffer<WingMsgType> {
+    override fun read(buf: ByteBuffer) = try {
+        WingMsgType.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: WingMsgType) = 4UL
+
+    override fun write(value: WingMsgType, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+sealed class WingPanePayload {
+    
+    data class Web(
+        val `url`: kotlin.String, 
+        val `scrollX`: kotlin.Double, 
+        val `scrollY`: kotlin.Double, 
+        val `title`: kotlin.String, 
+        val `desktopMode`: kotlin.Boolean, 
+        val `shieldsEnabled`: kotlin.Boolean) : WingPanePayload() {
+        companion object
+    }
+    
+    data class Terminal(
+        val `mode`: WingTerminalMode, 
+        val `host`: kotlin.String?, 
+        val `user`: kotlin.String?, 
+        val `port`: kotlin.UShort?, 
+        val `attachCmd`: kotlin.String?, 
+        val `cwd`: kotlin.String?, 
+        val `ptyStreamId`: kotlin.String?, 
+        val `title`: kotlin.String) : WingPanePayload() {
+        companion object
+    }
+    
+    data class Note(
+        val `title`: kotlin.String, 
+        val `path`: kotlin.String?, 
+        val `content`: kotlin.String) : WingPanePayload() {
+        companion object
+    }
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingPanePayload : FfiConverterRustBuffer<WingPanePayload>{
+    override fun read(buf: ByteBuffer): WingPanePayload {
+        return when(buf.getInt()) {
+            1 -> WingPanePayload.Web(
+                FfiConverterString.read(buf),
+                FfiConverterDouble.read(buf),
+                FfiConverterDouble.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterBoolean.read(buf),
+                FfiConverterBoolean.read(buf),
+                )
+            2 -> WingPanePayload.Terminal(
+                FfiConverterTypeWingTerminalMode.read(buf),
+                FfiConverterOptionalString.read(buf),
+                FfiConverterOptionalString.read(buf),
+                FfiConverterOptionalUShort.read(buf),
+                FfiConverterOptionalString.read(buf),
+                FfiConverterOptionalString.read(buf),
+                FfiConverterOptionalString.read(buf),
+                FfiConverterString.read(buf),
+                )
+            3 -> WingPanePayload.Note(
+                FfiConverterString.read(buf),
+                FfiConverterOptionalString.read(buf),
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: WingPanePayload) = when(value) {
+        is WingPanePayload.Web -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`url`)
+                + FfiConverterDouble.allocationSize(value.`scrollX`)
+                + FfiConverterDouble.allocationSize(value.`scrollY`)
+                + FfiConverterString.allocationSize(value.`title`)
+                + FfiConverterBoolean.allocationSize(value.`desktopMode`)
+                + FfiConverterBoolean.allocationSize(value.`shieldsEnabled`)
+            )
+        }
+        is WingPanePayload.Terminal -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeWingTerminalMode.allocationSize(value.`mode`)
+                + FfiConverterOptionalString.allocationSize(value.`host`)
+                + FfiConverterOptionalString.allocationSize(value.`user`)
+                + FfiConverterOptionalUShort.allocationSize(value.`port`)
+                + FfiConverterOptionalString.allocationSize(value.`attachCmd`)
+                + FfiConverterOptionalString.allocationSize(value.`cwd`)
+                + FfiConverterOptionalString.allocationSize(value.`ptyStreamId`)
+                + FfiConverterString.allocationSize(value.`title`)
+            )
+        }
+        is WingPanePayload.Note -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`title`)
+                + FfiConverterOptionalString.allocationSize(value.`path`)
+                + FfiConverterString.allocationSize(value.`content`)
+            )
+        }
+    }
+
+    override fun write(value: WingPanePayload, buf: ByteBuffer) {
+        when(value) {
+            is WingPanePayload.Web -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`url`, buf)
+                FfiConverterDouble.write(value.`scrollX`, buf)
+                FfiConverterDouble.write(value.`scrollY`, buf)
+                FfiConverterString.write(value.`title`, buf)
+                FfiConverterBoolean.write(value.`desktopMode`, buf)
+                FfiConverterBoolean.write(value.`shieldsEnabled`, buf)
+                Unit
+            }
+            is WingPanePayload.Terminal -> {
+                buf.putInt(2)
+                FfiConverterTypeWingTerminalMode.write(value.`mode`, buf)
+                FfiConverterOptionalString.write(value.`host`, buf)
+                FfiConverterOptionalString.write(value.`user`, buf)
+                FfiConverterOptionalUShort.write(value.`port`, buf)
+                FfiConverterOptionalString.write(value.`attachCmd`, buf)
+                FfiConverterOptionalString.write(value.`cwd`, buf)
+                FfiConverterOptionalString.write(value.`ptyStreamId`, buf)
+                FfiConverterString.write(value.`title`, buf)
+                Unit
+            }
+            is WingPanePayload.Note -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`title`, buf)
+                FfiConverterOptionalString.write(value.`path`, buf)
+                FfiConverterString.write(value.`content`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+
+enum class WingPtyFrameKind {
+    
+    STDIN,
+    STDOUT,
+    RESIZE,
+    CLOSE;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingPtyFrameKind: FfiConverterRustBuffer<WingPtyFrameKind> {
+    override fun read(buf: ByteBuffer) = try {
+        WingPtyFrameKind.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: WingPtyFrameKind) = 4UL
+
+    override fun write(value: WingPtyFrameKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class WingSessionState {
+    
+    IDLE,
+    DISCOVERING,
+    PAIRING,
+    CONNECTED,
+    ACTIVE_ON_HOST,
+    ACTIVE_ON_WING,
+    DISCONNECTED;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingSessionState: FfiConverterRustBuffer<WingSessionState> {
+    override fun read(buf: ByteBuffer) = try {
+        WingSessionState.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: WingSessionState) = 4UL
+
+    override fun write(value: WingSessionState, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class WingTerminalMode {
+    
+    SSH_ATTACH,
+    PTY_PROXY;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingTerminalMode: FfiConverterRustBuffer<WingTerminalMode> {
+    override fun read(buf: ByteBuffer) = try {
+        WingTerminalMode.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: WingTerminalMode) = 4UL
+
+    override fun write(value: WingTerminalMode, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class WingTransportKind {
+    
+    USB_TETHER,
+    LOCAL_HOTSPOT,
+    SHARED_LAN,
+    TAILSCALE,
+    OTHER;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWingTransportKind: FfiConverterRustBuffer<WingTransportKind> {
+    override fun read(buf: ByteBuffer) = try {
+        WingTransportKind.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: WingTransportKind) = 4UL
+
+    override fun write(value: WingTransportKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class WmCorner {
+    
+    TOP_LEFT,
+    TOP_RIGHT,
+    BOTTOM_LEFT,
+    BOTTOM_RIGHT;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWmCorner: FfiConverterRustBuffer<WmCorner> {
+    override fun read(buf: ByteBuffer) = try {
+        WmCorner.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: WmCorner) = 4UL
+
+    override fun write(value: WmCorner, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
 enum class WmDirection {
     
     LEFT,
@@ -4755,6 +9372,39 @@ public object FfiConverterTypeWmDirection: FfiConverterRustBuffer<WmDirection> {
     override fun allocationSize(value: WmDirection) = 4UL
 
     override fun write(value: WmDirection, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class WmDropZone {
+    
+    SWAP,
+    SPLIT_LEFT,
+    SPLIT_RIGHT,
+    SPLIT_TOP,
+    SPLIT_BOTTOM;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWmDropZone: FfiConverterRustBuffer<WmDropZone> {
+    override fun read(buf: ByteBuffer) = try {
+        WmDropZone.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: WmDropZone) = 4UL
+
+    override fun write(value: WmDropZone, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -4800,18 +9450,18 @@ sealed class ZstdException: kotlin.Exception() {
     
     class Io(
         
-        val `message`: kotlin.String
+        val `detail`: kotlin.String
         ) : ZstdException() {
         override val message
-            get() = "message=${ `message` }"
+            get() = "detail=${ `detail` }"
     }
     
     class Decode(
         
-        val `message`: kotlin.String
+        val `detail`: kotlin.String
         ) : ZstdException() {
         override val message
-            get() = "message=${ `message` }"
+            get() = "detail=${ `detail` }"
     }
     
 
@@ -4845,12 +9495,12 @@ public object FfiConverterTypeZstdError : FfiConverterRustBuffer<ZstdException> 
             is ZstdException.Io -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
-                + FfiConverterString.allocationSize(value.`message`)
+                + FfiConverterString.allocationSize(value.`detail`)
             )
             is ZstdException.Decode -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
-                + FfiConverterString.allocationSize(value.`message`)
+                + FfiConverterString.allocationSize(value.`detail`)
             )
         }
     }
@@ -4859,17 +9509,49 @@ public object FfiConverterTypeZstdError : FfiConverterRustBuffer<ZstdException> 
         when(value) {
             is ZstdException.Io -> {
                 buf.putInt(1)
-                FfiConverterString.write(value.`message`, buf)
+                FfiConverterString.write(value.`detail`, buf)
                 Unit
             }
             is ZstdException.Decode -> {
                 buf.putInt(2)
-                FfiConverterString.write(value.`message`, buf)
+                FfiConverterString.write(value.`detail`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalUShort: FfiConverterRustBuffer<kotlin.UShort?> {
+    override fun read(buf: ByteBuffer): kotlin.UShort? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterUShort.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.UShort?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterUShort.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.UShort?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterUShort.write(value, buf)
+        }
+    }
 }
 
 
@@ -4900,6 +9582,38 @@ public object FfiConverterOptionalUInt: FfiConverterRustBuffer<kotlin.UInt?> {
         } else {
             buf.put(1)
             FfiConverterUInt.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalDouble: FfiConverterRustBuffer<kotlin.Double?> {
+    override fun read(buf: ByteBuffer): kotlin.Double? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterDouble.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Double?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterDouble.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Double?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterDouble.write(value, buf)
         }
     }
 }
@@ -4974,6 +9688,70 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeWingReplayWindow: FfiConverterRustBuffer<WingReplayWindow?> {
+    override fun read(buf: ByteBuffer): WingReplayWindow? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeWingReplayWindow.read(buf)
+    }
+
+    override fun allocationSize(value: WingReplayWindow?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeWingReplayWindow.allocationSize(value)
+        }
+    }
+
+    override fun write(value: WingReplayWindow?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeWingReplayWindow.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeNormalizedSshHost: FfiConverterRustBuffer<NormalizedSshHost?> {
+    override fun read(buf: ByteBuffer): NormalizedSshHost? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeNormalizedSshHost.read(buf)
+    }
+
+    override fun allocationSize(value: NormalizedSshHost?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeNormalizedSshHost.allocationSize(value)
+        }
+    }
+
+    override fun write(value: NormalizedSshHost?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeNormalizedSshHost.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypePluginWebAppSpec: FfiConverterRustBuffer<PluginWebAppSpec?> {
     override fun read(buf: ByteBuffer): PluginWebAppSpec? {
         if (buf.get().toInt() == 0) {
@@ -5038,6 +9816,102 @@ public object FfiConverterOptionalTypePluginWidgetSpec: FfiConverterRustBuffer<P
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeWingEdgeCrossing: FfiConverterRustBuffer<WingEdgeCrossing?> {
+    override fun read(buf: ByteBuffer): WingEdgeCrossing? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeWingEdgeCrossing.read(buf)
+    }
+
+    override fun allocationSize(value: WingEdgeCrossing?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeWingEdgeCrossing.allocationSize(value)
+        }
+    }
+
+    override fun write(value: WingEdgeCrossing?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeWingEdgeCrossing.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeWingLanKeys: FfiConverterRustBuffer<WingLanKeys?> {
+    override fun read(buf: ByteBuffer): WingLanKeys? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeWingLanKeys.read(buf)
+    }
+
+    override fun allocationSize(value: WingLanKeys?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeWingLanKeys.allocationSize(value)
+        }
+    }
+
+    override fun write(value: WingLanKeys?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeWingLanKeys.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeWmDropPreview: FfiConverterRustBuffer<WmDropPreview?> {
+    override fun read(buf: ByteBuffer): WmDropPreview? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeWmDropPreview.read(buf)
+    }
+
+    override fun allocationSize(value: WmDropPreview?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeWmDropPreview.allocationSize(value)
+        }
+    }
+
+    override fun write(value: WmDropPreview?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeWmDropPreview.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeWmRect: FfiConverterRustBuffer<WmRect?> {
     override fun read(buf: ByteBuffer): WmRect? {
         if (buf.get().toInt() == 0) {
@@ -5070,6 +9944,102 @@ public object FfiConverterOptionalTypeWmRect: FfiConverterRustBuffer<WmRect?> {
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeWingEdge: FfiConverterRustBuffer<WingEdge?> {
+    override fun read(buf: ByteBuffer): WingEdge? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeWingEdge.read(buf)
+    }
+
+    override fun allocationSize(value: WingEdge?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeWingEdge.allocationSize(value)
+        }
+    }
+
+    override fun write(value: WingEdge?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeWingEdge.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeWingEscapeReason: FfiConverterRustBuffer<WingEscapeReason?> {
+    override fun read(buf: ByteBuffer): WingEscapeReason? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeWingEscapeReason.read(buf)
+    }
+
+    override fun allocationSize(value: WingEscapeReason?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeWingEscapeReason.allocationSize(value)
+        }
+    }
+
+    override fun write(value: WingEscapeReason?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeWingEscapeReason.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeWmCorner: FfiConverterRustBuffer<WmCorner?> {
+    override fun read(buf: ByteBuffer): WmCorner? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeWmCorner.read(buf)
+    }
+
+    override fun allocationSize(value: WmCorner?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeWmCorner.allocationSize(value)
+        }
+    }
+
+    override fun write(value: WmCorner?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeWmCorner.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalSequenceString: FfiConverterRustBuffer<List<kotlin.String>?> {
     override fun read(buf: ByteBuffer): List<kotlin.String>? {
         if (buf.get().toInt() == 0) {
@@ -5092,6 +10062,66 @@ public object FfiConverterOptionalSequenceString: FfiConverterRustBuffer<List<ko
         } else {
             buf.put(1)
             FfiConverterSequenceString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalMapStringString: FfiConverterRustBuffer<Map<kotlin.String, kotlin.String>?> {
+    override fun read(buf: ByteBuffer): Map<kotlin.String, kotlin.String>? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterMapStringString.read(buf)
+    }
+
+    override fun allocationSize(value: Map<kotlin.String, kotlin.String>?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterMapStringString.allocationSize(value)
+        }
+    }
+
+    override fun write(value: Map<kotlin.String, kotlin.String>?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterMapStringString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceUShort: FfiConverterRustBuffer<List<kotlin.UShort>> {
+    override fun read(buf: ByteBuffer): List<kotlin.UShort> {
+        val len = buf.getInt()
+        return List<kotlin.UShort>(len) {
+            FfiConverterUShort.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.UShort>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterUShort.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.UShort>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterUShort.write(it, buf)
         }
     }
 }
@@ -5260,6 +10290,34 @@ public object FfiConverterSequenceTypeLockShakeKeyframe: FfiConverterRustBuffer<
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeLockShakeKeyframe.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeNormalizedSshHost: FfiConverterRustBuffer<List<NormalizedSshHost>> {
+    override fun read(buf: ByteBuffer): List<NormalizedSshHost> {
+        val len = buf.getInt()
+        return List<NormalizedSshHost>(len) {
+            FfiConverterTypeNormalizedSshHost.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<NormalizedSshHost>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeNormalizedSshHost.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<NormalizedSshHost>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeNormalizedSshHost.write(it, buf)
         }
     }
 }
@@ -5466,6 +10524,34 @@ public object FfiConverterSequenceTypeSettingsTabSpec: FfiConverterRustBuffer<Li
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeSshHostSpec: FfiConverterRustBuffer<List<SshHostSpec>> {
+    override fun read(buf: ByteBuffer): List<SshHostSpec> {
+        val len = buf.getInt()
+        return List<SshHostSpec>(len) {
+            FfiConverterTypeSshHostSpec.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SshHostSpec>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSshHostSpec.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SshHostSpec>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSshHostSpec.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeThemeSummary: FfiConverterRustBuffer<List<ThemeSummary>> {
     override fun read(buf: ByteBuffer): List<ThemeSummary> {
         val len = buf.getInt()
@@ -5484,6 +10570,62 @@ public object FfiConverterSequenceTypeThemeSummary: FfiConverterRustBuffer<List<
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeThemeSummary.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeWingInterfaceCandidate: FfiConverterRustBuffer<List<WingInterfaceCandidate>> {
+    override fun read(buf: ByteBuffer): List<WingInterfaceCandidate> {
+        val len = buf.getInt()
+        return List<WingInterfaceCandidate>(len) {
+            FfiConverterTypeWingInterfaceCandidate.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<WingInterfaceCandidate>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeWingInterfaceCandidate.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<WingInterfaceCandidate>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeWingInterfaceCandidate.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeWmDividerInfo: FfiConverterRustBuffer<List<WmDividerInfo>> {
+    override fun read(buf: ByteBuffer): List<WmDividerInfo> {
+        val len = buf.getInt()
+        return List<WmDividerInfo>(len) {
+            FfiConverterTypeWmDividerInfo.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<WmDividerInfo>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeWmDividerInfo.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<WmDividerInfo>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeWmDividerInfo.write(it, buf)
         }
     }
 }
@@ -5568,6 +10710,45 @@ public object FfiConverterSequenceTypeWmWorkspaceSnapshot: FfiConverterRustBuffe
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeWmWorkspaceSnapshot.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterMapStringString: FfiConverterRustBuffer<Map<kotlin.String, kotlin.String>> {
+    override fun read(buf: ByteBuffer): Map<kotlin.String, kotlin.String> {
+        val len = buf.getInt()
+        return buildMap<kotlin.String, kotlin.String>(len) {
+            repeat(len) {
+                val k = FfiConverterString.read(buf)
+                val v = FfiConverterString.read(buf)
+                this[k] = v
+            }
+        }
+    }
+
+    override fun allocationSize(value: Map<kotlin.String, kotlin.String>): ULong {
+        val spaceForMapSize = 4UL
+        val spaceForChildren = value.map { (k, v) ->
+            FfiConverterString.allocationSize(k) +
+            FfiConverterString.allocationSize(v)
+        }.sum()
+        return spaceForMapSize + spaceForChildren
+    }
+
+    override fun write(value: Map<kotlin.String, kotlin.String>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        // The parens on `(k, v)` here ensure we're calling the right method,
+        // which is important for compatibility with older android devices.
+        // Ref https://blog.danlew.net/2017/03/16/kotlin-puzzler-whose-line-is-it-anyways/
+        value.forEach { (k, v) ->
+            FfiConverterString.write(k, buf)
+            FfiConverterString.write(v, buf)
         }
     }
 }
@@ -5798,6 +10979,31 @@ public object FfiConverterSequenceTypeWmWorkspaceSnapshot: FfiConverterRustBuffe
     
 
         /**
+         * Validates a bare-word command name against `^[A-Za-z0-9_.-]+$` (max 64 chars, no leading `-`).
+         */ fun `isValidRemoteCommandName`(`command`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_is_valid_remote_command_name(
+        FfiConverterString.lower(`command`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Losslessly merges a `# BEGIN/END OPAD MANAGED HOSTS` block into an existing `~/.ssh/config`,
+         * preserving all custom user stanzas outside the markers.
+         */ fun `mergeManagedSshConfig`(`existing`: kotlin.String, `managed`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_merge_managed_ssh_config(
+        FfiConverterString.lower(`existing`),FfiConverterString.lower(`managed`),_status)
+}
+    )
+    }
+    
+
+        /**
          * Lossless merge into an existing `shell.json`, preserving all unknown top-level and nested
          * Omarchy 4.6 keys (`plugins`, `bar.layout`, `idle`, etc.). Starts a `version: 1` object if empty.
          */
@@ -5806,6 +11012,23 @@ public object FfiConverterSequenceTypeWmWorkspaceSnapshot: FfiConverterRustBuffe
     uniffiRustCallWithError(ShellJsonException) { _status ->
     UniffiLib.INSTANCE.uniffi_opad_core_fn_func_merge_shell_json(
         FfiConverterString.lower(`existingJson`),FfiConverterTypeShellJsonSettings.lower(`updates`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Derives deterministic, collision-free short lowercase SSH aliases for every valid saved host.
+         *
+         * Examples:
+         * - `"Workstation"` -> primary `"workstation"`
+         * - `"Dev Box"` -> primary `"devbox"`, secondary `"dev-box"`
+         * - Duplicate `"Dev Box"` -> `"devbox-2"`, `"dev-box-2"`
+         */ fun `normalizeHostAliases`(`hosts`: List<SshHostSpec>): List<NormalizedSshHost> {
+            return FfiConverterSequenceTypeNormalizedSshHost.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_normalize_host_aliases(
+        FfiConverterSequenceTypeSshHostSpec.lower(`hosts`),_status)
 }
     )
     }
@@ -5878,6 +11101,18 @@ public object FfiConverterSequenceTypeWmWorkspaceSnapshot: FfiConverterRustBuffe
     
 
         /**
+         * POSIX single-quote escaping (`'` -> `'\''`).
+         */ fun `posixShellQuote`(`arg`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_posix_shell_quote(
+        FfiConverterString.lower(`arg`),_status)
+}
+    )
+    }
+    
+
+        /**
          * Pure, lossless remove helper: removes a plugin from `omarchy-pad.json` without clobbering
          * unrelated user settings, and indicates if a user theme directory should be removed.
          */
@@ -5886,6 +11121,63 @@ public object FfiConverterSequenceTypeWmWorkspaceSnapshot: FfiConverterRustBuffe
     uniffiRustCallWithError(PluginException) { _status ->
     UniffiLib.INSTANCE.uniffi_opad_core_fn_func_remove_plugin_from_config(
         FfiConverterString.lower(`configJson`),FfiConverterString.lower(`slug`),FfiConverterTypePluginKind.lower(`kind`),FfiConverterOptionalString.lower(`widgetName`),FfiConverterOptionalString.lower(`webAppName`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Renders the POSIX/bash shell profile (`/etc/profile.d/opad-hosts.sh` on iPad TinyEMU,
+         * `$HOME/.opad-hosts.sh` on Android proot) providing:
+         * - `OPAD_DEFAULT_HOST`
+         * - `hosts` (and `alias ssh-help=hosts`) with `--plain` tabular view & interactive TTY picker
+         * - `run-on [alias] <cmd> [args...]`
+         * - Dynamic bare-word shell functions for every configured remote command + `~/.config/opad/remote-commands`
+         */ fun `renderHostsShellProfile`(`hosts`: List<SshHostSpec>, `remoteCommands`: List<kotlin.String>): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_render_hosts_shell_profile(
+        FfiConverterSequenceTypeSshHostSpec.lower(`hosts`),FfiConverterSequenceString.lower(`remoteCommands`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Renders the non-secret managed `# BEGIN/END OPAD MANAGED HOSTS` block for `~/.ssh/config`.
+         * Strictly rejects newlines or control characters in any host field to prevent SSH config injection.
+         */
+    @Throws(SshHostException::class) fun `renderManagedSshConfig`(`hosts`: List<SshHostSpec>): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(SshHostException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_render_managed_ssh_config(
+        FfiConverterSequenceTypeSshHostSpec.lower(`hosts`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Returns the host explicitly marked `is_default == true`, else falls back to the first saved host.
+         */ fun `resolveDefaultHost`(`hosts`: List<SshHostSpec>): NormalizedSshHost? {
+            return FfiConverterOptionalTypeNormalizedSshHost.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_resolve_default_host(
+        FfiConverterSequenceTypeSshHostSpec.lower(`hosts`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Resolves a bare-word remote TUI command `<command> [alias] [args...]` to its target host
+         * and POSIX-safe `ssh -t` invocation.
+         */
+    @Throws(SshHostException::class) fun `resolveRemoteCommand`(`command`: kotlin.String, `args`: List<kotlin.String>, `hosts`: List<SshHostSpec>): RemoteCommandResolution {
+            return FfiConverterTypeRemoteCommandResolution.lift(
+    uniffiRustCallWithError(SshHostException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_resolve_remote_command(
+        FfiConverterString.lower(`command`),FfiConverterSequenceString.lower(`args`),FfiConverterSequenceTypeSshHostSpec.lower(`hosts`),_status)
 }
     )
     }
@@ -6084,6 +11376,325 @@ public object FfiConverterSequenceTypeWmWorkspaceSnapshot: FfiConverterRustBuffe
     uniffiRustCallWithError(PluginException) { _status ->
     UniffiLib.INSTANCE.uniffi_opad_core_fn_func_validate_plugin_slug(
         FfiConverterString.lower(`slug`),_status)
+}
+    )
+    }
+    
+
+    @Throws(WingException::class) fun `wingBase64Decode`(`raw`: kotlin.String): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(WingException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_base64_decode(
+        FfiConverterString.lower(`raw`),_status)
+}
+    )
+    }
+    
+ fun `wingBase64Encode`(`data`: kotlin.ByteArray): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_base64_encode(
+        FfiConverterByteArray.lower(`data`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Instant 0 ms-friction edge-crossing check from Host (Monitor 1) into Wing (Monitor 2).
+         * Zero dwell, zero resistance barrier.
+         */ fun `wingCheckEdgeCrossing`(`layout`: WingDeskLayout, `hostX`: kotlin.Double, `hostY`: kotlin.Double, `dx`: kotlin.Double, `dy`: kotlin.Double): WingEdgeCrossing? {
+            return FfiConverterOptionalTypeWingEdgeCrossing.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_check_edge_crossing(
+        FfiConverterTypeWingDeskLayout.lower(`layout`),FfiConverterDouble.lower(`hostX`),FfiConverterDouble.lower(`hostY`),FfiConverterDouble.lower(`dx`),FfiConverterDouble.lower(`dy`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Evaluates whether a peer connecting on `(transport, peer_ip)` qualifies for zero-ceremony
+         * auto-pairing (no QR scan or 6-digit PIN required):
+         * - Physical USB-C tether (`UsbTether` or Android RNDIS `192.168.42.*`)
+         * - WireGuard-authenticated Tailscale CGNAT (`100.64.0.0/10`, verified strictly from peer IP)
+         * - Previously paired peer on any transport (`already_paired == true`)
+         * Never trusts an untrusted LAN/Hotspot first-time peer even if it claims `Tailscale`.
+         */ fun `wingClassifyAutoTrust`(`transport`: WingTransportKind, `peerIp`: kotlin.String, `alreadyPaired`: kotlin.Boolean): WingAutoTrustPolicy {
+            return FfiConverterTypeWingAutoTrustPolicy.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_classify_auto_trust(
+        FfiConverterTypeWingTransportKind.lower(`transport`),FfiConverterString.lower(`peerIp`),FfiConverterBoolean.lower(`alreadyPaired`),_status)
+}
+    )
+    }
+    
+ fun `wingClassifyInterface`(`ifaceName`: kotlin.String, `ip`: kotlin.String): WingTransportKind {
+            return FfiConverterTypeWingTransportKind.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_classify_interface(
+        FfiConverterString.lower(`ifaceName`),FfiConverterString.lower(`ip`),_status)
+}
+    )
+    }
+    
+
+    @Throws(WingException::class) fun `wingDecodeControlJson`(`raw`: kotlin.String): WingControlEnvelope {
+            return FfiConverterTypeWingControlEnvelope.lift(
+    uniffiRustCallWithError(WingException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_decode_control_json(
+        FfiConverterString.lower(`raw`),_status)
+}
+    )
+    }
+    
+
+    @Throws(WingException::class) fun `wingDecodeDiscoveryBeacon`(`raw`: kotlin.ByteArray): WingDiscoveryBeacon {
+            return FfiConverterTypeWingDiscoveryBeacon.lift(
+    uniffiRustCallWithError(WingException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_decode_discovery_beacon(
+        FfiConverterByteArray.lower(`raw`),_status)
+}
+    )
+    }
+    
+
+    @Throws(WingException::class) fun `wingDecodePacket`(`raw`: kotlin.ByteArray, `lanKeys`: WingLanKeys?, `requireEncrypted`: kotlin.Boolean, `replayWindow`: WingReplayWindow?): WingDecodedPacket {
+            return FfiConverterTypeWingDecodedPacket.lift(
+    uniffiRustCallWithError(WingException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_decode_packet(
+        FfiConverterByteArray.lower(`raw`),FfiConverterOptionalTypeWingLanKeys.lower(`lanKeys`),FfiConverterBoolean.lower(`requireEncrypted`),FfiConverterOptionalTypeWingReplayWindow.lower(`replayWindow`),_status)
+}
+    )
+    }
+    
+
+    @Throws(WingException::class) fun `wingDecodePairingUri`(`uri`: kotlin.String): WingPairingPayload {
+            return FfiConverterTypeWingPairingPayload.lift(
+    uniffiRustCallWithError(WingException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_decode_pairing_uri(
+        FfiConverterString.lower(`uri`),_status)
+}
+    )
+    }
+    
+ fun `wingDefaultReleaseChord`(): List<kotlin.UShort> {
+            return FfiConverterSequenceUShort.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_default_release_chord(
+        _status)
+}
+    )
+    }
+    
+
+        /**
+         * Derives separate 32-byte encryption and MAC keys using the exact Open Garden HKDF-SHA256 construction.
+         */
+    @Throws(WingException::class) fun `wingDeriveLanKeys`(`secret`: kotlin.String): WingLanKeys {
+            return FfiConverterTypeWingLanKeys.lift(
+    uniffiRustCallWithError(WingException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_derive_lan_keys(
+        FfiConverterString.lower(`secret`),_status)
+}
+    )
+    }
+    
+
+    @Throws(WingException::class) fun `wingEncodeControlJson`(`envelope`: WingControlEnvelope): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(WingException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_encode_control_json(
+        FfiConverterTypeWingControlEnvelope.lower(`envelope`),_status)
+}
+    )
+    }
+    
+
+    @Throws(WingException::class) fun `wingEncodeDiscoveryBeacon`(`beacon`: WingDiscoveryBeacon): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(WingException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_encode_discovery_beacon(
+        FfiConverterTypeWingDiscoveryBeacon.lower(`beacon`),_status)
+}
+    )
+    }
+    
+
+    @Throws(WingException::class) fun `wingEncodePacket`(`event`: WingControlEvent, `lanKeys`: WingLanKeys?, `epoch`: kotlin.UInt): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(WingException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_encode_packet(
+        FfiConverterTypeWingControlEvent.lower(`event`),FfiConverterOptionalTypeWingLanKeys.lower(`lanKeys`),FfiConverterUInt.lower(`epoch`),_status)
+}
+    )
+    }
+    
+
+    @Throws(WingException::class) fun `wingEncodePairingUri`(`payload`: WingPairingPayload): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(WingException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_encode_pairing_uri(
+        FfiConverterTypeWingPairingPayload.lower(`payload`),_status)
+}
+    )
+    }
+    
+ fun `wingEvdevButtonCode`(`name`: kotlin.String): kotlin.UShort? {
+            return FfiConverterOptionalUShort.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_evdev_button_code(
+        FfiConverterString.lower(`name`),_status)
+}
+    )
+    }
+    
+ fun `wingEvdevFromName`(`name`: kotlin.String): kotlin.UShort? {
+            return FfiConverterOptionalUShort.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_evdev_from_name(
+        FfiConverterString.lower(`name`),_status)
+}
+    )
+    }
+    
+ fun `wingEvdevToMacKeycode`(`keycode`: kotlin.UShort): kotlin.UShort? {
+            return FfiConverterOptionalUShort.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_evdev_to_mac_keycode(
+        FfiConverterUShort.lower(`keycode`),_status)
+}
+    )
+    }
+    
+ fun `wingEvdevToName`(`keycode`: kotlin.UShort): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_evdev_to_name(
+        FfiConverterUShort.lower(`keycode`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Returns true when the emergency recall chord (`Ctrl+Alt+Shift+Esc`, left or right modifiers) is held.
+         */ fun `wingIsReleaseChordPressed`(`pressedEvdevCodes`: List<kotlin.UShort>): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_is_release_chord_pressed(
+        FfiConverterSequenceUShort.lower(`pressedEvdevCodes`),_status)
+}
+    )
+    }
+    
+ fun `wingIsTailscaleIpv4`(`ip`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_is_tailscale_ipv4(
+        FfiConverterString.lower(`ip`),_status)
+}
+    )
+    }
+    
+ fun `wingMacToEvdevKeycode`(`macKeycode`: kotlin.UShort): kotlin.UShort? {
+            return FfiConverterOptionalUShort.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_mac_to_evdev_keycode(
+        FfiConverterUShort.lower(`macKeycode`),_status)
+}
+    )
+    }
+    
+ fun `wingOppositeEdge`(`edge`: WingEdge): WingEdge {
+            return FfiConverterTypeWingEdge.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_opposite_edge(
+        FfiConverterTypeWingEdge.lower(`edge`),_status)
+}
+    )
+    }
+    
+ fun `wingPairingConfirmCode`(`secret`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_pairing_confirm_code(
+        FfiConverterString.lower(`secret`),_status)
+}
+    )
+    }
+    
+ fun `wingProtocolDefaults`(): WingProtocolDefaults {
+            return FfiConverterTypeWingProtocolDefaults.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_protocol_defaults(
+        _status)
+}
+    )
+    }
+    
+
+        /**
+         * Filters loopback/invalid IPs, deduplicates, and ranks target peer addresses in
+         * LAN-first connection order: USB-C > Hotspot > LAN > Tailscale (100.64.0.0/10) > Other.
+         */ fun `wingRankConnectAddresses`(`ips`: List<kotlin.String>): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_rank_connect_addresses(
+        FfiConverterSequenceString.lower(`ips`),_status)
+}
+    )
+    }
+    
+ fun `wingRankInterfaces`(`candidates`: List<WingInterfaceCandidate>): List<WingInterfaceCandidate> {
+            return FfiConverterSequenceTypeWingInterfaceCandidate.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_rank_interfaces(
+        FfiConverterSequenceTypeWingInterfaceCandidate.lower(`candidates`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Normalizes a raw linear pointer delta `(dx, dy)` by `(wing_scale / host_scale)`
+         * and applies a smooth, strictly monotonic velocity curve (precise sub-linear tracking
+         * at low speeds, brisk bounded acceleration on fast flicks). Always finite and jump-free.
+         */ fun `wingScalePointerDelta`(`dx`: kotlin.Double, `dy`: kotlin.Double, `hostScale`: kotlin.Double, `wingScale`: kotlin.Double, `dtMs`: kotlin.Double): WingCursorPoint {
+            return FfiConverterTypeWingCursorPoint.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_scale_pointer_delta(
+        FfiConverterDouble.lower(`dx`),FfiConverterDouble.lower(`dy`),FfiConverterDouble.lower(`hostScale`),FfiConverterDouble.lower(`wingScale`),FfiConverterDouble.lower(`dtMs`),_status)
+}
+    )
+    }
+    
+ fun `wingSha256Hex`(`data`: kotlin.ByteArray): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_sha256_hex(
+        FfiConverterByteArray.lower(`data`),_status)
+}
+    )
+    }
+    
+ fun `wingShouldAutoPair`(`transport`: WingTransportKind, `peerIp`: kotlin.String, `alreadyPaired`: kotlin.Boolean): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_should_auto_pair(
+        FfiConverterTypeWingTransportKind.lower(`transport`),FfiConverterString.lower(`peerIp`),FfiConverterBoolean.lower(`alreadyPaired`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Returns true when the UDP heartbeat watchdog has elapsed (default 400 ms).
+         */ fun `wingShouldAutoRelease`(`nowMs`: kotlin.ULong, `lastPongMs`: kotlin.ULong, `timeoutMs`: kotlin.ULong): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_opad_core_fn_func_wing_should_auto_release(
+        FfiConverterULong.lower(`nowMs`),FfiConverterULong.lower(`lastPongMs`),FfiConverterULong.lower(`timeoutMs`),_status)
 }
     )
     }

@@ -61,6 +61,53 @@ enum RemoteFiles {
         }
     }
 
+    /// Whether the host has this file (and it is the size it should be, when that is known).
+    static func has(_ path: String, size: Int64?, via ssh: SSHClient) async -> Bool {
+        let attributes = try? await ssh.withSFTP { try await $0.getAttributes(at: path) }
+        guard let attributes, (attributes.permissions ?? 0) & 0o170000 != 0o040000 else { return false }
+        guard let size, let actual = attributes.size else { return true }
+        return actual == UInt64(size)
+    }
+
+    static let attachFolder = "/tmp/opad-attach"
+    /// Streams a file to `/tmp/opad-attach/<name>`, readable by this login only; a taken name gets " (2)".
+    static func uploadAttachment(_ url: URL, name: String, size: Int64, via ssh: SSHClient,
+                                 progress: @escaping @Sendable (Double) async -> Void) async throws -> String {
+        let input = try FileHandle(forReadingFrom: url)
+        defer { try? input.close() }
+        return try await ssh.withSFTP { client in
+            var folder = SFTPFileAttributes()
+            folder.permissions = 0o700
+            if (try? await client.getAttributes(at: attachFolder)) == nil {
+                try await client.createDirectory(atPath: attachFolder, attributes: folder)
+            }
+            var taken = Set<String>()
+            for entry in try await client.listDirectory(atPath: attachFolder) { taken.formUnion(entry.components.map(\.filename)) }
+            let path = attachFolder + "/" + FileNaming.unique(WebFilePicker.safeName(name), taken: taken)
+            var attrs = SFTPFileAttributes()
+            attrs.permissions = 0o600
+            // Exclusive creation also refuses an existing symlink at this path.
+            let file = try await client.openFile(filePath: path, flags: [.write, .create, .forceCreate], attributes: attrs)
+            do {
+                let actual = try await file.readAttributes()
+                guard let mode = actual.permissions, mode & 0o777 == 0o600 else { throw Failure("Host refused private file mode 0600") }
+                var offset: UInt64 = 0
+                while let data = try input.read(upToCount: 32 * 1024), !data.isEmpty {
+                    try Task.checkCancellation()
+                    try await file.write(ByteBuffer(bytes: data), at: offset)
+                    offset += UInt64(data.count)
+                    await progress(size > 0 ? Double(offset) / Double(size) : 1)
+                }
+                try await file.close()
+                return path
+            } catch {
+                try? await file.close()
+                try? await client.remove(at: path)
+                throw error
+            }
+        }
+    }
+
     static func uploadMarkdown(_ content: String, filename: String, via ssh: SSHClient) async throws -> String {
         let data = Data(content.utf8)
         guard data.count <= 2 * 1024 * 1024 else { throw Failure("Note exceeds 2 MB") }

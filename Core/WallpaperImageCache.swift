@@ -50,8 +50,8 @@ final class WallpaperImageCache: @unchecked Sendable {
     private let notificationCenter: NotificationCenter
 
     init(
-        decodedCountLimit: Int = 4,
-        decodedCostLimit: Int = 48 * 1024 * 1024,
+        decodedCountLimit: Int = 3,
+        decodedCostLimit: Int = 96 * 1024 * 1024,
         blurredCountLimit: Int = 4,
         blurredCostLimit: Int = 12 * 1024 * 1024,
         notificationCenter: NotificationCenter = .default
@@ -91,6 +91,51 @@ final class WallpaperImageCache: @unchecked Sendable {
         min(5120, max(256, Int(ceil(max(size.width, size.height) * max(1, scale) / 256)) * 256))
     }
 
+    /// Quantizes BOTH width and height in physical pixels into 256 px buckets so `scaledToFill()` decodes
+    /// preserve Retina sharpness on wide/ultrawide wallpapers (e.g. 5120×2199 on iPad Pro) and re-evaluate on rotation.
+    static func quantizedTargetSize(for size: CGSize, scale: CGFloat) -> CGSize {
+        let s = max(1, scale)
+        func bucket(_ value: CGFloat) -> CGFloat {
+            CGFloat(min(5120, max(256, Int(ceil(max(0, value) * s / 256)) * 256)))
+        }
+        return CGSize(width: bucket(size.width), height: bucket(size.height))
+    }
+
+    /// Computes `kCGImageSourceThumbnailMaxPixelSize` (which caps the decoded longest side) so an image displayed
+    /// with `scaledToFill()` covers `targetPixelSize` without stretching the short side, capped at both the source's
+    /// native longest dimension and `ceiling` (default 5120 px).
+    static func fillMaxPixelSize(
+        sourceSize: CGSize,
+        targetPixelSize: CGSize,
+        ceiling: Int = 5120
+    ) -> Int {
+        let maxCeiling = max(64, ceiling)
+        guard sourceSize.width > 0, sourceSize.height > 0,
+              targetPixelSize.width > 0, targetPixelSize.height > 0 else {
+            return min(maxCeiling, max(64, Int(ceil(max(targetPixelSize.width, targetPixelSize.height)))))
+        }
+        let srcLongest = max(sourceSize.width, sourceSize.height)
+        let fillScale = max(targetPixelSize.width / sourceSize.width, targetPixelSize.height / sourceSize.height)
+        let requiredLongest = ceil(srcLongest * fillScale)
+        let capped = min(CGFloat(maxCeiling), ceil(srcLongest), requiredLongest)
+        return max(64, Int(capped))
+    }
+
+    /// Fast header-only pixel size lookup via `CGImageSourceCopyPropertiesAtIndex` (respecting EXIF orientation 5...8).
+    static func sourcePixelSize(from source: CGImageSource) -> CGSize? {
+        guard let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let w = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.doubleValue,
+              let h = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.doubleValue,
+              w > 0, h > 0 else {
+            return nil
+        }
+        let orientation = (props[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1
+        if (5...8).contains(orientation) {
+            return CGSize(width: h, height: w)
+        }
+        return CGSize(width: w, height: h)
+    }
+
     func evictAll() {
         decodedCache.removeAllObjects()
         blurredCache.removeAllObjects()
@@ -104,7 +149,9 @@ final class WallpaperImageCache: @unchecked Sendable {
     }
 
     /// Resolves and decodes the active wallpaper for a theme off-MainActor, reusing the shared decoded `CGImage`
-    /// whenever the file path, modification stamp, and quantized pixel size match.
+    /// whenever the file path, modification stamp, and quantized size match.
+    /// Pass `targetPixelSize` for full-screen `scaledToFill()` wallpaper renders so wide/ultrawide images keep their
+    /// decoded short side >= viewport fill height/width instead of downscaling to a blurry short edge.
     func loadWallpaper(
         themeID: String,
         hostStorageID: String?,
@@ -112,7 +159,8 @@ final class WallpaperImageCache: @unchecked Sendable {
         documents: URL,
         bundleURL: URL,
         selectedIndex: Int,
-        maxPixels: Int
+        maxPixels: Int,
+        targetPixelSize: CGSize? = nil
     ) -> DecodedWallpaper? {
         let wallpapers = WallpaperCatalog.discover(
             themeID: themeID,
@@ -125,18 +173,27 @@ final class WallpaperImageCache: @unchecked Sendable {
         let start = selectedIndex >= 0 ? selectedIndex % wallpapers.count : 0
         let ordered = Array(wallpapers[start...]) + Array(wallpapers[..<start])
         for file in ordered {
-            if let decoded = loadImage(at: file, maxPixels: maxPixels) {
+            if let decoded = loadImage(at: file, maxPixels: maxPixels, targetPixelSize: targetPixelSize) {
                 return decoded
             }
         }
         return nil
     }
 
-    /// Decodes/downsamples a specific image URL once to `maxPixels` and caches it by `(path, stamp, maxPixels)`.
-    func loadImage(at file: URL, maxPixels: Int) -> DecodedWallpaper? {
+    /// Decodes/downsamples a specific image URL once and caches it by `(path, stamp, size)`.
+    /// - When `targetPixelSize` is provided (full-screen `scaledToFill()`), reads header-only dimensions and chooses
+    ///   `kCGImageSourceThumbnailMaxPixelSize` so the decoded short side stays >= viewport fill dimension (capped at 5120 px).
+    /// - When `targetPixelSize` is `nil` (thumbnails / explicit cap), caps the longest side directly at `maxPixels`.
+    func loadImage(at file: URL, maxPixels: Int, targetPixelSize: CGSize? = nil) -> DecodedWallpaper? {
         let clampedPixels = max(64, min(5120, maxPixels))
         let stamp = Self.fileStamp(for: file)
-        let key = "\(file.path)|\(stamp)|\(clampedPixels)" as NSString
+        let sizeKey: String
+        if let target = targetPixelSize, target.width > 0, target.height > 0 {
+            sizeKey = "fill:\(Int(ceil(target.width)))x\(Int(ceil(target.height)))"
+        } else {
+            sizeKey = "\(clampedPixels)"
+        }
+        let key = "\(file.path)|\(stamp)|\(sizeKey)" as NSString
 
         if let hit = decodedCache.object(forKey: key) {
             statsLock.lock()
@@ -145,14 +202,25 @@ final class WallpaperImageCache: @unchecked Sendable {
             return hit.wallpaper
         }
 
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil) else {
+            return nil
+        }
+
+        let effectiveMaxPixels: Int
+        if let target = targetPixelSize, target.width > 0, target.height > 0,
+           let srcSize = Self.sourcePixelSize(from: source) {
+            effectiveMaxPixels = Self.fillMaxPixelSize(sourceSize: srcSize, targetPixelSize: target, ceiling: 5120)
+        } else {
+            effectiveMaxPixels = clampedPixels
+        }
+
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: clampedPixels,
+            kCGImageSourceThumbnailMaxPixelSize: effectiveMaxPixels,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true
         ]
-        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
             return nil
         }
 

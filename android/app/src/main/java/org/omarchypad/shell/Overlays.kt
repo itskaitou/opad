@@ -1091,7 +1091,7 @@ private fun SettingsModal(shell: ShellState, theme: LoadedTheme) {
                     for ((label, status) in listOf(
                         "Welcome and theme" to theme.name,
                         "Hardware keyboard" to "${shell.leaderMode.glyph} ${shell.leaderMode.label}",
-                        "SSH host & agent" to (shell.savedHosts.firstOrNull()?.name ?: "Not paired"),
+                        "SSH host & agent" to (SshHostsBridge.resolveDefaultTarget(shell.savedHosts)?.name ?: "Not paired"),
                         "Local Arch Linux" to if (shell.proot.isArchRootfsInstalled()) "Installed" else "Optional",
                     )) {
                         Row(
@@ -1383,17 +1383,46 @@ private fun SettingsModal(shell: ShellState, theme: LoadedTheme) {
                         }
                         if (shell.savedHosts.isNotEmpty()) {
                             Spacer(Modifier.height(4.dp))
+                            val normalizedById = remember(shell.savedHosts) {
+                                SshHostsBridge.normalizeHosts(shell.savedHosts).associateBy { it.id }
+                            }
                             for (host in shell.savedHosts) {
+                                val normalized = normalizedById[host.id]
+                                val isDefault = normalized?.isDefault ?: host.isDefault
+                                val aliasLabel = normalized?.primaryAlias?.let { " · $it" } ?: ""
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .background(theme.bg)
-                                        .border(1.dp, theme.muted.copy(alpha = 0.4f))
+                                        .border(1.dp, if (isDefault) theme.accent.copy(alpha = 0.7f) else theme.muted.copy(alpha = 0.4f))
                                         .padding(horizontal = 10.dp, vertical = 6.dp),
                                 ) {
-                                    CenteredMonoText("${host.name} (${host.id})", theme.fg, shell.fontFamily, 10.sp)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        CenteredMonoText(
+                                            text = if (isDefault) "★" else "☆",
+                                            color = if (isDefault) theme.accent else theme.fgMuted,
+                                            fontFamily = shell.fontFamily,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier
+                                                .testTag("ssh-default-star-${host.id}")
+                                                .clickable { shell.setDefaultSshHost(host.id) }
+                                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                                        )
+                                        CenteredMonoText(
+                                            text = "${host.name}$aliasLabel (${host.id})",
+                                            color = theme.fg,
+                                            fontFamily = shell.fontFamily,
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                        )
+                                    }
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         CenteredMonoText(
                                             text = "Sync",
@@ -1419,6 +1448,84 @@ private fun SettingsModal(shell: ShellState, theme: LoadedTheme) {
                                     }
                                 }
                             }
+                        }
+
+                        Spacer(Modifier.height(6.dp))
+                        var remoteCmdDraft by remember(shell.remoteCommands) {
+                            mutableStateOf(shell.remoteCommands.joinToString(", "))
+                        }
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(theme.bg)
+                                .border(1.dp, theme.muted.copy(alpha = 0.4f))
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                        ) {
+                            CenteredMonoText(
+                                text = "Quick Remote Commands (e.g. tmux, btop)",
+                                color = theme.fg,
+                                fontFamily = shell.fontFamily,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .background(theme.surface)
+                                        .border(1.dp, theme.muted.copy(alpha = 0.45f))
+                                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                                ) {
+                                    if (remoteCmdDraft.isEmpty()) {
+                                        CenteredMonoText(
+                                            text = "tmux, btop",
+                                            color = theme.fgMuted.copy(alpha = 0.6f),
+                                            fontFamily = shell.fontFamily,
+                                            fontSize = 10.sp,
+                                        )
+                                    }
+                                    BasicTextField(
+                                        value = remoteCmdDraft,
+                                        onValueChange = { remoteCmdDraft = it },
+                                        singleLine = true,
+                                        cursorBrush = SolidColor(theme.accent),
+                                        textStyle = TextStyle(
+                                            color = theme.fg,
+                                            fontFamily = shell.fontFamily,
+                                            fontSize = 10.sp,
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("settings-remote-commands-input"),
+                                    )
+                                }
+                                CenteredMonoText(
+                                    text = "Save",
+                                    color = theme.bg,
+                                    fontFamily = shell.fontFamily,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier
+                                        .background(theme.accent)
+                                        .testTag("settings-remote-commands-save")
+                                        .clickable {
+                                            shell.updateRemoteCommands(SshHostsBridge.parseRemoteCommandsCsv(remoteCmdDraft))
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                                )
+                            }
+                            CenteredMonoText(
+                                text = "Bare commands route to the ★ default host (or `<cmd> <alias>`). Also reads ~/.config/opad/remote-commands.",
+                                color = theme.fgMuted,
+                                fontFamily = shell.fontFamily,
+                                fontSize = 9.sp,
+                                maxLines = 2,
+                            )
                         }
                     }
 

@@ -410,7 +410,7 @@ struct NotificationStackView: View {
                 HStack(spacing: 8) {
                     if let glyph = item.glyph {
                         // The glyph's own outline, ink fitted and centred (a 14 pt Text line box clipped its ink).
-                        AppIconView(icon: .glyph(glyph), size: Self.glyphBox, ink: theme.bg).foregroundStyle(Color(theme.fg))
+                        AppIconView(icon: .glyph(glyph), size: Self.glyphBox, ink: theme.bg, isAppIcon: false).foregroundStyle(Color(theme.fg))
                     }
                     // Upstream Toast.qml: headline and body use sans-serif ("Liberation Sans" 14 px bold / regular),
                     // not the shell's monospace font.

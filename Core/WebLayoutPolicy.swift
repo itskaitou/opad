@@ -683,8 +683,17 @@ enum CloudGamingPWAShim {
         return false
     }
 
+    /// One-line guard for injected browser hooks (`adCollapseScript`, `escapeScript`, `keyScript`, `hoverScript`)
+    /// so heavy MutationObservers, synchronous layout reflows (`innerText`/`getComputedStyle`), and per-keystroke
+    /// IPC relays never run inside cloud gaming streams (GeForce NOW / Xbox Cloud Gaming).
+    static let earlyExitIfCloudGamingJS = "var __cgH=(location.hostname||'').toLowerCase(),__cgS=(location.pathname||'').toLowerCase().split('/').filter(Boolean);if(__cgH==='play.geforcenow.com'||__cgH==='play.xbox.com'||__cgH.endsWith('.play.xbox.com')||((__cgH==='xbox.com'||__cgH==='www.xbox.com')&&(__cgS[0]==='play'||__cgS[1]==='play')))return;"
+
     /// Document-start page-world script: self-gates on origin/path so non-cloud-gaming sites are untouched.
-    static let script = """
+    static var script: String { script(videoZoomMode: CloudGamingVideoZoom.stored()) }
+
+    static func script(videoZoomMode: String) -> String {
+        let modeLiteral = CloudGamingVideoZoom.jsLiteral(videoZoomMode)
+        return """
         (function() {
           try {
             var h = (location.hostname || '').toLowerCase();
@@ -694,6 +703,58 @@ enum CloudGamingPWAShim {
             var isXboxPlay = (h === 'play.xbox.com' || h.endsWith('.play.xbox.com')) ||
               ((h === 'xbox.com' || h === 'www.xbox.com') && (segs[0] === 'play' || segs[1] === 'play'));
             if (!isGFN && !isXboxPlay) return;
+            // Pure GPU-composited stream video zoom (`CSS scale`, independent of GFN's inline `style.transform`)
+            // so 4:3 GeForce NOW streams (`1600x1200`) fill the iPad Pro 11" display edge-to-edge with zero
+            // black pillarbox margins and zero input/decode latency overhead. Live-adjustable via opad-ctl.
+            try {
+              var cgZoomMode = \(modeLiteral);
+              var computeZoom = function(v) {
+                if (cgZoomMode === 'fit') return 1;
+                var num = parseFloat(cgZoomMode);
+                if (isFinite(num) && num >= 1.0 && num <= 1.35) return num;
+                // 'fill' mode: match viewport aspect exactly on 4:3 (~1.074x on iPad Pro 11"), safely capped at 1.12x.
+                var vw = window.innerWidth || 0;
+                var vh = window.innerHeight || 0;
+                var vidW = v.videoWidth || 0;
+                var vidH = v.videoHeight || 0;
+                if (vw <= 0 || vh <= 0 || vidW <= 0 || vidH <= 0) return 1.08;
+                var vpAspect = vw / vh;
+                var vidAspect = vidW / vidH;
+                var ratio = Math.max(vpAspect / vidAspect, vidAspect / vpAspect);
+                if (!isFinite(ratio) || ratio < 1.005) return 1;
+                return Math.min(ratio + 0.004, 1.12);
+              };
+              var applyVideoZoom = function(target) {
+                var list = target ? [target] : Array.prototype.slice.call(document.querySelectorAll('video'));
+                for (var i = 0; i < list.length; i++) {
+                  var v = list[i];
+                  if (!v || v.tagName !== 'VIDEO') continue;
+                  var isStream = Boolean(v.srcObject) || (v.videoWidth >= 640 && v.clientWidth >= (window.innerWidth || 0) * 0.5);
+                  if (!isStream) continue;
+                  var z = computeZoom(v);
+                  if (z <= 1.001) {
+                    v.style.removeProperty('scale');
+                  } else {
+                    v.style.setProperty('scale', z.toFixed(4), 'important');
+                    v.style.setProperty('transform-origin', 'center center', 'important');
+                    if (v.parentElement && v.parentElement.style) {
+                      v.parentElement.style.overflow = 'hidden';
+                    }
+                  }
+                }
+              };
+              window.__opadCGZoom = function(nextMode) {
+                if (typeof nextMode === 'string' && nextMode.length > 0) cgZoomMode = nextMode;
+                applyVideoZoom(null);
+              };
+              var onVideoEvent = function(ev) {
+                if (ev && ev.target && ev.target.tagName === 'VIDEO') applyVideoZoom(ev.target);
+              };
+              document.addEventListener('loadedmetadata', onVideoEvent, true);
+              document.addEventListener('playing', onVideoEvent, true);
+              document.addEventListener('resize', onVideoEvent, true);
+              window.addEventListener('resize', function() { applyVideoZoom(null); }, { passive: true });
+            } catch (_) {}
             try {
               Object.defineProperty(navigator, 'standalone', {
                 get: function() { return true; },
@@ -711,7 +772,11 @@ enum CloudGamingPWAShim {
             var origMatchMedia = window.matchMedia ? window.matchMedia.bind(window) : null;
             if (origMatchMedia) {
               window.matchMedia = function(query) {
-                if (typeof query === 'string' && /display-mode\\s*:\\s*standalone/i.test(query)) {
+                if (typeof query === 'string' && (
+                  /display-mode\\s*:\\s*standalone/i.test(query) ||
+                  /\\(\\s*(?:any-)?pointer\\s*:\\s*fine\\s*\\)/i.test(query) ||
+                  /\\(\\s*(?:any-)?hover\\s*:\\s*hover\\s*\\)/i.test(query)
+                )) {
                   var mql = origMatchMedia(query);
                   try {
                     return Object.create(mql, {
@@ -737,12 +802,72 @@ enum CloudGamingPWAShim {
           } catch (_) {}
         })();
         """
+    }
+}
+
+/// Configurable GPU-composited stream video zoom for cloud gaming tiles (GeForce NOW / Xbox Cloud Gaming).
+/// `"fill"` (default) auto-scales 4:3 streams (`1600x1200`) to eliminate black side margins on iPad Pro 11"
+/// (~1.078x) while capping safely at 1.12x; `"fit"` keeps 1.00x; numeric values `"1.00"`...`"1.35"` set exact zoom.
+enum CloudGamingVideoZoom {
+    static let defaultsKey = "opad.cloudGamingVideoZoom.v1"
+    static let defaultMode = "fill"
+    static let minFactor = 1.0
+    static let maxFactor = 1.35
+
+    static func normalize(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if trimmed == "fill" || trimmed == "fit" { return trimmed }
+        guard let value = Double(trimmed), value.isFinite, value >= minFactor, value <= maxFactor else { return nil }
+        return String(format: "%.2f", value)
+    }
+
+    static func stored(defaults: UserDefaults = .standard) -> String {
+        guard let raw = defaults.string(forKey: defaultsKey), let clean = normalize(raw) else { return defaultMode }
+        return clean
+    }
+
+    static func save(_ mode: String, defaults: UserDefaults = .standard) {
+        defaults.set(normalize(mode) ?? defaultMode, forKey: defaultsKey)
+    }
+
+    static func jsLiteral(_ mode: String) -> String {
+        let clean = normalize(mode) ?? defaultMode
+        return "'\(clean)'"
+    }
+
+    static func applyJS(mode: String) -> String {
+        "window.__opadCGZoom&&window.__opadCGZoom(\(jsLiteral(mode)));"
+    }
 }
 
 
 /// Extracts the page's real painted background color (`rgb(...)` / `rgba(...)`) and fixed-viewport flag
 /// so `WKWebView` matches the page canvas during resizes (eliminating blank gray flashes) and skips
 /// redundant 100%-zoom viewport JS on responsive pages.
+/// A page sits still sideways, like a native app: no rubber band, no sliding over what a site's layout spills past the
+/// tile (X by a few points, ChatGPT by its whole off-canvas drawer). A web app always holds; a browser page that is really
+/// wider still pans, and stops dead at its sides. Pinching in frees either one.
+enum WebSideLock {
+    /// In a browser tab, overflow up to this many points is a layout spill, not content to pan to
+    /// (`WebModeReload.probeScript` draws the same line).
+    static let slack: CGFloat = 24
+
+    static func locks(webApp: Bool, pinched: Bool, minX: CGFloat, maxX: CGFloat) -> Bool {
+        maxX - minX <= 0.5 || !pinched && (webApp || maxX - minX <= slack)
+    }
+
+    /// The user zoomed past the scale the page was laid out at (`BrowserZoom`'s own zoom is not a pinch).
+    static func pinched(zoomScale: CGFloat, minimum: CGFloat, applied: CGFloat, fixedWidth: Bool) -> Bool {
+        zoomScale > (fixedWidth ? minimum : max(minimum, applied)) * 1.01
+    }
+
+    /// Where the page may sit: a locked one only at the edge it reads from, a free one anywhere up to its sides.
+    static func held(offsetX: CGFloat, locked: Bool, rightToLeft: Bool, minX: CGFloat, maxX: CGFloat) -> CGFloat {
+        let far = max(minX, maxX)
+        return locked ? (rightToLeft ? far : minX) : min(max(offsetX, minX), far)
+    }
+}
+
 enum WebPageSurfaceProbe {
     struct RGBA: Equatable, Sendable {
         let r: CGFloat
@@ -764,7 +889,8 @@ enum WebPageSurfaceProbe {
       const pageMeta = metas.find((m) => m.dataset.opadOriginal !== '__opad_none__') || metas[0] || null;
       const orig = pageMeta ? (pageMeta.dataset.opadOriginal ?? pageMeta.getAttribute('content') ?? '') : '';
       const fixedWidth = /width\\s*=\\s*\\d+/.test(orig);
-      return { bg: bg, fixedWidth: fixedWidth };
+      const rtl = [document.documentElement, document.body].some((el) => el && getComputedStyle(el).direction === 'rtl');
+      return { bg: bg, fixedWidth: fixedWidth, rtl: rtl };
     })();
     """
 

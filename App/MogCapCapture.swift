@@ -4,6 +4,7 @@ import Foundation
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
+import WebKit
 
 // MARK: - Swatch & Resolved Theme Palette Bridges
 
@@ -1196,7 +1197,10 @@ extension WindowManager {
         }
         if capturePreview.shape != .hidden { capturePreview.dismiss() }
         let useMic = mogCap.memory.recordMic
-        if screenRecorder.start(window: sceneWindow, documents: documents, cropRect: resolvedCrop, recordMic: useMic) {
+        let focusedWebView: WKWebView? = (currentTile?.kind == .web)
+            ? currentTile.flatMap { webSurfaces.object(forKey: $0.id as NSUUID)?.web }
+            : nil
+        if screenRecorder.start(window: sceneWindow, documents: documents, cropRect: resolvedCrop, recordMic: useMic, focusedWebView: focusedWebView) {
             let scope = target == .currentTile ? "focused tile" : (resolvedCrop != nil ? "region" : "workspace")
             let audioSuffix = screenRecorder.recordingMicActive ? " · Mic on" : (useMic ? " · Mic unavailable" : "")
             notifications.post(

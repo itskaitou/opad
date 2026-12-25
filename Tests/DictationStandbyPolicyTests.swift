@@ -26,4 +26,10 @@ final class DictationStandbyPolicyTests: XCTestCase {
         XCTAssertEqual(DictationStandbyPolicy.idleTimeout(instant: true), 180)
         XCTAssertLessThan(DictationStandbyPolicy.afterUseIdle, DictationStandbyPolicy.instantIdle)
     }
+
+    func testMusicInAnotherAppKeepsTheInstantMicOpenPastTheIdleTimeout() {
+        XCTAssertTrue(DictationStandbyPolicy.staysWarmWhenIdle(instant: true, otherAudioPlaying: true))
+        XCTAssertFalse(DictationStandbyPolicy.staysWarmWhenIdle(instant: true, otherAudioPlaying: false))
+        XCTAssertFalse(DictationStandbyPolicy.staysWarmWhenIdle(instant: false, otherAudioPlaying: true), "Instant off still closes the mic")
+    }
 }

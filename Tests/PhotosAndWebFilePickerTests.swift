@@ -26,5 +26,7 @@ final class PhotosAndWebFilePickerTests: XCTestCase {
         XCTAssertTrue(WebFilePicker.matches(filename: "clip.mp4", accept: "image/*,video/*"))
         XCTAssertEqual(WebFilePicker.parse(["accept": "image/*", "multiple": true]),
                        WebFilePicker.Request(accept: "image/*", multiple: true))
+        XCTAssertEqual(WebFilePicker.parse(["accept": "image/*", "multiple": true, "txId": "tx-1"]),
+                       WebFilePicker.Request(accept: "image/*", multiple: true, txId: "tx-1"))
     }
 }

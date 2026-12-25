@@ -410,12 +410,12 @@ import SwiftUI
     func testFullscreenEscCancelsTheAddressBarFirst() throws {
         let (wm, controller, surfaces) = try shell(fullscreen: true)
         XCTAssertTrue(wm.desk.current.isFullscreen)
-        XCTAssertEqual(escape(controller.keyCommands), "fullscreen", "nothing open: Esc leaves fullscreen")
+        XCTAssertEqual(escape(controller.keyCommands), "web-fullscreen-escape", "nothing open: Esc dispatches to web then leaves fullscreen if unhandled")
         surfaces?.chromeOpen = true // ⌘L: the address bar is being edited
         XCTAssertEqual(escape(controller.keyCommands), "web-escape", "the first Esc cancels the edit")
         XCTAssertTrue(wm.desk.current.isFullscreen)
         surfaces?.chromeOpen = false // the bar closed
-        XCTAssertEqual(escape(controller.keyCommands), "fullscreen", "the next Esc leaves fullscreen")
+        XCTAssertEqual(escape(controller.keyCommands), "web-fullscreen-escape", "the next Esc dispatches to web then leaves fullscreen if unhandled")
         wm.run("fullscreen")
         XCTAssertFalse(wm.desk.current.isFullscreen)
     }

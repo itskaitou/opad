@@ -595,7 +595,7 @@ final class SetupTUITests: XCTestCase {
         XCTAssertEqual(SetupTUIItem.Section.launch.items, [.sshHost, .onDeviceLinux, .shareFiles, .guidedAccess, .theme])
         XCTAssertEqual(SetupTUIItem.allCases.last, .theme)
         XCTAssertEqual(SetupTUIItem.theme.title, "Theme")
-        XCTAssertEqual(SetupTUIItem.theme.description, "Pick from 24 Omarchy themes")
+        XCTAssertEqual(SetupTUIItem.theme.description, "Pick from 26 Omarchy themes")
 
         // Badge formatting uppercases and truncates >14 chars cleanly with ellipsis.
         XCTAssertEqual(SetupTUIStatus.formattedThemeBadge("Tokyo Night"), "TOKYO NIGHT")
@@ -607,7 +607,7 @@ final class SetupTUITests: XCTestCase {
 
         let firstPlain = SetupTUI.stripANSI(state.render(cols: 74, rows: 30))
         XCTAssertTrue(firstPlain.contains("[→] Theme"), firstPlain)
-        XCTAssertTrue(firstPlain.contains("Pick from 24 Omarchy themes"), firstPlain)
+        XCTAssertTrue(firstPlain.contains("Pick from 26 Omarchy themes"), firstPlain)
         XCTAssertTrue(firstPlain.contains("TOKYO NIGHT"), firstPlain)
         // Compact height fits comfortably with bottom live prompt visible.
         let renderedLines = firstPlain.split(separator: "\r\n", omittingEmptySubsequences: false)

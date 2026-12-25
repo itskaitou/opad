@@ -658,7 +658,7 @@ final class DesktopHostingController: UIHostingController<ShellView> {
     override init(rootView: ShellView) {
         super.init(rootView: rootView)
         installKeyboardSafeAreaObservers()
-        kioskTokens = KioskChrome.observe(self)
+        kioskTokens = KioskChrome.observe(self) + [WebPointerLockController.observe(self)]
     }
     @MainActor required dynamic init?(coder: NSCoder) { fatalError("Programmatic desktop root") }
     deinit { NotificationCenter.default.removeObserver(self); KioskChrome.stopObserving(kioskTokens) }
@@ -668,13 +668,16 @@ final class DesktopHostingController: UIHostingController<ShellView> {
     }
     override var prefersStatusBarHidden: Bool { KioskChrome.hidesStatusBar }
     override var prefersHomeIndicatorAutoHidden: Bool { KioskChrome.hidesHomeIndicator }
-    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { KioskChrome.deferredEdges }
+    override var prefersPointerLocked: Bool { WebPointerLockController.shared.isLocked || WingPointerLockCoordinator.shared.isLocked }
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { WingPointerLockCoordinator.shared.isWingConnected ? .all : KioskChrome.deferredEdges }
     override var childForHomeIndicatorAutoHidden: UIViewController? { nil }
     override var childForScreenEdgesDeferringSystemGestures: UIViewController? { nil }
     override var childForStatusBarHidden: UIViewController? { nil }
     override var editingInteractionConfiguration: UIEditingInteractionConfiguration { .none }
 
+    private var wingPointerLockToken: NSObjectProtocol?
     private func installKeyboardSafeAreaObservers() {
+        if wingPointerLockToken == nil { wingPointerLockToken = WingPointerLockCoordinator.observe(self) }
         updateKeyboardSafeArea()
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(hardwareKeyboardConnected), name: .GCKeyboardDidConnect, object: nil)

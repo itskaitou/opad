@@ -86,6 +86,10 @@ struct ControlRouter: Sendable {
     var host = "opad"
     /// Local `Documents/Sites` directory served loopback-only at `/sites/<project>/`.
     var sitesRoot: URL? = nil
+    /// Zero-render dirty-generation tracker used for < 2 ms `304 Not Modified` responses.
+    var dirtyTracker: ControlDirtyTracker = .shared
+    /// Shared DisplayFrameFence validating `expectedFrameEpoch` and live `input.nack` preemption.
+    var frameFence: DisplayFrameFence = .shared
 
     /// The bearer token matches (never true without a token).
     func bearer(_ req: HTTPRequest) -> Bool {
@@ -127,19 +131,58 @@ struct ControlRouter: Sendable {
         case .state:
             guard let snapshot = await state?() else { return .json(503, ["ok": false, "error": "state unavailable"]) }
             return .json(200, snapshot.json)
+        case .events:
+            return .json(200, [
+                "ok": true,
+                "stream": "text/event-stream",
+                "frameEpoch": dirtyTracker.frameEpoch,
+                "dirtyGen": dirtyTracker.dirtyGen(for: ControlScope.live)
+            ])
         case .screen, .screenshot:
             let parsed = route == .screen ? ControlScreenQuery.parse(req.query) : ControlScreenQuery.parseScreenshot(req.query)
             switch parsed {
             case .failure(let bad): return .json(400, ["ok": false, "error": bad.message])
             case .success(let query):
                 let inm = req.headers["if-none-match"]
-                if let screen { return await screen(query).response(host: host, ifNoneMatch: inm) }
-                guard route == .screenshot, let png = await screenshot?() else { return .json(503, ["ok": false, "error": "screen unavailable"]) }
-                let etag = ControlSightETag.etag(for: png)
-                if ControlSightETag.matches(ifNoneMatch: inm, etag: etag) {
-                    return HTTPResponse(status: 304, headers: ["ETag": etag, "Cache-Control": "no-store"], body: Data())
+                let fast = dirtyTracker.checkNotModified(ifNoneMatch: inm, scope: ControlScope.live, query: query)
+                if fast.matched {
+                    return HTTPResponse(
+                        status: 304,
+                        headers: [
+                            "ETag": fast.etag,
+                            "X-Dirty-Gen": String(fast.dirtyGen),
+                            "X-Frame-Epoch": String(fast.frameEpoch),
+                            "X-OPad-Host": ControlSightResult.headerSafe(host),
+                            "Cache-Control": "no-store"
+                        ],
+                        body: Data()
+                    )
                 }
-                return HTTPResponse(status: 200, headers: ["Content-Type": "image/png", "Cache-Control": "no-store", "ETag": etag], body: png)
+                if let screen {
+                    let result = await screen(query)
+                    let after = dirtyTracker.dirtyETag(scope: ControlScope.live, query: query)
+                    return result.response(
+                        host: host,
+                        ifNoneMatch: query.force ? nil : inm,
+                        overrideETag: after.etag,
+                        dirtyGen: after.dirtyGen,
+                        frameEpoch: after.frameEpoch
+                    )
+                }
+                guard route == .screenshot, let png = await screenshot?() else { return .json(503, ["ok": false, "error": "screen unavailable"]) }
+                let after = dirtyTracker.dirtyETag(scope: ControlScope.live, query: query)
+                return HTTPResponse(
+                    status: 200,
+                    headers: [
+                        "Content-Type": "image/png",
+                        "Cache-Control": "no-store",
+                        "ETag": after.etag,
+                        "X-Dirty-Gen": String(after.dirtyGen),
+                        "X-Frame-Epoch": String(after.frameEpoch),
+                        "X-OPad-Host": ControlSightResult.headerSafe(host)
+                    ],
+                    body: png
+                )
             }
         case .bgScreen:
             var sessionRaw: String? = nil
@@ -156,8 +199,32 @@ struct ControlRouter: Sendable {
             switch ControlScreenQuery.parse(filteredParts.joined(separator: "&")) {
             case .failure(let bad): return .json(400, ["ok": false, "error": bad.message])
             case .success(let query):
+                let bgScope = ControlScope.background(session)
+                let inm = req.headers["if-none-match"]
+                let fast = dirtyTracker.checkNotModified(ifNoneMatch: inm, scope: bgScope, query: query)
+                if fast.matched {
+                    return HTTPResponse(
+                        status: 304,
+                        headers: [
+                            "ETag": fast.etag,
+                            "X-Dirty-Gen": String(fast.dirtyGen),
+                            "X-Frame-Epoch": String(fast.frameEpoch),
+                            "X-OPad-Host": ControlSightResult.headerSafe(host),
+                            "Cache-Control": "no-store"
+                        ],
+                        body: Data()
+                    )
+                }
                 guard let bgScreen else { return .json(503, ["ok": false, "error": "bg screen unavailable"]) }
-                return await bgScreen(session, query).response(host: host, ifNoneMatch: req.headers["if-none-match"])
+                let result = await bgScreen(session, query)
+                let after = dirtyTracker.dirtyETag(scope: bgScope, query: query)
+                return result.response(
+                    host: host,
+                    ifNoneMatch: query.force ? nil : inm,
+                    overrideETag: after.etag,
+                    dirtyGen: after.dirtyGen,
+                    frameEpoch: after.frameEpoch
+                )
             }
         case .status: return .json(200, await execute(.status))
         case .command:
@@ -170,15 +237,100 @@ struct ControlRouter: Sendable {
             case .failure(let e): return .json(400, ["ok": false, "error": "\(e)"])
             }
         default:
-            switch ControlAction.parse(route, method: req.method, query: req.query, body: req.body) {
+            let bodyObj = (try? JSONSerialization.jsonObject(with: req.body)) as? [String: Any]
+            let expectedEpoch = (bodyObj?["expectedFrameEpoch"] as? NSNumber)?.uint64Value
+            let runId = (bodyObj?["runId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            let reqMonitor = (bodyObj?["monitor"] as? String)?.lowercased()
+            let reqSessionRaw = (bodyObj?["session"] as? String)
+            let isBackgroundRoute = route.rawValue.hasPrefix("/v1/bg/") || (reqSessionRaw != nil && !reqSessionRaw!.isEmpty)
+
+            if req.method == "POST",
+               let fenceError = frameFence.validateAction(
+                   expectedFrameEpoch: expectedEpoch,
+                   runId: runId,
+                   isBackground: isBackgroundRoute
+               ) {
+                var errBody = fenceError.body
+                errBody["ok"] = false
+                return .json(fenceError.status, errBody)
+            }
+
+            var effectiveRoute = route
+            if let reqSessionRaw, !reqSessionRaw.isEmpty,
+               !route.rawValue.hasPrefix("/v1/bg/"),
+               route != .steer {
+                switch route {
+                case .tileOpen: effectiveRoute = .bgOpen
+                case .batch: effectiveRoute = .bgBatch
+                case .web: effectiveRoute = .bgWeb
+                case .terminalInput: effectiveRoute = .bgTerminalInput
+                case .tileContent: effectiveRoute = .bgContent
+                default: break
+                }
+            }
+            if reqMonitor == "wing",
+               [.workspace, .tileOpen, .tileClose, .action].contains(effectiveRoute) {
+                if let wingReq = Self.translateMonitorWingRequest(route: effectiveRoute, body: bodyObj ?? [:]) {
+                    guard let drive else { return .json(503, ["ok": false, "error": "unavailable"]) }
+                    let reply = await drive(.wingAction(wingReq))
+                    var body = reply.body
+                    body["ok"] = reply.status < 300
+                    body["frameEpoch"] = dirtyTracker.frameEpoch
+                    return .json(reply.status, body)
+                }
+            }
+
+            switch ControlAction.parse(effectiveRoute, method: req.method, query: req.query, body: req.body) {
             case .failure(let bad): return .json(400, ["ok": false, "error": bad.message])
             case .success(let action):
                 guard let drive else { return .json(503, ["ok": false, "error": "unavailable"]) }
                 let reply = await drive(action)
                 var body = reply.body
                 body["ok"] = reply.status < 300
+                if body["frameEpoch"] == nil {
+                    body["frameEpoch"] = dirtyTracker.frameEpoch
+                }
                 return .json(reply.status, body)
             }
+        }
+    }
+
+    private static func translateMonitorWingRequest(
+        route: ControlRoute,
+        body: [String: Any]
+    ) -> ControlAction.WingActionRequest? {
+        switch route {
+        case .workspace:
+            guard let ws = body["workspace"] as? Int ?? body["index"] as? Int else { return nil }
+            return ControlAction.WingActionRequest(op: "workspace", workspace: ws)
+        case .tileOpen:
+            let kind = (body["kind"] as? String)?.lowercased() ?? ""
+            if kind == "browser" || kind == "web", let url = body["url"] as? String {
+                return ControlAction.WingActionRequest(op: "open-url", url: url)
+            }
+            if kind == "terminal" {
+                return ControlAction.WingActionRequest(op: "open-terminal")
+            }
+            return nil
+        case .tileClose:
+            return ControlAction.WingActionRequest(op: "close")
+        case .action:
+            let act = (body["action"] as? String)?.lowercased() ?? ""
+            if act == "focus-wing" || act == "focus" {
+                return ControlAction.WingActionRequest(op: "focus-wing")
+            }
+            if act == "focus-host" {
+                return ControlAction.WingActionRequest(op: "focus-host")
+            }
+            if act == "throw-to-wing" {
+                return ControlAction.WingActionRequest(op: "throw-to-wing")
+            }
+            if act == "throw-to-host" {
+                return ControlAction.WingActionRequest(op: "throw-to-host")
+            }
+            return nil
+        default:
+            return nil
         }
     }
 }

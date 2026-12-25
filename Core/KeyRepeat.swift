@@ -1,7 +1,7 @@
 import Foundation
 
 /// `"keyboard": { "repeatDelayMs": 380, "repeatRateHz": 30 }`: how fast a held editing key repeats.
-/// Gives a crisp 380 ms initial stickiness before smooth 30 Hz repeating (tunable via `omarchy-pad.json`).
+/// Unset, Delete gets a crisp 380 ms initial stickiness then 30 Hz, and the arrows run at Hyprland's own 250 ms / 40 Hz.
 struct KeyboardConfig: Codable, Equatable {
     var repeatDelayMs: Int?
     var repeatRateHz: Int?
@@ -15,6 +15,8 @@ struct KeyRepeatPolicy: Equatable, Sendable {
     static let delayRangeMs = 100...1000
     static let rateRangeHz = 5...60
     static let omarchy = KeyRepeatPolicy(delayMs: omarchyDelayMs, rateHz: omarchyRateHz)
+    /// Moving through a list or text: what a held arrow does on an Omarchy computer.
+    static let arrows = KeyRepeatPolicy(delayMs: 250, rateHz: 40)
 
     let delayMs: Int
     let rateHz: Int
@@ -31,6 +33,12 @@ struct KeyRepeatPolicy: Equatable, Sendable {
         self.init(delayMs: config?.repeatDelayMs ?? Self.omarchyDelayMs, rateHz: config?.repeatRateHz ?? Self.omarchyRateHz)
     }
 
+    /// The pace for one key: the configured values, else the arrows' own or Delete's stickier one.
+    init(_ config: KeyboardConfig?, for key: RepeatKey) {
+        let base = key.isArrow ? Self.arrows : Self.omarchy
+        self.init(delayMs: config?.repeatDelayMs ?? base.delayMs, rateHz: config?.repeatRateHz ?? base.rateHz)
+    }
+
     /// How many repeats are due once a key has been held `elapsed` seconds.
     func repeats(heldFor elapsed: TimeInterval) -> Int {
         guard elapsed >= delay else { return 0 }
@@ -45,6 +53,8 @@ struct KeyRepeatPolicy: Equatable, Sendable {
 /// An editing key OPad repeats while held (with or without Shift for the arrows; never with ⌘, ⌥ or ⌃).
 enum RepeatKey: Equatable, Sendable {
     case backspace, forwardDelete, left, right, up, down
+
+    var isArrow: Bool { self != .backspace && self != .forwardDelete }
 
     static func of(hid: Int, command: Bool, alternate: Bool, control: Bool, shift: Bool) -> RepeatKey? {
         guard !command, !alternate, !control else { return nil }

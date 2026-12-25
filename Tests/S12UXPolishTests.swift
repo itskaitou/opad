@@ -119,8 +119,8 @@ final class S12UXPolishTests: XCTestCase {
         let cmdOptSections = KeybindingsCatalog.sections(query: "wallpaper", leader: .cmdOption)
         XCTAssertEqual(cmdOptSections.count, 1)
         XCTAssertEqual(cmdOptSections[0].category, .captureDelight)
-        XCTAssertEqual(cmdOptSections[0].items.first?.action, "cycle-wallpaper")
-        XCTAssertTrue(cmdOptSections[0].items.first?.shortcut.contains(WMLeader.cmdOption.glyph) == true)
+        XCTAssertEqual(cmdOptSections[0].items.first?.action, "Backgrounds")
+        XCTAssertEqual(cmdOptSections[0].items.first?.shortcut, "\(WMLeader.cmdOption.glyph) ⌃ W / \(WMLeader.cmdOption.glyph) ⌃ Space")
 
         let zoomSections = KeybindingsCatalog.sections(query: "zoom", leader: .rightOption)
         XCTAssertEqual(zoomSections.count, 1)

@@ -11,8 +11,12 @@ final class DelightCoreTests: XCTestCase {
         XCTAssertEqual(byAction["send4"]?.first?.code, .keyboard4)
         XCTAssertEqual(byAction["send4"]?.first?.flags, [.alternate, .shift])
 
-        XCTAssertEqual(byAction["cycle-wallpaper"]?.first?.code, .keyboardSpacebar)
-        XCTAssertEqual(byAction["cycle-wallpaper"]?.first?.flags, [.alternate, .control])
+        let backgroundKeys = byAction["Backgrounds"] ?? []
+        XCTAssertEqual(backgroundKeys.count, 2)
+        XCTAssertEqual(backgroundKeys[0].code, .keyboardW)
+        XCTAssertEqual(backgroundKeys[0].flags, [.alternate, .control])
+        XCTAssertEqual(backgroundKeys[1].code, .keyboardSpacebar)
+        XCTAssertEqual(backgroundKeys[1].flags, [.alternate, .control])
         XCTAssertEqual(byAction["Clipboard"]?.first?.code, .keyboardV)
         XCTAssertEqual(byAction["Clipboard"]?.first?.flags, [.alternate, .control])
         XCTAssertEqual(byAction["toggle-dnd"]?.first?.code, .keyboardD)
@@ -22,9 +26,10 @@ final class DelightCoreTests: XCTestCase {
         XCTAssertEqual(byAction["voice-dictation"]?.first?.code, .keyboardX)
         XCTAssertEqual(byAction["voice-dictation"]?.first?.flags, [.alternate, .shift])
 
-        let wallpaperKey = byAction["cycle-wallpaper"]!.first!
-        XCTAssertEqual(wallpaperKey.hint(leader: .option), "⌥ ⌃ Space")
-        XCTAssertEqual(wallpaperKey.hint(leader: .cmdOption), "⌘⌥ ⌃ Space")
+        XCTAssertEqual(backgroundKeys[0].hint(leader: .option), "⌥ ⌃ W")
+        XCTAssertEqual(backgroundKeys[0].hint(leader: .cmdOption), "⌘⌥ ⌃ W")
+        XCTAssertEqual(backgroundKeys[1].hint(leader: .option), "⌥ ⌃ Space")
+        XCTAssertEqual(backgroundKeys[1].hint(leader: .cmdOption), "⌘⌥ ⌃ Space")
     }
 
     // MARK: - Clipboard History Ring Buffer

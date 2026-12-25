@@ -157,7 +157,7 @@ enum SoftKeyboardPolicy {
         guard text.count == 1 else { return nil }
         switch text.lowercased() {
         case "t": return "Themes"
-        case " ": return "cycle-wallpaper"
+        case "w", " ": return "Backgrounds"
         case "l": return "lock"
         case "v": return "Clipboard"
         case "e": return "Emojis"

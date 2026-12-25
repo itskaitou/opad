@@ -201,6 +201,8 @@ enum DockModel {
         edgeRect(p, frame: frame, in: bounds, lift: 0, depth: pointerBandDepth)
     }
     static let hideDelayMilliseconds = 150
+    /// How long the pointer rests in `pointerBand` before a tucked dock comes out.
+    static let bandDwellMilliseconds = 120
     /// R22b d-N4: a tap that restored a minimized window while others stay minimized keeps the dock out, so restoring N
     /// windows costs N taps rather than 2N; anything else tucks it right away as before.
     static func staysOutAfterActivate(hiddenBefore: Int, hiddenAfter: Int) -> Bool {

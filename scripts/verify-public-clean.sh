@@ -27,12 +27,22 @@ patterns = ["TelemetryClient", "TelemetryModel", "TelemetryDiff", "TelemetryConf
 if os.path.isfile(private):
     patterns += [line.strip() for line in open(private, encoding="utf-8") if line.strip() and not line.startswith("#")]
 # Words that merely contain a pattern: a country in the emoji names, the public repo's owner.
-allowed = ["somali", "itskaitou"]
+allowed = ["somali", "0xkaitou", "itskaitou"]
 
 rx = re.compile("|".join(re.escape(p) for p in patterns), re.I)
 allow = re.compile("|".join(re.escape(a) for a in allowed), re.I)
 skip_dirs = {".git", "DerivedData", ".build", "build", "xcuserdata", "target"}
 self_paths = {os.path.join("scripts", "verify-public-clean.sh"), os.path.join("scripts", "private-patterns.local")}
+
+def webp_metadata(data):
+    """All of a WebP but its compressed picture, where any four letters turn up by chance."""
+    if data[:4] != b"RIFF" or data[8:12] != b"WEBP": return data
+    kept, at = data[:12], 12
+    while at + 8 <= len(data):
+        kind, size = data[at:at + 4], int.from_bytes(data[at + 4:at + 8], "little")
+        if kind not in (b"VP8 ", b"VP8L", b"ALPH", b"ANMF"): kept += data[at:at + 8 + size]
+        at += 8 + size + size % 2
+    return kept + data[at:]
 
 hits = 0
 for base, dirs, files in os.walk(root):
@@ -48,6 +58,7 @@ for base, dirs, files in os.walk(root):
             data = open(path, "rb").read()
         except OSError:
             continue
+        if name.endswith(".webp"): data = webp_metadata(data)
         text = data.decode("utf-8", "ignore")
         for n, line in enumerate(text.splitlines(), 1):
             masked = allow.sub(lambda m: "_" * len(m.group()), line)

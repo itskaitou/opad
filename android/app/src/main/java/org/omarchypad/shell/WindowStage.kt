@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -35,7 +36,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import uniffi.opad_core.WingArrangement
+import uniffi.opad_core.WmCorner
 import uniffi.opad_core.WmTilePlacement
+import kotlin.math.abs
 
 @Composable
 fun WindowStage(
@@ -72,18 +76,21 @@ fun WindowStage(
 
         Box(modifier = Modifier.fillMaxSize()) {
             for (placement in visible) {
-                val borderColor = if (placement.focused) theme.accent else theme.muted.copy(alpha = 0.72f)
-                val borderWidth = if (placement.focused) 2.dp else 1.dp
+                val ghost = shell.pointerDragGhost?.takeIf { it.tileId == placement.id }
+                val effectiveRect = ghost?.rect ?: placement.rect
+                val isGhost = ghost != null
+                val borderColor = if (placement.focused || isGhost) theme.accent else theme.muted.copy(alpha = 0.72f)
+                val borderWidth = 2.dp
                 val titlebarH = if (placement.floatingChrome) 30.dp else 0.dp
                 val targetTopY = if (placement.floatingChrome) {
-                    (placement.rect.y - 30.0).coerceAtLeast(0.0).dp
+                    (effectiveRect.y - 30.0).coerceAtLeast(0.0).dp
                 } else {
-                    placement.rect.y.dp
+                    effectiveRect.y.dp
                 }
-                val targetTotalH = placement.rect.h.dp + titlebarH
+                val targetTotalH = effectiveRect.h.dp + titlebarH
 
                 val animX by animateDpAsState(
-                    targetValue = placement.rect.x.dp,
+                    targetValue = effectiveRect.x.dp,
                     animationSpec = StockMotionCompose.windows(motion),
                     label = "tile-x-${placement.id}",
                 )
@@ -93,7 +100,7 @@ fun WindowStage(
                     label = "tile-y-${placement.id}",
                 )
                 val animW by animateDpAsState(
-                    targetValue = placement.rect.w.dp,
+                    targetValue = effectiveRect.w.dp,
                     animationSpec = StockMotionCompose.windows(motion),
                     label = "tile-w-${placement.id}",
                 )
@@ -102,18 +109,23 @@ fun WindowStage(
                     animationSpec = StockMotionCompose.windows(motion),
                     label = "tile-h-${placement.id}",
                 )
+                val drawX = if (isGhost || shell.isPointerDragging) effectiveRect.x.dp else animX
+                val drawY = if (isGhost || shell.isPointerDragging) targetTopY else animY
+                val drawW = if (isGhost || shell.isPointerDragging) effectiveRect.w.dp else animW
+                val drawH = if (isGhost || shell.isPointerDragging) targetTotalH else animH
 
                 Box(
                     modifier = Modifier
-                        .zIndex(placement.zIndex.toFloat())
-                        .offset(x = animX, y = animY)
-                        .width(animW)
-                        .height(animH)
+                        .zIndex(if (isGhost) 60f else placement.zIndex.toFloat())
+                        .offset(x = drawX, y = drawY)
+                        .width(drawW)
+                        .height(drawH)
+                        .alpha(if (isGhost) 0.90f else 1f)
                         .background(theme.bg.copy(alpha = if (placement.kind == "terminal") 0.86f else 0.96f))
                         .border(borderWidth, borderColor)
                         .testTag("tile-${placement.id}")
                         .then(
-                            if (placement.kind == "terminal") Modifier
+                            if (placement.kind == "terminal" || isGhost) Modifier
                             else Modifier.clickable { shell.focusTile(placement.id) },
                         ),
                 ) {
@@ -134,24 +146,144 @@ fun WindowStage(
                     }
 
                     if (placement.floatingChrome) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(18.dp)
-                                .pointerInput(placement.id) {
-                                    detectDragGestures { change, dragAmount ->
-                                        change.consume()
-                                        val dw = with(density) { dragAmount.x.toDp().value }
-                                        val dh = with(density) { dragAmount.y.toDp().value }
-                                        shell.resizeFloating(placement.id, dw, dh)
-                                    }
-                                },
-                        )
+                        FloatingResizeHandles(placement = placement, shell = shell)
                     }
                 }
             }
+
+            // Tiled BSP divider drag handles (20 dp hit strips, snap to 0.5 within 12 dp)
+            if (!shell.activeWorkspace.fullscreen && !shell.activeWorkspace.monocle && shell.pointerDragGhost == null) {
+                for (div in shell.dividers) {
+                    val splitX = if (div.isColumns) {
+                        (div.bounds.x + div.bounds.w * div.ratio - 10.0).coerceAtLeast(0.0)
+                    } else {
+                        div.bounds.x
+                    }
+                    val splitY = if (div.isColumns) {
+                        div.bounds.y
+                    } else {
+                        (div.bounds.y + div.bounds.h * div.ratio - 10.0).coerceAtLeast(0.0)
+                    }
+                    val handleW = if (div.isColumns) 20.0 else div.bounds.w.coerceAtLeast(20.0)
+                    val handleH = if (div.isColumns) div.bounds.h.coerceAtLeast(20.0) else 20.0
+                    Box(
+                        modifier = Modifier
+                            .zIndex(35f)
+                            .offset(x = splitX.dp, y = splitY.dp)
+                            .width(handleW.dp)
+                            .height(handleH.dp)
+                            .testTag("divider-${div.splitId}")
+                            .pointerInput(div.splitId, div.bounds, div.isColumns) {
+                                var startRatio = div.ratio
+                                var cumPx = 0f
+                                detectDragGestures(
+                                    onDragStart = {
+                                        startRatio = div.ratio
+                                        cumPx = 0f
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        cumPx += if (div.isColumns) dragAmount.x else dragAmount.y
+                                        val deltaDp = with(density) { cumPx.toDp().value }.toDouble()
+                                        val span = (if (div.isColumns) div.bounds.w else div.bounds.h).coerceAtLeast(1.0)
+                                        var next = (startRatio + deltaDp / span).coerceIn(0.15, 0.85)
+                                        val midDeltaDp = abs((next - 0.5) * span)
+                                        if (midDeltaDp <= 12.0) next = 0.5
+                                        shell.setDividerRatio(div.splitId, next)
+                                    },
+                                )
+                            },
+                    )
+                }
+            }
+
+            // 5-zone Hyprland drop preview overlay
+            val drop = shell.tileDropPreview
+            if (drop != null) {
+                Box(
+                    modifier = Modifier
+                        .zIndex(55f)
+                        .offset(x = drop.previewRect.x.dp, y = drop.previewRect.y.dp)
+                        .width(drop.previewRect.w.coerceAtLeast(2.0).dp)
+                        .height(drop.previewRect.h.coerceAtLeast(2.0).dp)
+                        .background(theme.accent.copy(alpha = 0.14f))
+                        .border(2.dp, theme.accent)
+                        .testTag("tile-drop-preview"),
+                )
+            }
+
+            // Shared Wing edge highlight during cross-monitor drag
+            if (shell.wingDragEdgeHighlight) {
+                val wing = shell.wingController
+                val edgeX = if (wing?.arrangement == WingArrangement.WING_ON_LEFT) {
+                    (shell.stageArea.x + shell.stageArea.w - 4.0).coerceAtLeast(0.0)
+                } else {
+                    shell.stageArea.x
+                }
+                Box(
+                    modifier = Modifier
+                        .zIndex(56f)
+                        .offset(x = edgeX.dp, y = shell.stageArea.y.dp)
+                        .width(4.dp)
+                        .height(shell.stageArea.h.coerceAtLeast(1.0).dp)
+                        .background(theme.accent)
+                        .testTag("wing-drag-edge-highlight"),
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.FloatingResizeHandles(
+    placement: WmTilePlacement,
+    shell: ShellState,
+) {
+    val density = LocalDensity.current
+    val cornerSize = 18.dp
+    val edgeThickness = 8.dp
+
+    @Composable
+    fun cornerHandle(alignment: Alignment, corner: WmCorner, horizontalOnly: Boolean = false, verticalOnly: Boolean = false, modifier: Modifier) {
+        Box(
+            modifier = modifier
+                .align(alignment)
+                .pointerInput(placement.id, corner, horizontalOnly, verticalOnly) {
+                    var cumX = 0.0
+                    var cumY = 0.0
+                    detectDragGestures(
+                        onDragStart = {
+                            cumX = 0.0
+                            cumY = 0.0
+                            shell.focusTile(placement.id)
+                            shell.beginCornerResize(placement.id, placement.rect.x, placement.rect.y)
+                        },
+                        onDragEnd = { shell.endCornerResize() },
+                        onDragCancel = { shell.endCornerResize() },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            val dx = if (verticalOnly) 0.0 else with(density) { dragAmount.x.toDp().value }.toDouble()
+                            val dy = if (horizontalOnly) 0.0 else with(density) { dragAmount.y.toDp().value }.toDouble()
+                            cumX += dx
+                            cumY += dy
+                            shell.updateCornerResize(placement.id, corner, cumX, cumY)
+                        },
+                    )
+                },
+        )
+    }
+
+    // 4 edges
+    cornerHandle(Alignment.TopCenter, WmCorner.TOP_RIGHT, verticalOnly = true, modifier = Modifier.fillMaxWidth().padding(horizontal = cornerSize).height(edgeThickness))
+    cornerHandle(Alignment.BottomCenter, WmCorner.BOTTOM_RIGHT, verticalOnly = true, modifier = Modifier.fillMaxWidth().padding(horizontal = cornerSize).height(edgeThickness))
+    cornerHandle(Alignment.CenterStart, WmCorner.BOTTOM_LEFT, horizontalOnly = true, modifier = Modifier.width(edgeThickness).fillMaxSize().padding(vertical = cornerSize))
+    cornerHandle(Alignment.CenterEnd, WmCorner.BOTTOM_RIGHT, horizontalOnly = true, modifier = Modifier.width(edgeThickness).fillMaxSize().padding(vertical = cornerSize))
+
+    // 4 corners
+    cornerHandle(Alignment.TopStart, WmCorner.TOP_LEFT, modifier = Modifier.size(cornerSize))
+    cornerHandle(Alignment.TopEnd, WmCorner.TOP_RIGHT, modifier = Modifier.size(cornerSize))
+    cornerHandle(Alignment.BottomStart, WmCorner.BOTTOM_LEFT, modifier = Modifier.size(cornerSize))
+    cornerHandle(Alignment.BottomEnd, WmCorner.BOTTOM_RIGHT, modifier = Modifier.size(cornerSize))
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -181,7 +313,7 @@ private fun FloatingTitlebar(
                     onClick = { shell.focusTile(placement.id) },
                     onDoubleClick = {
                         shell.focusTile(placement.id)
-                        shell.performAction(ShellAction.ToggleFullscreen)
+                        shell.performAction(ShellAction.ToggleMaximized)
                     },
                 )
                 .pointerInput(placement.id) {

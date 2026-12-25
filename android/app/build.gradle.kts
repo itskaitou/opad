@@ -102,15 +102,23 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.2.0"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
 
         ndk {
-            abiFilters += listOf("arm64-v8a")
+            abiFilters += listOf("arm64-v8a", "x86_64")
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+        }
+        create("wingDebug") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".wing"
+            versionNameSuffix = "-wing"
+            matchingFallbacks += listOf("debug")
+            manifestPlaceholders["appLabel"] = "OPad Wing"
         }
     }
 
@@ -143,9 +151,15 @@ android {
                 it.systemProperty("opad.parity.out", out)
             }
             val hostRustLibDir = rootProject.projectDir.resolve("../shared/opad-core/target/release").canonicalFile
-            if (hostRustLibDir.exists()) {
-                it.systemProperty("jna.library.path", hostRustLibDir.absolutePath)
-                it.systemProperty("java.library.path", hostRustLibDir.absolutePath)
+            val explicitJnaPath = System.getProperty("jna.library.path")?.takeIf { it.isNotBlank() }
+            val resolvedJnaPath = when {
+                hostRustLibDir.exists() -> hostRustLibDir.absolutePath
+                explicitJnaPath != null -> explicitJnaPath
+                else -> null
+            }
+            if (resolvedJnaPath != null) {
+                it.systemProperty("jna.library.path", resolvedJnaPath)
+                it.systemProperty("java.library.path", resolvedJnaPath)
             }
             val repoRootDir = rootProject.projectDir.resolve("..").canonicalFile
             it.systemProperty("opad.repo.root", repoRootDir.absolutePath)

@@ -3,6 +3,8 @@ import Foundation
 /// Omarchy's flat colors.toml, including numbered ANSI and named-color formats.
 struct OmarchyPalette: Equatable {
     let values: [String: UInt32]
+    /// Keys explicitly written in `colors.toml` (for exact `omarchy-theme-icon-palette` bare-palette parity).
+    let rawKeys: Set<String>
     let ansi: [UInt32]
     let light: Bool
     /// Precomputed once at parse time so UI accesses never allocate dictionaries or run iterative WCAG loops.
@@ -18,8 +20,15 @@ struct OmarchyPalette: Equatable {
         guard text.utf8.count <= 256 * 1024 else { throw Invalid(message: "Theme exceeds 256 KiB.") }
         let ansiNames = ["background", "red", "green", "yellow", "blue", "magenta", "cyan", "foreground",
                          "muted", "bright_red", "bright_green", "bright_yellow", "bright_blue", "bright_magenta", "bright_cyan", "bright_foreground"]
-        let keys = Set(ansiNames + ["accent", "cursor", "selection", "selection_background", "selection_foreground",
-                                    "dark_foreground", "lighter_background", "border", "background_alt"] + (0...15).map { "color\($0)" })
+        let extraKeys = [
+            "accent", "cursor", "selection", "selection_background", "selection_foreground",
+            "dark_background", "darker_background", "lighter_background",
+            "dark_foreground", "light_foreground", "orange", "brown",
+            "border", "background_alt",
+            "icon_main", "icon_main_end", "icon_mark", "icon_paper", "icon_body",
+            "icon_edge", "icon_ink", "icon_shadow", "icon_contrast", "icon_red", "icon_orange"
+        ]
+        let keys = Set(ansiNames + extraKeys + (0...15).map { "color\($0)" })
         var colors: [String: UInt32] = [:]
         var seen = Set<String>()
         var mode: String?
@@ -46,6 +55,7 @@ struct OmarchyPalette: Equatable {
             }
             colors[key] = rgb
         }
+        rawKeys = seen
         func required(_ key: String) throws -> UInt32 {
             guard let color = colors[key] else { throw Invalid(message: "Missing theme color: \(key).") }
             return color

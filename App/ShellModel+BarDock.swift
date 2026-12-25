@@ -23,7 +23,10 @@ extension WindowManager {
         setBar(BarSettings.setting(hidden: hide, in: config.bar))
     }
     func setBarPosition(_ p: BarPosition) { setBar(BarSettings.setting(position: p, in: config.bar)) }
-    func setBarBackground(_ b: BarBackground) { setBar(BarSettings.setting(background: b, in: config.bar)) }
+    func setBarBackground(_ b: BarBackground) {
+        setBar(BarSettings.setting(background: b, in: config.bar))
+        syncWingAppearance()
+    }
     /// Double-clicking the bar's empty space steps its background: none, glassy, opaque, none.
     func cycleBarBackground() { setBarBackground(barBackground.next) }
 

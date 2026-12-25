@@ -6,9 +6,12 @@ struct Theme: Identifiable, Equatable {
     let id: String
     let name: String
     let palette: OmarchyPalette
+    let iconPalette: OmarchyIconPalette
     let hostStorageID: String?
     /// Per-theme `hyprland.lua` border overrides (empty for most themes).
     let borders: HyprlandBorderStyle
+    /// True when loaded from `<Documents>/Themes/<slug>/` overriding a same-slug built-in theme.
+    let isUserOverride: Bool
 
     // Precomputed once in init — zero dictionary allocations, color math, or WCAG loops during SwiftUI body.
     let isLight: Bool
@@ -44,13 +47,16 @@ struct Theme: Identifiable, Equatable {
         name: String,
         palette: OmarchyPalette,
         hostStorageID: String? = nil,
-        borders: HyprlandBorderStyle = .none
+        borders: HyprlandBorderStyle = .none,
+        isUserOverride: Bool = false
     ) {
         self.id = id
         self.name = name
         self.palette = palette
+        self.iconPalette = OmarchyIconPalette(palette: palette)
         self.hostStorageID = hostStorageID
         self.borders = borders
+        self.isUserOverride = isUserOverride
 
         self.isLight = palette.light
         self.radius = borders.rounding ?? 0
@@ -153,14 +159,13 @@ struct Theme: Identifiable, Equatable {
                 return Theme(id: "host:" + alias, name: "Host · " + alias, palette: palette, hostStorageID: slug)
             }
             let title = slug.replacingOccurrences(of: "-", with: " ").capitalized
-            let name = source == "user" && stock.contains(where: { $0.name == title }) ? title + " (Imported)" : title
             let borders: HyprlandBorderStyle
-            if source == "builtin", let lua = try? String(contentsOf: folder.appendingPathComponent("hyprland.lua"), encoding: .utf8) {
+            if let lua = try? String(contentsOf: folder.appendingPathComponent("hyprland.lua"), encoding: .utf8) {
                 borders = HyprlandBorderStyle.parse(lua)
             } else {
                 borders = .none
             }
-            return Theme(id: source + ":" + slug, name: name, palette: palette, borders: borders)
+            return Theme(id: source + ":" + slug, name: title, palette: palette, borders: borders)
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
@@ -207,11 +212,47 @@ struct Theme: Identifiable, Equatable {
         var generation: Int
 
         mutating func rebuildIndices() {
-            all = Theme.stock + imported + hosts
+            // User themes in Documents/Themes/<slug>/ override same-slug built-ins cleanly (preserving builtin:<slug> ID
+            // so active saved selections update in place without duplicate "(Imported)" entries); new slugs appear
+            // alongside built-ins in alphabetical order.
+            var importedBySlug: [String: Theme] = [:]
+            for theme in imported {
+                let slug = String(theme.id.dropFirst("user:".count))
+                importedBySlug[slug] = theme
+            }
+            var merged: [Theme] = []
+            merged.reserveCapacity(Theme.stock.count + imported.count)
+            var usedSlugs = Set<String>()
+            var extraIDAliases: [String: Theme] = [:]
+            for builtin in Theme.stock {
+                let slug = String(builtin.id.dropFirst("builtin:".count))
+                if let override = importedBySlug[slug] {
+                    let effective = Theme(
+                        id: builtin.id,
+                        name: override.name,
+                        palette: override.palette,
+                        borders: override.borders == .none ? builtin.borders : override.borders,
+                        isUserOverride: true
+                    )
+                    merged.append(effective)
+                    extraIDAliases["user:" + slug] = effective
+                    usedSlugs.insert(slug)
+                } else {
+                    merged.append(builtin)
+                }
+            }
+            for theme in imported {
+                let slug = String(theme.id.dropFirst("user:".count))
+                if !usedSlugs.contains(slug) {
+                    merged.append(theme)
+                }
+            }
+            merged.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            all = merged + hosts
             var idMap: [String: Theme] = [:]
             var nameMap: [String: Theme] = [:]
             var hostMap: [String: Theme] = [:]
-            idMap.reserveCapacity(all.count)
+            idMap.reserveCapacity(all.count + extraIDAliases.count)
             nameMap.reserveCapacity(all.count)
             for theme in all {
                 if idMap[theme.id] == nil { idMap[theme.id] = theme }
@@ -220,6 +261,9 @@ struct Theme: Identifiable, Equatable {
                 if let hostKey = theme.hostStorageID, hostMap[hostKey] == nil {
                     hostMap[hostKey] = theme
                 }
+            }
+            for (alias, theme) in extraIDAliases where idMap[alias] == nil {
+                idMap[alias] = theme
             }
             byID = idMap
             byLowerName = nameMap
@@ -230,6 +274,7 @@ struct Theme: Identifiable, Equatable {
 
     private static var cache: Cache = {
         let userDir = userDirectory
+        try? FileManager.default.createDirectory(at: userDir, withIntermediateDirectories: true)
         let userFP = ThemeDirectoryFingerprint.compute(in: userDir)
         let hostFP = ThemeDirectoryFingerprint.compute(in: hostDirectory)
         let imported = themes(in: userDir, source: "user")
@@ -287,32 +332,47 @@ struct Theme: Identifiable, Equatable {
         if let exact = cache.byID[value] { return exact }
         if let byName = cache.byLowerName[value.lowercased()] { return byName }
         if let builtin = cache.byID["builtin:" + value] { return builtin }
+        if let user = cache.byID["user:" + value] { return user }
         return fallbackTheme
     }
 
-    static func importFile(_ url: URL) throws -> Theme {
+    static func importFile(_ url: URL, into targetRoot: URL? = nil) throws -> Theme {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
-        let folder = try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
-        let file = folder ? url.appendingPathComponent("colors.toml") : url
+        let isFolder = try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
+        let file = isFolder ? url.appendingPathComponent("colors.toml") : url
         guard file.pathExtension.lowercased() == "toml" else { throw OmarchyPalette.Invalid(message: "Choose colors.toml or its theme folder.") }
         let text = try read(file)
         _ = try OmarchyPalette(text)
         let base = file.lastPathComponent.lowercased() == "colors.toml" ? file.deletingLastPathComponent().lastPathComponent : file.deletingPathExtension().lastPathComponent
         let slug = base.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }.joined(separator: "-")
-        let stem = slug.isEmpty ? "imported" : String(slug.prefix(100))
-        var name = stem
-        var count = 1
-        while FileManager.default.fileExists(atPath: userDirectory.appendingPathComponent(name).path) {
-            let existing = userDirectory.appendingPathComponent(name).appendingPathComponent("colors.toml")
-            if let old = try? read(existing), old == text { break }
-            count += 1; name = "\(stem)-\(count)"
-        }
-        let directory = userDirectory.appendingPathComponent(name, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let name = slug.isEmpty ? "imported" : String(slug.prefix(100))
+        let root = targetRoot ?? userDirectory
+        let directory = root.appendingPathComponent(name, isDirectory: true)
+        let fm = FileManager.default
+        try fm.createDirectory(at: directory, withIntermediateDirectories: true)
         try Data(text.utf8).write(to: directory.appendingPathComponent("colors.toml"), options: .atomic)
-        refresh(force: true)
-        return current("user:" + name)
+        if isFolder {
+            let previewSrc = url.appendingPathComponent("preview.png")
+            if fm.fileExists(atPath: previewSrc.path), let data = try? Data(contentsOf: previewSrc) {
+                try? data.write(to: directory.appendingPathComponent("preview.png"), options: .atomic)
+            }
+            let bgSrc = url.appendingPathComponent("backgrounds", isDirectory: true)
+            if let files = try? fm.contentsOfDirectory(at: bgSrc, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) {
+                let bgDst = directory.appendingPathComponent("backgrounds", isDirectory: true)
+                try fm.createDirectory(at: bgDst, withIntermediateDirectories: true)
+                for src in files {
+                    let ext = src.pathExtension.lowercased()
+                    guard WallpaperCatalog.supportedExtensions.contains(ext) else { continue }
+                    let dst = bgDst.appendingPathComponent(src.lastPathComponent)
+                    if let data = try? Data(contentsOf: src) {
+                        try? data.write(to: dst, options: .atomic)
+                    }
+                }
+            }
+        }
+        refresh(userDirectory: root, force: true)
+        return current(name)
     }
 }
 

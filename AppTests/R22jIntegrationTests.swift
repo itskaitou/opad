@@ -113,14 +113,14 @@ import SwiftUI
 
     func testFullscreenEscGoesToThePagesModalFirst() throws {
         let (wm, controller, surfaces) = try shell(fullscreen: true)
-        XCTAssertEqual(escape(controller.keyCommands), "fullscreen")
+        XCTAssertEqual(escape(controller.keyCommands), "web-fullscreen-escape")
         surfaces.pageEscape = .modal
         XCTAssertEqual(wm.pageEscape, .modal)
         XCTAssertNil(escape(controller.keyCommands), "Esc reaches the page's dialog")
         wm.pageTookEscape()
         XCTAssertNil(escape(controller.keyCommands), "a modal stays until the page says it closed")
         surfaces.pageEscape = .none
-        XCTAssertEqual(escape(controller.keyCommands), "fullscreen")
+        XCTAssertEqual(escape(controller.keyCommands), "web-fullscreen-escape")
         XCTAssertTrue(wm.desk.current.isFullscreen)
     }
 
@@ -130,7 +130,7 @@ import SwiftUI
         XCTAssertNil(escape(controller.keyCommands), "the first Esc closes the menu")
         wm.pageTookEscape()
         XCTAssertEqual(surfaces.pageEscape, .none)
-        XCTAssertEqual(escape(controller.keyCommands), "fullscreen", "the next leaves fullscreen")
+        XCTAssertEqual(escape(controller.keyCommands), "web-fullscreen-escape", "the next dispatches to page then leaves fullscreen if unhandled")
     }
 
     func testOurBarStillComesBeforeThePage() throws {

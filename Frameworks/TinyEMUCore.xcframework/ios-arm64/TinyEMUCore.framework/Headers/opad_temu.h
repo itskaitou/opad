@@ -72,6 +72,9 @@ void opad_temu_stop(opad_temu_t *vm);
 /* Returns true while the VM thread is alive. */
 bool opad_temu_is_running(opad_temu_t *vm);
 
+/* Returns monotonic milliseconds since the last guest console or network packet activity. */
+uint64_t opad_temu_idle_ms(opad_temu_t *vm);
+
 #ifdef __cplusplus
 }
 #endif

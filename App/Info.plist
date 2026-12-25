@@ -23,14 +23,12 @@
 <string>Fonts/JetBrainsMonoNerdFont-SemiBold.ttf</string>
 </array>
 <key>NSAppTransportSecurity</key><dict>
-  <key>NSAllowsLocalNetworking</key><true/>
-  <key>NSAllowsArbitraryLoadsInWebContent</key><true/>
-  <key>NSExceptionDomains</key><dict>
-    <key>ts.net</key><dict><key>NSIncludesSubdomains</key><true/><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
-    <key>127.0.0.1</key><dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
-  </dict>
+  <key>NSAllowsArbitraryLoads</key><true/>
 </dict>
 <key>UIRequiresFullScreen</key><true/>
+<key>UIApplicationSupportsIndirectInputEvents</key><true/>
+<key>LSSupportsGameMode</key><true/>
+<key>GCSupportsGameMode</key><true/>
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
 <key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string></array>
 <key>CADisableMinimumFrameDurationOnPhone</key><true/>
@@ -38,8 +36,8 @@
 <key>UIFileSharingEnabled</key><true/>
 <key>LSSupportsOpeningDocumentsInPlace</key><true/>
 <key>NSLocationWhenInUseUsageDescription</key><string>OPad uses location access while in use only to display the name of your current Wi-Fi network.</string>
-<key>NSLocalNetworkUsageDescription</key><string>Connect to SSH hosts and web apps on your network.</string>
-<key>NSBonjourServices</key><array><string>_ssh._tcp</string></array>
+<key>NSLocalNetworkUsageDescription</key><string>Connect to SSH hosts, web apps, and OPad Wing second displays on your local network.</string>
+<key>NSBonjourServices</key><array><string>_ssh._tcp</string><string>_opad-wing._tcp</string></array>
 <key>NSSpeechRecognitionUsageDescription</key><string>Transcribe on-device voice dictation into the focused terminal.</string>
 <key>NSFaceIDUsageDescription</key><string>Unlock the OPad lock screen with Face ID.</string>
 <key>NSPhotoLibraryUsageDescription</key><string>Browse your iPad Camera Roll in Folio Files and attach photos or videos to web apps.</string>

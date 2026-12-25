@@ -226,6 +226,7 @@ enum OmarchyMenuAction: Equatable {
     case setBarPosition(BarPosition)
     case setBarBackground(BarBackground)
     case toggleAgentsPill
+    case setIconSet(OmarchyIconSet)
     case setMogCapStyle(MogCapStyle)
     case setMogCapPalette(MogCapMogNetPalette)
     case openMogCapHotkeyPicker
@@ -321,6 +322,7 @@ struct OmarchyMenuContext {
     var agentsPillEnabled: Bool = true
     var barPosition: BarPosition = .top
     var barBackground: BarBackground = .none
+    var iconSet: OmarchyIconSet = .papercraft
     var mogCapStyle: MogCapStyle = .omarchy
     var mogCapPalette: MogCapMogNetPalette = .pistachio
     var leader: WMLeader
@@ -495,7 +497,19 @@ enum OmarchyMenuCatalog {
                 action: .openMogCapHotkeyPicker
             )
         ]
+        let iconSetChildren: [OmarchyMenuItem] = OmarchyIconSet.allCases.map { iconSet in
+            OmarchyMenuItem(
+                id: "appearance.style.icons.\(iconSet.rawValue)",
+                icon: "󰀻",
+                label: iconSet.title,
+                description: iconSet.subtitle,
+                aliases: ["icons", "icon set", iconSet.rawValue, iconSet.title.lowercased()],
+                checked: context.iconSet == iconSet,
+                action: .setIconSet(iconSet)
+            )
+        }
         let styleChildren: [OmarchyMenuItem] = [
+            OmarchyMenuItem(id: "appearance.style.icons", icon: "󰀻", label: "Icons", description: context.iconSet.title, aliases: ["icon set", "papercraft", "arcade", "original", "app icons"], children: iconSetChildren),
             OmarchyMenuItem(id: "appearance.style.bar", icon: "󱔓", label: "Bar", description: "Visibility, position, background", aliases: ["waybar", "menu bar", "panel"], children: barChildren),
             OmarchyMenuItem(id: "appearance.font", icon: "󰛖", label: "Font", description: "Family and size", aliases: ["typeface", "text size"], children: fontChildren),
             OmarchyMenuItem(id: "appearance.style.mogcap", icon: "󰄀", label: "MogCap Style", description: context.mogCapStyle.title, aliases: ["mogcap", "mognet", "capture style", "ai note"], children: mogCapStyleChildren),
@@ -603,6 +617,7 @@ enum OmarchyMenuCatalog {
             OmarchyMenuItem(id: "setup.keyboard", icon: "󰌌", label: "Keyboard", aliases: ["super", "leader", "modifiers"], children: keyboardChildren),
             OmarchyMenuItem(id: "setup.plugins", icon: "󰏗", label: "Plugins", description: "Waybar custom widgets", aliases: ["widgets", "waybar"], children: pluginChildren),
             OmarchyMenuItem(id: "setup.security", icon: "󰌾", label: "Security", description: "Lock password, PIN & Face ID", aliases: ["lock", "password", "pin", "face id", "fingerprint", "privacy"], action: .openPanel("Lock Setup")),
+            OmarchyMenuItem(id: "setup.wing", icon: "󰍹", label: "OPad Wing", description: "Dual-monitor Fold / tablet display", aliases: ["wing", "fold", "second screen", "dual monitor", "companion", "pair"], action: .openPanel("OPad Wing")),
             OmarchyMenuItem(id: "setup.config", icon: "󰒓", label: "Config", description: "Settings / Hosts", aliases: ["settings", "hosts"], action: .openSettings),
             OmarchyMenuItem(id: "setup.importSSHConfig", icon: "󰣀", label: "Import ~/.ssh/config…", description: "Import SSH hosts & ProxyJump", aliases: ["ssh", "config", "import", "proxyjump"], action: .importSSHConfig),
             OmarchyMenuItem(id: "setup.omarchySync", icon: "󰓦", label: "Omarchy Sync", description: "Theme, shell.json, web apps, notes",

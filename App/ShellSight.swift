@@ -211,6 +211,11 @@ import WebKit
             }
             if let rect = layout[tile.id] { out.append(rect) }
         }
+        // The overview draws every workspace's windows at once, each somewhere else than its tile lies.
+        if front, wm.liftoffShown {
+            let stage = areaOrigin(wm), own = wm.liftoff.stageOrigin
+            out += wm.liftoff.coveredRects.map { $0.offsetBy(dx: stage.x - own.x, dy: stage.y - own.y) }
+        }
         // A little over, never under: the titlebar and border go too.
         return out.map { $0.insetBy(dx: -6, dy: -34) }.filter { !$0.isEmpty }
     }
@@ -372,8 +377,12 @@ import WebKit
         for (tile, rect, _) in ordered where !tile.isPrivate {
             switch tile.kind {
             case .web:
-                guard let web = wm.webSurfaces.object(forKey: tile.id as NSUUID)?.web else { continue }
+                guard let surface = wm.webSurfaces.object(forKey: tile.id as NSUUID), let web = surface.web else { continue }
+                let container = surface.browserContainer
+                let wasHidden = container?.isHidden ?? false
+                if wasHidden { container?.isHidden = false }
                 let image: UIImage?? = await withTimeout(snapshotTimeout) { done in web.takeSnapshot(with: nil) { image, _ in done(image) } }
+                if wasHidden { container?.isHidden = true }
                 if let image = image ?? nil { pictures[tile.id] = image }
             case .pencil:
                 let canvasRect = PencilTilePlacement.canvasRect(for: rect, showsHeader: wm.showsHeaders)
@@ -465,8 +474,31 @@ extension ShellSight {
             guiApps: ControlStateConfig.guiApps(wm.config.guiApps ?? []),
             bar: ControlStateConfig.bar(visible: !wm.barHidden, position: wm.barPosition.rawValue, background: wm.barBackground.rawValue),
             dock: ControlStateConfig.dock(position: DockModel.position(wm.config.dock).rawValue, visibility: DockModel.visibility(wm.config.dock).rawValue))
-        return ControlSightState(host: UIDevice.current.name, locked: wm.lock.isLocked, active: wm.desk.active + 1,
-                                 monitors: monitors, spaces: spaces, setup: setup)
+        let wingHost = wm.wingHost
+        let wingSummary = ControlSightState.WingSummary(
+            connected: wingHost.isConnected,
+            state: ControlController.wingStateName(wingHost.sessionState),
+            side: wingHost.arrangement == .wingOnLeft ? "left" : "right",
+            activeMonitor: wingHost.activeMonitor == .wing ? "wing" : "host",
+            activeWingWorkspace: Int(wingHost.activeWingWorkspace),
+            peerName: wingHost.connectedPeerName,
+            transport: wingHost.activeTransport.map { WingSession.badgeLabel(for: $0).lowercased() },
+            rttMs: wingHost.rttMs,
+            dirtyGen: ControlDirtyTracker.shared.dirtyGen(for: ControlScope.wing),
+            frameEpoch: ControlDirtyTracker.shared.frameEpoch
+        )
+        return ControlSightState(
+            host: UIDevice.current.name,
+            locked: wm.lock.isLocked,
+            active: wm.desk.active + 1,
+            monitors: monitors,
+            spaces: spaces,
+            setup: setup,
+            frameEpoch: ControlDirtyTracker.shared.frameEpoch,
+            dirtyGen: ControlDirtyTracker.shared.dirtyGen(for: ControlScope.live),
+            wing: wingSummary,
+            bgSessions: wm.desk.agentSessionNames
+        )
     }
 
     /// A workspace's picture, or one window of it, private tiles blacked out. Locked gives no pixels; a tile made
@@ -666,15 +698,17 @@ extension ShellSight {
                 }
             }
         }
+        let outWidth = Int(out.size.width.rounded())
+        let outHeight = Int(out.size.height.rounded())
         if query.format == .jpeg {
-            guard let jpeg = out.jpegData(compressionQuality: ControlScreenQuery.jpegQuality) else { return nil }
-            return (jpeg, "image/jpeg", width, height)
+            guard let jpeg = out.jpegData(compressionQuality: query.quality) else { return nil }
+            return (jpeg, "image/jpeg", outWidth, outHeight)
         }
         guard let png = out.pngData() else { return nil }
-        if query.resolved(pngBytes: png.count) == .jpeg, let jpeg = out.jpegData(compressionQuality: ControlScreenQuery.jpegQuality) {
-            return (jpeg, "image/jpeg", width, height)
+        if query.resolved(pngBytes: png.count) == .jpeg, let jpeg = out.jpegData(compressionQuality: query.quality) {
+            return (jpeg, "image/jpeg", outWidth, outHeight)
         }
-        return (png, "image/png", width, height)
+        return (png, "image/png", outWidth, outHeight)
     }
 
     nonisolated static func drawGridOverlay(in cg: CGContext, size: CGSize, step: Int) {

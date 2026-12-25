@@ -152,6 +152,106 @@ indirect enum Node: Codable, Equatable {
             return ratio > 0 && ratio < 1 && ids.insert(id).inserted && a.validate(ids: &ids) && b.validate(ids: &ids)
         }
     }
+
+    static func fromTiles(_ tiles: [Tile]) -> Node? {
+        guard let first = tiles.first else { return nil }
+        var root: Node = .leaf(first)
+        for tile in tiles.dropFirst() {
+            root = .split(UUID(), .columns, 0.5, root, .leaf(tile))
+        }
+        return root
+    }
+
+    /// Reorders `srcID` to `toIndex` in leaf order (used by Scrolling column drag-to-reorder).
+    func reordering(_ srcID: UUID, toIndex: Int) -> Node? {
+        var list = tiles
+        guard let cur = list.firstIndex(where: { $0.id == srcID }) else { return nil }
+        let clamped = max(0, min(toIndex, list.count - 1))
+        guard cur != clamped else { return nil }
+        let item = list.remove(at: cur)
+        list.insert(item, at: clamped)
+        return Node.fromTiles(list)
+    }
+
+    /// Reparents `srcID` onto `dstID` according to `zone` (`swap` or 4-edge split).
+    /// Enforces >=160x100 minimum leaf size in `bounds`; falls back to `swap` when `allowSwapFallback` is true.
+    func reparenting(
+        _ srcID: UUID,
+        onto dstID: UUID,
+        zone: TileDropZone,
+        in bounds: CGRect,
+        allowSwapFallback: Bool = true
+    ) -> Node? {
+        guard srcID != dstID,
+              let srcTile = tiles.first(where: { $0.id == srcID }),
+              let dstTile = tiles.first(where: { $0.id == dstID }) else { return nil }
+        if zone == .swap {
+            return swapping(srcTile, dstTile)
+        }
+        guard let withoutSrc = replacing(srcID, with: { _ in nil }) else { return nil }
+        let (axis, placeBefore): (AxisSplit, Bool) = switch zone {
+        case .splitLeft: (.columns, true)
+        case .splitRight: (.columns, false)
+        case .splitTop: (.rows, true)
+        case .splitBottom: (.rows, false)
+        case .swap: (.columns, false)
+        }
+        guard let candidate = withoutSrc.replacing(dstID, with: { target in
+            placeBefore
+                ? .split(UUID(), axis, 0.5, .leaf(srcTile), .leaf(target))
+                : .split(UUID(), axis, 0.5, .leaf(target), .leaf(srcTile))
+        }) else { return nil }
+        if bounds.width >= FloatingLayout.minSize.width && bounds.height >= FloatingLayout.minSize.height {
+            let valid = candidate.layout(in: bounds, gap: ShellGeometry.innerGap).allSatisfy {
+                $0.1.width >= FloatingLayout.minSize.width && $0.1.height >= FloatingLayout.minSize.height
+            }
+            if !valid {
+                return allowSwapFallback ? swapping(srcTile, dstTile) : nil
+            }
+        }
+        return candidate
+    }
+
+    /// Hyprland `smart_resizing = true`: finds deepest ancestor split along `axis` preferring `tileID` on `preferInFirst` side.
+    func resolveSmartSplit(
+        containing tileID: UUID,
+        axis targetAxis: AxisSplit,
+        preferInFirst: Bool,
+        in bounds: CGRect
+    ) -> (id: UUID, ratio: Double, span: CGFloat)? {
+        var preferred: (id: UUID, ratio: Double, span: CGFloat)?
+        var fallback: (id: UUID, ratio: Double, span: CGFloat)?
+        walkSmartSplit(containing: tileID, axis: targetAxis, preferInFirst: preferInFirst, in: bounds, preferred: &preferred, fallback: &fallback)
+        return preferred ?? fallback
+    }
+
+    private func walkSmartSplit(
+        containing tileID: UUID,
+        axis targetAxis: AxisSplit,
+        preferInFirst: Bool,
+        in rect: CGRect,
+        preferred: inout (id: UUID, ratio: Double, span: CGFloat)?,
+        fallback: inout (id: UUID, ratio: Double, span: CGFloat)?
+    ) {
+        guard case let .split(id, axis, ratio, a, b) = self else { return }
+        let inFirst = a.contains(tile: tileID)
+        let inSecond = b.contains(tile: tileID)
+        guard inFirst || inSecond else { return }
+        if axis == targetAxis {
+            let span = axis == .columns ? rect.width : rect.height
+            if inFirst == preferInFirst {
+                preferred = (id, ratio, span)
+            } else {
+                fallback = (id, ratio, span)
+            }
+        }
+        let parts = Self.parts(rect, axis, ratio, ShellGeometry.innerGap)
+        if inFirst {
+            a.walkSmartSplit(containing: tileID, axis: targetAxis, preferInFirst: preferInFirst, in: parts.0, preferred: &preferred, fallback: &fallback)
+        } else {
+            b.walkSmartSplit(containing: tileID, axis: targetAxis, preferInFirst: preferInFirst, in: parts.1, preferred: &preferred, fallback: &fallback)
+        }
+    }
 }
 
 struct Workspace: Codable, Equatable {
@@ -176,6 +276,8 @@ struct Workspace: Codable, Equatable {
     /// Free scroll of the scrolling-layout strip (points from its left end) set by trackpad or touch drag.
     /// Nil = derived from the focused column. Cleared whenever focus moves.
     var stripScroll: Double?
+    /// Minimized tile IDs on tiled/scrolling workspaces (`SUPER+M`, restored via dock or `SUPER+SHIFT+M`).
+    var minimizedTiled: [UUID]?
 
     @discardableResult mutating func add(_ tile: Tile, in bounds: CGRect) -> Bool {
         guard bounds.width >= 160, bounds.height >= 100 else { return false }
@@ -269,6 +371,7 @@ struct Host: Codable, Identifiable, Equatable {
     var imported: Bool?
     var viaTailscale: Bool?
     var tailnet: Bool?
+    var isDefault: Bool? = nil
     /// Omarchy 4.6 keeps the current theme under ~/.local/state; a 3.x host is still read through
     /// `OmarchyHostPaths`' fallback, so either stock value means "not customised".
     static let stockColorsPath = OmarchyHostPaths.current46 + "/theme/colors.toml"
@@ -346,6 +449,7 @@ struct Config: Codable {
     var bar: BarPreferences?
     var pointer: PointerPreferences?
     var hosts: [Host]?
+    var remoteCommands: [String]? = nil
     var webApps: [WebPreset]?
     var guiApps: [GuiAppPreset]?
     var theme: String?
@@ -364,6 +468,8 @@ struct Config: Codable {
     /// drawer. Off by default: out of the box the bar is stock Omarchy and the chevron does not exist (stock hides it with no tray icons).
     var barExtras: Bool?
     var fileServer: FileServerConfig?
+    /// A web app that picks files for the attach sheet and copies them for Cmd+V (see `WebFilePickerConfig`). None by default.
+    var webFilePicker: WebFilePickerConfig?
     /// Options for the corner capture card (see `CaptureConfig`).
     var capture: CaptureConfig?
     var control: ControlConfig?
@@ -371,6 +477,8 @@ struct Config: Codable {
     var urlHandlers: [URLHandlerSpec]?
     /// Held-key repeat for Delete and the arrows (see `KeyRepeatPolicy`); Omarchy's 250 ms / 40 Hz by default.
     var keyboard: KeyboardConfig?
+    /// Runtime keybinding overrides (chord string -> action string, {action, repeat}, or null to unbind).
+    var keybindings: [String: CustomKeybindingValue]?
     var dock: DockConfig?
     var lock: LockConfig?
     var discovery: DiscoveryConfig?
@@ -450,18 +558,21 @@ enum AgentSpacePolicy {
 }
 
 struct Desktop: Codable, Equatable {
-    var spaces = Array(repeating: Workspace(), count: 9)
+    static let maxWorkspaces = 10
+    var spaces = Array(repeating: Workspace(), count: 10)
     var active = 0
+    var previousActive: Int?
+    var savedWidths: [String: Double]?
     var displayMemory: DisplayMemory?
     var scratchpad: Scratchpad?
     var theme: String
     /// R22g N-P1: a pinned pop-out from another workspace holding the keys on the active one.
     var guest: GuestFocus?
-    /// Transient hidden workspaces for background agents (`opad-ctl bg`), excluded from persistence and Waybar `1...9`.
+    /// Transient hidden workspaces for background agents (`opad-ctl bg`), excluded from persistence and Waybar `1...0`.
     var agentSpaces: [String: Workspace] = [:]
 
     enum CodingKeys: String, CodingKey {
-        case spaces, active, displayMemory, scratchpad, theme, guest
+        case spaces, active, previousActive, savedWidths, displayMemory, scratchpad, theme, guest
     }
 
     /// Copy with transient `agentSpaces` cleared, used to avoid unnecessary disk persistence on bg-only updates.
@@ -492,7 +603,7 @@ struct Desktop: Codable, Equatable {
     }
     init(config: Config) {
         theme = config.theme ?? "Tokyo Night"
-        for (i, kinds) in (config.workspaces ?? [[.terminal, .web, .pencil]]).prefix(9).enumerated() {
+        for (i, kinds) in (config.workspaces ?? [[.terminal, .web, .pencil]]).prefix(Self.maxWorkspaces).enumerated() {
             let bounds = CGRect(origin: .zero, size: ShellGeometry.areaSize(for: CGSize(width: 1194, height: 834), quickKeys: false))
             for kind in kinds.prefix(8) {
                 let tile = Tile(kind: kind)
@@ -507,8 +618,10 @@ struct Desktop: Codable, Equatable {
         }
     }
     static func restore(from file: URL, config: Config) -> Self {
-        guard let data = try? Data(contentsOf: file), let state = try? JSONDecoder().decode(Self.self, from: data),
-              state.spaces.count == 9, state.spaces.indices.contains(state.active) else { return Self(config: config) }
+        guard let data = try? Data(contentsOf: file), var state = try? JSONDecoder().decode(Self.self, from: data),
+              (state.spaces.count == 9 || state.spaces.count == Self.maxWorkspaces),
+              state.spaces.indices.contains(state.active) else { return Self(config: config) }
+        while state.spaces.count < Self.maxWorkspaces { state.spaces.append(Workspace()) }
         var ids = Set<UUID>()
         for space in state.spaces {
             guard let root = space.root else {
@@ -673,7 +786,7 @@ struct BackgroundWorkspaceActivityStore: Equatable, Sendable {
         tileCount: Int,
         now: Date = Date()
     ) {
-        guard (0..<9).contains(workspaceIndex), workspaceIndex != activeWorkspace else { return }
+        guard (0..<Desktop.maxWorkspaces).contains(workspaceIndex), workspaceIndex != activeWorkspace else { return }
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
         entries[workspaceIndex] = BackgroundWorkspaceActivity(
             workspaceIndex: workspaceIndex,

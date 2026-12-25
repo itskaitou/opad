@@ -1,0 +1,8 @@
+{
+  "name": "opad-wing-model-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:tear": "tear test wing-e2e.tear.ts --runs 30 --max-steps 16 --concurrency 2"
+  }
+}

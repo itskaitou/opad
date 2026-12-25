@@ -253,7 +253,7 @@ struct OmarchyMenuView: View {
                                     if let icon = AppIconResolver.icon(for: item) {
                                         // Every kind (PNG, Nerd Font glyph, monogram) goes through AppIconView: the glyph's
                                         // measured ink is centred in the 22 pt box, never a Text line box that sits off-centre.
-                                        AppIconView(icon: icon, size: Metrics.icon, ink: theme.bg)
+                                        AppIconView(icon: icon, size: Metrics.icon, ink: theme.bg, themed: theme, appName: item.label, isAppIcon: item.id.hasPrefix("apps."))
                                             .frame(width: Metrics.iconSlot, height: navigator.rowHeight, alignment: .center)
                                         .padding(.leading, 8)
                                         Spacer().frame(width: 6)
@@ -645,6 +645,10 @@ struct OmarchyMenuView: View {
             wm.dismiss()
         case .toggleAgentsPill:
             wm.agentUsage.setEnabled(!wm.agentUsage.enabled)
+            navigator.refresh(root: wm.buildOmarchyMenuRoot())
+        case let .setIconSet(set):
+            wm.setIconSet(set)
+            wm.notifications.post(title: "Icons: \(set.title)", kind: .confirmation)
             navigator.refresh(root: wm.buildOmarchyMenuRoot())
         case let .setMogCapStyle(style):
             wm.mogCap.setStyle(style)

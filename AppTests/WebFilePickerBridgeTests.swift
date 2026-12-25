@@ -19,14 +19,19 @@ import WebKit
 
     func testProgrammaticFileInputClickInterceptsAndInjectsRealFilesInWKWebView() async throws {
         let tinyPNG = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")!
-        let b64 = tinyPNG.base64EncodedString()
+        let shot = FileManager.default.temporaryDirectory.appendingPathComponent("bridge-\(UUID().uuidString)/shot.png")
+        try FileManager.default.createDirectory(at: shot.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try tinyPNG.write(to: shot)
+        defer { try? FileManager.default.removeItem(at: shot.deletingLastPathComponent()) }
         var receivedRequest: WebFilePicker.Request?
 
         let cfg = WKWebViewConfiguration()
         cfg.websiteDataStore = .nonPersistent()
-        let bridge = WebFilePickerBridge { req, reply in
+        let picker = WebFilePickerController()
+        let bridge = WebFilePickerBridge { req, source, reply in
             receivedRequest = req
-            reply(["action": "files", "files": [["name": "shot.png", "mime": "image/png", "base64": b64]]])
+            picker.present(req, to: .web(source.web!, frame: source.frame, .capturedInput(txId: req.txId ?? "")), reply: reply)
+            picker.attach([.local(shot)])
         }
         cfg.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: WebFilePicker.handlerName)
         cfg.userContentController.addUserScript(WKUserScript(source: WebFilePicker.script, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
@@ -67,7 +72,12 @@ import WebKit
                 break
             }
         }
-        XCTAssertEqual(receivedRequest, WebFilePicker.Request(accept: "image/png,image/jpeg", multiple: true))
+        XCTAssertEqual(receivedRequest?.accept, "image/png,image/jpeg")
+        XCTAssertEqual(receivedRequest?.multiple, true)
+        XCTAssertNotNil(receivedRequest?.txId)
+        XCTAssertNil(picker.session, "a delivered sheet closes itself")
+        let left = try await web.evaluateJavaScript("Object.keys(window.__opadPendingFileInputs).length") as? Int
+        XCTAssertEqual(left, 0)
         XCTAssertEqual(attached, "[{\"name\":\"shot.png\",\"type\":\"image/png\",\"size\":70}]")
     }
 }

@@ -41,6 +41,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -177,6 +178,12 @@ private fun BrowserTile(
     var isLoading by remember(placement.id) { mutableStateOf(false) }
     var fullscreenView by remember(placement.id) { mutableStateOf<View?>(null) }
     var fullscreenCallback by remember(placement.id) { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
+
+    DisposableEffect(placement.id) {
+        onDispose {
+            shell.webViewRefs.remove(placement.id)
+        }
+    }
 
     fun navigate(raw: String) {
         val trimmed = raw.trim()
@@ -427,6 +434,12 @@ private fun BrowserTile(
                                     urlText = url
                                     shell.browserUrls[placement.id] = url
                                 }
+                                shell.pendingWebScroll.remove(placement.id)?.let { (sx, sy) ->
+                                    if (sx > 0 || sy > 0) {
+                                        shell.webScrollOffsets[placement.id] = sx.toDouble() to sy.toDouble()
+                                        view?.evaluateJavascript("window.scrollTo($sx, $sy);", null)
+                                    }
+                                }
                                 // Bridge browser window.Notification API to OPad NotificationsDeck
                                 view?.evaluateJavascript(
                                     "if (window.OPadWebNotif && !window.__opadNotifPatched) { window.__opadNotifPatched = true; window.Notification = function(t, o){ window.OPadWebNotif.post(String(t||), String((o&&o.body)||)); }; window.Notification.permission = granted; window.Notification.requestPermission = function(){ return Promise.resolve(granted); }; }",
@@ -434,7 +447,17 @@ private fun BrowserTile(
                                 )
                             }
                         }
+                        setOnScrollChangeListener { _, scrollX, scrollY, _, _ ->
+                            shell.webScrollOffsets[placement.id] = scrollX.toDouble() to scrollY.toDouble()
+                        }
+                        if (shell.webDesktopMode[placement.id] == true) {
+                            settings.userAgentString =
+                                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+                            settings.useWideViewPort = true
+                            settings.loadWithOverviewMode = true
+                        }
                         loadUrl(urlText)
+                        shell.webViewRefs[placement.id] = this
                         webViewRef = this
                     }
                 },
@@ -557,8 +580,9 @@ private fun FilesTile(
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(modifier = Modifier.weight(1f))
-            if (shell.savedHosts.isNotEmpty()) {
-                val host = shell.savedHosts.first()
+            val defaultSftpHost = SshHostsBridge.resolveDefaultTarget(shell.savedHosts)
+            if (defaultSftpHost != null) {
+                val host = defaultSftpHost
                 var sftpStatus by remember(host.id) { mutableStateOf("SFTP: ${host.name}") }
                 Text(
                     text = sftpStatus,

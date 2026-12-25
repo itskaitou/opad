@@ -55,6 +55,11 @@ final class LayoutSwitchIntegrationTests: XCTestCase {
     func testDockEdgeTapToggles() {
         let wm = shell()
         XCTAssertFalse(wm.dockRevealed)
+        var shellRedraws = 0
+        let watch = wm.objectWillChange.sink { shellRedraws += 1 }
+        wm.dockRevealed = true; wm.dockRevealed = false
+        XCTAssertEqual(shellRedraws, 0, "sliding the dock must not redraw the whole shell")
+        watch.cancel()
         wm.run("dock"); XCTAssertTrue(wm.dockRevealed)
         wm.run("dock"); XCTAssertFalse(wm.dockRevealed)
     }

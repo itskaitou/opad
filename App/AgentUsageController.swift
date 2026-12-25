@@ -27,12 +27,22 @@ import UIKit
     private var generation = 0
     private var ownedSSH: SSHClient?
     private var ownedHostID: String?
+    private var isStarted = false
+    private var lifecycleObservers: [NSObjectProtocol] = []
 
     init(defaults: UserDefaults = .standard) {
         enabled = defaults.object(forKey: AgentUsage.preference) as? Bool ?? true
+        let center = NotificationCenter.default
+        lifecycleObservers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.pauseForBackground() }
+        })
+        lifecycleObservers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.resumeFromBackground() }
+        })
     }
 
     deinit {
+        lifecycleObservers.forEach(NotificationCenter.default.removeObserver)
         loopTask?.cancel()
         let ssh = ownedSSH
         if let ssh { Task { try? await ssh.close() } }
@@ -56,7 +66,8 @@ import UIKit
     }
 
     func start() {
-        guard loopTask == nil else { return }
+        isStarted = true
+        guard loopTask == nil, UIApplication.shared.applicationState != .background else { return }
         loopTask = Task { [weak self] in
             while !Task.isCancelled {
                 self?.tick()
@@ -66,9 +77,21 @@ import UIKit
     }
 
     func stop() {
+        isStarted = false
         loopTask?.cancel()
         loopTask = nil
         closeOwnedSSH()
+    }
+
+    private func pauseForBackground() {
+        loopTask?.cancel()
+        loopTask = nil
+        closeOwnedSSH()
+    }
+
+    private func resumeFromBackground() {
+        guard isStarted, enabled else { return }
+        start()
     }
 
     private func closeOwnedSSH() {
@@ -88,7 +111,7 @@ import UIKit
 
     /// Fetches when a host first becomes available, then every `refreshSeconds`; clears when no host is configured.
     func tick(now: ContinuousClock.Instant = .now) {
-        guard enabled, UIApplication.shared.applicationState != .background else { return }
+        guard enabled, UIApplication.shared.applicationState != .background, wm?.gamingQuietActive != true else { return }
         guard let (id, _, _) = connection() else {
             if hostID != nil || !agents.isEmpty { hostID = nil; agents = []; hostName = nil; failed = false; fetchedAt = nil }
             closeOwnedSSH()

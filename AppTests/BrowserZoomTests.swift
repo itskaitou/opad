@@ -355,6 +355,37 @@ final class BrowserZoomTests: XCTestCase {
         try await Task.sleep(nanoseconds: 400_000_000)
         XCTAssertEqual(reloads, 0, "closing sibling must not reload responsive page")
     }
+    /// Sideways lock: an app tile holds whatever its layout spills, a browser tab pans only a truly wide page, and a
+    /// pinch frees both.
+    func testSideLockFollowsTileKindAndPinch() async throws {
+        let host = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first!
+        for (extra, tab) in [(0, true), (12, true), (330, false)] {
+            let web = TileWebView(frame: CGRect(x: 0, y: 0, width: 600, height: 500), configuration: WKWebViewConfiguration())
+            host.addSubview(web)
+            defer { web.removeFromSuperview() }
+            let loader = LoadWaiter()
+            web.navigationDelegate = loader
+            await loader.load(web, html: "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1,minimum-scale=1,shrink-to-fit=no'><style>body{margin:0}</style><div style='width:\(600 + extra)px;height:3000px'>x</div>")
+            try await Task.sleep(nanoseconds: 400_000_000)
+            XCTAssertEqual(web.sideRange.maxX, CGFloat(extra), accuracy: 1)
+            XCTAssertEqual(web.isSideLocked, tab, "browser tab, \(extra) pt over")
+            XCTAssertEqual(web.scrollView.showsHorizontalScrollIndicator, !tab)
+            web.holdsSideAsApp = true
+            XCTAssertTrue(web.isSideLocked, "web app, \(extra) pt over")
+            XCTAssertFalse(web.scrollView.showsHorizontalScrollIndicator)
+            web.scrollView.setZoomScale(2, animated: false)
+            try await Task.sleep(nanoseconds: 200_000_000)
+            XCTAssertFalse(web.isSideLocked, "a pinched page pans")
+        }
+    }
+
+    func testSideLockRestsAtTheReadingEdge() {
+        XCTAssertEqual(WebSideLock.held(offsetX: 90, locked: true, rightToLeft: false, minX: 0, maxX: 330), 0)
+        XCTAssertEqual(WebSideLock.held(offsetX: 90, locked: true, rightToLeft: true, minX: 0, maxX: 330), 330)
+        XCTAssertEqual(WebSideLock.held(offsetX: 90, locked: false, rightToLeft: false, minX: 0, maxX: 330), 90)
+        XCTAssertEqual(WebSideLock.held(offsetX: -40, locked: false, rightToLeft: false, minX: 0, maxX: 330), 0)
+        XCTAssertEqual(WebSideLock.held(offsetX: 400, locked: false, rightToLeft: false, minX: 0, maxX: 330), 330)
+    }
 }
 
 private final class LoadWaiter: NSObject, WKNavigationDelegate {

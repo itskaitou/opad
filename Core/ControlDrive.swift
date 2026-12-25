@@ -23,6 +23,7 @@ enum ControlRoute: String, CaseIterable, Sendable {
     case notify = "/v1/notify"
     case capabilities = "/v1/capabilities"
     case settings = "/v1/settings"
+    case keybindings = "/v1/keybindings"
     case themes = "/v1/themes"
     case action = "/v1/action"
     case tileMove = "/v1/tile/move"
@@ -32,6 +33,7 @@ enum ControlRoute: String, CaseIterable, Sendable {
     case batch = "/v1/batch"
     case what = "/v1/what"
     case fingerprint = "/v1/fingerprint"
+    case gestures = "/v1/gestures"
     case bgSessions = "/v1/bg/sessions"
     case bgTiles = "/v1/bg/tiles"
     case bgScreen = "/v1/bg/screen"
@@ -43,6 +45,14 @@ enum ControlRoute: String, CaseIterable, Sendable {
     case bgClip = "/v1/bg/clip"
     case bgClean = "/v1/bg/clean"
     case pencilDraw = "/v1/pencil/draw"
+    case wingStatus = "/v1/wing/status"
+    case wingStartHost = "/v1/wing/start-host"
+    case wingDisconnect = "/v1/wing/disconnect"
+    case wingAction = "/v1/wing/action"
+    case events = "/v1/events"
+    case steer = "/v1/steer"
+    case copilotRun = "/v1/copilot/run"
+    case copilotHud = "/v1/copilot/hud"
 
     static func find(_ path: String) -> ControlRoute? {
         let trimmed = path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
@@ -54,7 +64,7 @@ enum ControlRoute: String, CaseIterable, Sendable {
     var access: ControlAccess {
         switch self {
         case .state, .screen, .screenshot, .capabilities, .themes, .what,
-             .fingerprint, .bgSessions, .bgTiles, .bgScreen: return .read
+             .fingerprint, .gestures, .bgSessions, .bgTiles, .bgScreen, .wingStatus, .events: return .read
         default: return .drive
         }
     }
@@ -62,16 +72,16 @@ enum ControlRoute: String, CaseIterable, Sendable {
     /// Method-aware access: `GET /v1/settings` and `GET /v1/bg/content` are read-only; mutations need drive.
     func access(for method: String) -> ControlAccess {
         guard methods.contains(method) else { return .drive }
-        if self == .settings || self == .bgContent { return method == "GET" ? .read : .drive }
+        if self == .settings || self == .keybindings || self == .bgContent { return method == "GET" ? .read : .drive }
         return access
     }
 
     var methods: Set<String> {
         switch self {
         case .state, .screen, .status, .tileContent, .capabilities, .themes, .what,
-             .fingerprint, .bgSessions, .bgTiles: return ["GET"]
+             .fingerprint, .gestures, .bgSessions, .bgTiles, .wingStatus, .events: return ["GET"]
         case .screenshot, .bgScreen: return ["GET", "HEAD"]
-        case .settings, .bgContent, .bgClip: return ["GET", "POST"]
+        case .settings, .keybindings, .bgContent, .bgClip: return ["GET", "POST"]
         default: return ["POST"]
         }
     }
@@ -142,8 +152,17 @@ enum ControlAction: Equatable, Sendable {
     case toast(String, duration: Double?)
     case barWidget(BarWidgetRequest)
     case notify(NotifyRequest)
+    struct KeybindingsMutation: Equatable, Sendable {
+        enum Op: String, Equatable, Sendable { case set, unset, unbind, reset }
+        var op: Op
+        var chord: String?
+        var action: String?
+        var repeats: Bool?
+    }
     case getSettings
     case patchSettings(ControlSettingsPatch)
+    case getKeybindings
+    case mutateKeybindings(KeybindingsMutation)
     case themes
     case shellAction(ControlShellAction)
     case tileMove(id: String?, workspace: Int)
@@ -153,6 +172,8 @@ enum ControlAction: Equatable, Sendable {
     case batch(ControlBatchRequest)
     case what(includeTiles: Bool = false, workspace: Int? = nil)
     case fingerprint
+    /// The gesture recorder's lines (`gestureLog` turns it on).
+    case gestures
     case bgSessions
     case bgTiles(session: String)
     case bgOpen(session: String, Open)
@@ -164,6 +185,33 @@ enum ControlAction: Equatable, Sendable {
     case bgClipSet(session: String, text: String)
     case bgClean(session: String?, all: Bool)
     case pencilDraw(PencilDrawRequest)
+    struct WingActionRequest: Equatable, Sendable {
+        var op: String             // focus-wing | focus-host | workspace | throw-to-wing | throw-to-host | open-url | open-terminal | close | key | scroll
+        var workspace: Int? = nil
+        var url: String? = nil
+        var evdevCode: UInt16? = nil
+        var modifiers: UInt32 = 0
+        var dx: Float = 0
+        var dy: Float = 0
+    }
+
+    struct SteerRequest: Equatable, Sendable {
+        var command: String
+        var monitor: String? = nil       // "host" | "wing"
+        var session: String? = nil       // "bg:<name>" or "<name>"
+        var live: Bool = false
+        var hud: Bool = false
+        var runId: String? = nil
+        var expectedFrameEpoch: UInt64? = nil
+    }
+
+    case wingStatus
+    case wingStartHost(side: String?, verticalAlign: Double?, rotateSecret: Bool)
+    case wingDisconnect
+    case wingAction(WingActionRequest)
+    case steer(SteerRequest)
+    case copilotRun(op: String, runId: String, hud: Bool)
+    case copilotHud(visible: Bool, label: String?, x: Double?, y: Double?, runId: String?)
 
     struct Bad: Error, Equatable { var message: String }
 
@@ -189,11 +237,20 @@ enum ControlAction: Equatable, Sendable {
         if route == .settings && method == "GET" {
             return .success(.getSettings)
         }
+        if route == .keybindings && method == "GET" {
+            return .success(.getKeybindings)
+        }
         if route == .fingerprint {
             return .success(.fingerprint)
         }
+        if route == .gestures {
+            return .success(.gestures)
+        }
         if route == .bgSessions {
             return .success(.bgSessions)
+        }
+        if route == .wingStatus {
+            return .success(.wingStatus)
         }
         if route == .bgTiles {
             guard let session = AgentSpacePolicy.normalizeSession(queryValue(query, "session")) else {
@@ -333,6 +390,26 @@ enum ControlAction: Equatable, Sendable {
             return ControlBatchRequest.parse(object).map { .batch($0) }
         case .settings:
             return ControlSettingsPatch.parse(object).map { .patchSettings($0) }
+        case .keybindings:
+            let rawOp = (str("op") ?? "set").lowercased()
+            guard let op = KeybindingsMutation.Op(rawValue: rawOp) else {
+                return .failure(Bad(message: "op must be set, unset, unbind, or reset"))
+            }
+            let chord = str("chord")
+            let act = str("action")
+            let rep = bool("repeat")
+            switch op {
+            case .set:
+                guard let chord, let act else { return .failure(Bad(message: "chord and action are required for set")) }
+                guard KeyChordSpec.parse(chord) != nil else { return .failure(Bad(message: "invalid chord: \(chord)")) }
+                return .success(.mutateKeybindings(.init(op: .set, chord: chord, action: act, repeats: rep)))
+            case .unset, .unbind:
+                guard let chord else { return .failure(Bad(message: "chord is required for \(op.rawValue)")) }
+                guard KeyChordSpec.parse(chord) != nil else { return .failure(Bad(message: "invalid chord: \(chord)")) }
+                return .success(.mutateKeybindings(.init(op: op, chord: chord, action: nil, repeats: nil)))
+            case .reset:
+                return .success(.mutateKeybindings(.init(op: .reset, chord: nil, action: act, repeats: nil)))
+            }
         case .action:
             guard let raw = str("action") else { return .failure(Bad(message: "action is required")) }
             guard let parsed = ControlShellAction(rawValue: raw) else {
@@ -482,6 +559,85 @@ enum ControlAction: Equatable, Sendable {
             return .success(.bgClipSet(session: session, text: String(text.prefix(128 * 1024))))
         case .pencilDraw:
             return PencilDrawRequest.parse(object).map { .pencilDraw($0) }
+        case .wingStartHost:
+            var side: String? = nil
+            if let rawSide = str("side")?.lowercased() {
+                guard rawSide == "left" || rawSide == "right" else {
+                    return .failure(Bad(message: "side must be left or right"))
+                }
+                side = rawSide
+            }
+            var vAlign: Double? = nil
+            if let rawAlign = object["verticalAlign"] {
+                guard let num = ControlJSONType.strictDouble(rawAlign), (-1.0...1.0).contains(num) else {
+                    return .failure(Bad(message: "verticalAlign must be a number in -1.0...1.0"))
+                }
+                vAlign = num
+            }
+            var rotate = false
+            if let rawRotate = object["rotateSecret"] {
+                guard let b = ControlJSONType.strictBool(rawRotate) else {
+                    return .failure(Bad(message: "rotateSecret must be a boolean"))
+                }
+                rotate = b
+            }
+            return .success(.wingStartHost(side: side, verticalAlign: vAlign, rotateSecret: rotate))
+        case .wingDisconnect:
+            return .success(.wingDisconnect)
+        case .wingAction:
+            guard let op = str("op")?.lowercased() ?? str("action")?.lowercased() else {
+                return .failure(Bad(message: "op is required"))
+            }
+            let ws = object["workspace"] as? Int
+            let url = str("url")
+            let evdev = (object["evdev"] as? Int ?? object["keycode"] as? Int).flatMap { $0 >= 0 && $0 <= 65535 ? UInt16($0) : nil }
+            let mods = (object["modifiers"] as? Int).map { UInt32(max(0, $0)) } ?? 0
+            let dx = Float(ControlJSONType.strictDouble(object["dx"] ?? 0.0) ?? 0.0)
+            let dy = Float(ControlJSONType.strictDouble(object["dy"] ?? 0.0) ?? 0.0)
+            return .success(.wingAction(WingActionRequest(op: op, workspace: ws, url: url, evdevCode: evdev, modifiers: mods, dx: dx, dy: dy)))
+        case .steer:
+            guard let command = str("command") ?? str("cmd") ?? str("text") else {
+                return .failure(Bad(message: "command is required"))
+            }
+            let monitor = str("monitor")?.lowercased()
+            if let monitor, monitor != "host" && monitor != "wing" {
+                return .failure(Bad(message: "monitor must be host or wing"))
+            }
+            var session: String? = nil
+            if let rawSession = str("session") {
+                let clean = rawSession.hasPrefix("bg:") ? String(rawSession.dropFirst(3)) : rawSession
+                guard let norm = AgentSpacePolicy.normalizeSession(clean) else {
+                    return .failure(Bad(message: "session must match [a-z0-9_-]{1,24}"))
+                }
+                session = norm
+            }
+            let live = (object["live"] as? Bool) ?? false
+            let hud = (object["hud"] as? Bool) ?? false
+            let runId = str("runId")
+            let expectedEpoch: UInt64? = (object["expectedFrameEpoch"] as? NSNumber).map { $0.uint64Value }
+            return .success(.steer(SteerRequest(
+                command: command,
+                monitor: monitor,
+                session: session,
+                live: live,
+                hud: hud,
+                runId: runId,
+                expectedFrameEpoch: expectedEpoch
+            )))
+        case .copilotRun:
+            guard let op = str("op")?.lowercased(), ["start", "begin", "finish", "end", "stop"].contains(op) else {
+                return .failure(Bad(message: "op must be start or finish"))
+            }
+            let runId = str("runId") ?? UUID().uuidString
+            let hud = (object["hud"] as? Bool) ?? false
+            return .success(.copilotRun(op: op, runId: runId, hud: hud))
+        case .copilotHud:
+            let visible = (object["visible"] as? Bool) ?? true
+            let label = str("label")
+            let x = object["x"].flatMap { ControlJSONType.strictDouble($0) }
+            let y = object["y"].flatMap { ControlJSONType.strictDouble($0) }
+            let runId = str("runId")
+            return .success(.copilotHud(visible: visible, label: label, x: x, y: y, runId: runId))
         case .bgClean:
             let all: Bool
             if let rawAll = object["all"] {
@@ -497,7 +653,7 @@ enum ControlAction: Equatable, Sendable {
                 return .failure(Bad(message: "session must match [a-z0-9_-]{1,24}"))
             }
             return .success(.bgClean(session: session, all: false))
-        case .state, .screen, .screenshot, .bgScreen, .status, .command, .tileContent, .capabilities, .themes, .what, .fingerprint, .bgSessions, .bgTiles:
+        case .state, .screen, .screenshot, .bgScreen, .status, .command, .tileContent, .capabilities, .themes, .what, .fingerprint, .gestures, .bgSessions, .bgTiles, .wingStatus, .events:
             return .failure(Bad(message: "not an action"))
         }
     }

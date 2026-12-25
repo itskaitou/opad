@@ -218,7 +218,11 @@ import XCTest
     }
 
     private func escape(_ commands: [UIKeyCommand]?) -> UIKeyCommand? {
-        commands?.first { $0.input == UIKeyCommand.inputEscape && $0.modifierFlags.isEmpty && $0.propertyList as? String == "fullscreen" }
+        commands?.first {
+            $0.input == UIKeyCommand.inputEscape
+                && $0.modifierFlags.isEmpty
+                && ($0.propertyList as? String == "fullscreen" || $0.propertyList as? String == "web-fullscreen-escape")
+        }
     }
 
     func testAPageModalShownAfterTheCommandsWereReadDeclinesEsc() throws {
@@ -251,6 +255,7 @@ import XCTest
         XCTAssertTrue(ShellController.escapeCommandStands(action: "fullscreen", input: "f", manager: wm))
         XCTAssertTrue(ShellController.escapeCommandStands(action: "web-escape", input: UIKeyCommand.inputEscape, manager: wm))
         XCTAssertFalse(ShellController.escapeCommandStands(action: "fullscreen", input: UIKeyCommand.inputEscape, manager: wm))
+        XCTAssertFalse(ShellController.escapeCommandStands(action: "web-fullscreen-escape", input: UIKeyCommand.inputEscape, manager: wm))
     }
 
     // MARK: d-N3 / d-N4 / k-NEW-P1-1 on real WebKit

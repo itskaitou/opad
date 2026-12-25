@@ -1,8 +1,11 @@
 package org.omarchypad.shell
 
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.WindowManager
+import kotlin.math.hypot
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
@@ -31,10 +34,20 @@ import androidx.core.view.WindowInsetsControllerCompat
 import uniffi.opad_core.BarPositionMode
 import uniffi.opad_core.DockPositionMode
 import uniffi.opad_core.WmRect
+import org.omarchypad.shell.wing.AndroidViewInputSink
+import org.omarchypad.shell.wing.WingController
+import org.omarchypad.shell.wing.WingModeShell
 
 class MainActivity : FragmentActivity() {
     private var shellRef: ShellState? = null
+    private var wingRef: WingController? = null
+    private var dispatchingWingKey = false
     private val consumedKeyCodes = mutableSetOf<Int>()
+    private var pointerDragArmed = false
+    private var pointerDragActive = false
+    private var pointerDragStartX = 0f
+    private var pointerDragStartY = 0f
+    private var pointerDragSecondaryOrShift = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,25 +56,63 @@ class MainActivity : FragmentActivity() {
         setContent {
             val scope = rememberCoroutineScope()
             val shell = remember { ShellState(applicationContext, scope) }
+            val inputSink = remember {
+                AndroidViewInputSink(
+                    viewProvider = { window?.decorView },
+                    keyDispatcher = { ev -> dispatchWingKeyEvent(ev) },
+                )
+            }
+            val wing = remember(shell) { WingController(applicationContext, shell, scope, inputSink) }
+            shell.wingController = wing
             shellRef = shell
+            wingRef = wing
+            LaunchedEffect(wing) {
+                val launchPairUri = intent?.getStringExtra("wing_pair_uri")
+                    ?: intent?.dataString?.takeIf { it.startsWith("opad-wing://") }
+                if (!launchPairUri.isNullOrBlank()) {
+                    wing.switchDisplayMode(org.omarchypad.shell.wing.DisplayMode.WING)
+                    wing.pairWithUri(launchPairUri)
+                }
+            }
             LaunchedEffect(shell) {
                 shell.snapshotCaptureHook = { wsIdx ->
                     shell.snapshotCache.captureFromWindow(wsIdx, window, window.decorView)
                 }
                 shell.startControlApi()
             }
-            LaunchedEffect(shell.stayAwake) {
-                if (shell.stayAwake) {
+            val keepScreenOn = shell.stayAwake ||
+                (wing.displayMode == org.omarchypad.shell.wing.DisplayMode.WING && wing.keepWorkspaceVisible)
+            LaunchedEffect(keepScreenOn) {
+                if (keepScreenOn) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
             }
-            OPadDesktopRoot(shell = shell)
+            LaunchedEffect(wing.wakeSignalEpoch) {
+                if (wing.wakeSignalEpoch > 0) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    val lp = window.attributes
+                    if (lp.screenBrightness >= 0f && lp.screenBrightness < 0.1f) {
+                        lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                        window.attributes = lp
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                        runCatching { setTurnScreenOn(true) }
+                    }
+                }
+            }
+            WingModeShell(shell = shell, controller = wing)
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        wingRef?.onAppResumed()
+    }
+
     override fun onDestroy() {
+        wingRef?.shutdown()
         shellRef?.stopControlApi()
         shellRef?.stopPairingServer()
         super.onDestroy()
@@ -80,6 +131,93 @@ class MainActivity : FragmentActivity() {
         controller.hide(WindowInsetsCompat.Type.systemBars())
     }
 
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        val shell = shellRef
+        if (shell != null) {
+            if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+                if (shell.activeModal == ShellModal.SCREENSAVER) {
+                    shell.wakeScreensaver(fromKey = false)
+                    return true
+                }
+                shell.recordUserActivity()
+            }
+            val density = resources.displayMetrics.density.coerceAtLeast(1f)
+            val remoteMeta = wingRef?.inputBridge?.currentMetaState ?: 0
+            val combinedMeta = ev.metaState or remoteMeta
+            val modHeld = (combinedMeta and (KeyEvent.META_ALT_ON or KeyEvent.META_META_ON)) != 0
+            val shiftHeld = (combinedMeta and KeyEvent.META_SHIFT_ON) != 0
+            val secondaryHeld = (ev.buttonState and MotionEvent.BUTTON_SECONDARY) != 0
+
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    pointerDragArmed = false
+                    pointerDragActive = false
+                    if (modHeld &&
+                        shell.activeModal == ShellModal.NONE &&
+                        shell.activeBarPanel == null &&
+                        !shell.activeWorkspace.fullscreen
+                    ) {
+                        pointerDragArmed = true
+                        pointerDragStartX = ev.x
+                        pointerDragStartY = ev.y
+                        pointerDragSecondaryOrShift = secondaryHeld || shiftHeld
+                    }
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (pointerDragActive) {
+                        shell.updatePointerDrag((ev.x / density).toDouble(), (ev.y / density).toDouble())
+                        return true
+                    }
+                    if (pointerDragArmed) {
+                        val dist = hypot((ev.x - pointerDragStartX).toDouble(), (ev.y - pointerDragStartY).toDouble())
+                        if (dist >= 4.0 * density) {
+                            pointerDragArmed = false
+                            val started = shell.beginPointerDrag(
+                                xDp = (pointerDragStartX / density).toDouble(),
+                                yDp = (pointerDragStartY / density).toDouble(),
+                                secondaryOrShift = pointerDragSecondaryOrShift || secondaryHeld || shiftHeld,
+                            )
+                            if (started) {
+                                pointerDragActive = true
+                                val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+                                runCatching { super.dispatchTouchEvent(cancel) }
+                                cancel.recycle()
+                                shell.updatePointerDrag((ev.x / density).toDouble(), (ev.y / density).toDouble())
+                                return true
+                            }
+                        }
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    pointerDragArmed = false
+                    if (pointerDragActive) {
+                        pointerDragActive = false
+                        shell.endPointerDrag(cancelled = false)
+                        return true
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    pointerDragArmed = false
+                    if (pointerDragActive) {
+                        pointerDragActive = false
+                        shell.endPointerDrag(cancelled = true)
+                        return true
+                    }
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun dispatchWingKeyEvent(event: KeyEvent): Boolean {
+        dispatchingWingKey = true
+        return try {
+            dispatchKeyEvent(event)
+        } finally {
+            dispatchingWingKey = false
+        }
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val shell = shellRef
         if (shell != null) {
@@ -87,6 +225,13 @@ class MainActivity : FragmentActivity() {
                 return true
             }
             if (event.action == KeyEvent.ACTION_DOWN) {
+                if (event.keyCode == KeyEvent.KEYCODE_ESCAPE && shell.isPointerDragging) {
+                    pointerDragArmed = false
+                    pointerDragActive = false
+                    shell.endPointerDrag(cancelled = true)
+                    consumedKeyCodes.add(event.keyCode)
+                    return true
+                }
                 if (shell.activeModal == ShellModal.SCREENSAVER) {
                     shell.wakeScreensaver(fromKey = true)
                     consumedKeyCodes.add(event.keyCode)
@@ -151,6 +296,18 @@ class MainActivity : FragmentActivity() {
                     }
                 }
 
+                val wingCtrl = wingRef
+                if (wingCtrl != null && wingCtrl.handleLocalSuperShortcut(
+                        keyCode = event.keyCode,
+                        isShiftPressed = event.isShiftPressed,
+                        isSuperPressed = event.isMetaPressed || event.isAltPressed,
+                    )
+                ) {
+                    consumedKeyCodes.add(event.keyCode)
+                    return true
+                }
+
+                val fromWing = dispatchingWingKey
                 val action = HardwareKeyRouter.resolve(
                     keyCode = event.keyCode,
                     isMetaPressed = event.isMetaPressed,
@@ -162,8 +319,12 @@ class MainActivity : FragmentActivity() {
                         shell.activeBarPanel != null ||
                         shell.hoveredWorkspace != null,
                     isRightAltPressed = isRightAlt,
+                    fromWing = fromWing,
                 )
                 if (action != null) {
+                    if (fromWing) {
+                        wingCtrl?.liveWorkspaceActive = true
+                    }
                     shell.performAction(action)
                     consumedKeyCodes.add(event.keyCode)
                     return true
@@ -200,8 +361,15 @@ fun OPadDesktopRoot(shell: ShellState) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val widthDp = maxWidth.value
         val heightDp = maxHeight.value
-        LaunchedEffect(shell.screensaverIdleSeconds) {
-            if (shell.screensaverIdleSeconds > 0 && !android.os.Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
+        val wing = shell.wingController
+        val wingSuppressesLocalIdle = wing != null &&
+            wing.displayMode == org.omarchypad.shell.wing.DisplayMode.WING &&
+            wing.keepWorkspaceVisible
+        LaunchedEffect(shell.screensaverIdleSeconds, wingSuppressesLocalIdle) {
+            if (!wingSuppressesLocalIdle &&
+                shell.screensaverIdleSeconds > 0 &&
+                !android.os.Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
+            ) {
                 while (true) {
                     kotlinx.coroutines.delay(5_000)
                     shell.checkScreensaverIdleTick()
@@ -256,12 +424,13 @@ fun OPadDesktopRoot(shell: ShellState) {
         // 2. Window Stage (BSP Dwindle / Floating / Scrolling powered by Rust opad-core)
         WindowStage(shell = shell, theme = theme)
 
-        // 3. 5-Zone Waybar (matched to real Fold status bar / Dynamic Island cutout height)
+        // 3. Identical Native 5-Zone OPad Waybar (unified with Wing status icon & popover when in Wing mode)
         if (!shell.barHidden && !shell.activeWorkspace.fullscreen) {
             Waybar(
                 shell = shell,
                 theme = theme,
                 barHeightDp = effectiveBarHeightDp,
+                wingController = shell.wingController,
                 modifier = Modifier.align(
                     if (shell.barPosition == BarPositionMode.BOTTOM) Alignment.BottomCenter else Alignment.TopCenter,
                 ),

@@ -91,12 +91,38 @@ struct ImagePickerModel: Equatable {
     static let skew: CGFloat = 28
     static let dimAlpha = 0.42
     static let selectedStroke: CGFloat = 3, slicedStroke: CGFloat = 1
+    static let unselectedBorderAlpha = 0.28
+    static let topMargin: CGFloat = 30
+    static let labelTopMargin: CGFloat = 16
+    static let filterTopMargin: CGFloat = 8
     static let labelSize: CGFloat = 24
+    static let filterSize: CGFloat = 14
+    static let filterOpacity = 0.85
+    static let textOutlineOpacity = 0.7
+
+    /// Exact `ImagePickerModel.js:139-142` horizontal pointer-scrubbing constants.
+    static let scrubEdgeMargin: CGFloat = 40
+    static let scrubMinPitch: CGFloat = 32
+    static let scrubMaxPitch: CGFloat = 96
+    static let scrubHysteresis: CGFloat = 6
+
+    struct ScrubAnchor: Equatable {
+        let anchorX: CGFloat
+        let anchorPos: Int
+        let leftPitch: CGFloat
+        let rightPitch: CGFloat
+    }
 
     let source: Source
     private(set) var items: [Item]
     private(set) var filter = ""
     private(set) var selectedID: String?
+
+    /// Mirrors `ImagePicker.qml:448` (`openThemes`: `showLabels=true, filterable=true`) vs
+    /// `ImagePicker.qml:464` (`openBackgrounds`: `showLabels=false, filterable=false`).
+    var showLabels: Bool { source == .themes }
+    var filterable: Bool { source == .themes }
+    var bottomChromeHeight: CGFloat { showLabels ? (filterable ? 104 : 74) : (filterable ? 60 : 30) }
 
     /// Opens pre-selected on `currentID` (the active theme or wallpaper), else the first item.
     init(source: Source, items: [Item], currentID: String?) {
@@ -106,6 +132,7 @@ struct ImagePickerModel: Equatable {
     }
 
     func matches(_ item: Item) -> Bool {
+        guard filterable else { return true }
         let needle = filter.lowercased()
         return needle.isEmpty || item.label.lowercased().contains(needle) || item.id.lowercased().contains(needle)
     }
@@ -123,8 +150,15 @@ struct ImagePickerModel: Equatable {
 
     mutating func select(_ id: String) { if visible.contains(where: { $0.id == id }) { selectedID = id } }
 
-    /// Typing filters; selection stays if it still matches, otherwise the first match.
+    mutating func selectVisible(at index: Int) {
+        let list = visible
+        guard list.indices.contains(index) else { return }
+        selectedID = list[index].id
+    }
+
+    /// Typing filters (only when `filterable`, i.e., Themes); selection stays if it still matches, otherwise the first match.
     mutating func setFilter(_ text: String) {
+        guard filterable else { return }
         filter = text
         let list = visible
         if !list.contains(where: { $0.id == selectedID }) { selectedID = list.first?.id }
@@ -145,6 +179,11 @@ struct ImagePickerModel: Equatable {
         return (max(0, pos - radius)..<min(list.count, pos + radius + 1)).map { (list[$0], $0 - pos) }
     }
 
+    /// Exact `ImagePicker.qml:937` cascading z-index (`selected ? 100 : 50 - min(abs(relativeIndex), 40)`).
+    static func cardZIndex(relative: Int) -> Double {
+        relative == 0 ? 100 : Double(50 - min(abs(relative), 40))
+    }
+
     /// x of a card's leading edge inside a carousel `width` wide (selected card centred).
     static func cardX(relative: Int, carouselWidth: CGFloat) -> CGFloat {
         let step = slice.width + sliceSpacing
@@ -152,6 +191,119 @@ struct ImagePickerModel: Equatable {
         if relative == 0 { return previewX }
         if relative < 0 { return previewX + CGFloat(relative) * step }
         return previewX + expanded.width + sliceSpacing + CGFloat(relative - 1) * step
+    }
+
+    /// Exact port of `ImagePickerModel.js:147-159` `createScrubAnchor`.
+    static func createScrubAnchor(count: Int, selectedPos: Int, currX: CGFloat, panelWidth: CGFloat) -> ScrubAnchor {
+        let anchorPos = max(0, min(max(0, count - 1), selectedPos))
+        let viewLeft = scrubEdgeMargin
+        let viewRight = max(viewLeft, panelWidth - scrubEdgeMargin)
+        let leftCount = anchorPos
+        let rightCount = max(0, count - 1 - anchorPos)
+        let leftPitch = leftCount > 0
+            ? max(scrubMinPitch, min(scrubMaxPitch, max(0, currX - viewLeft) / CGFloat(leftCount)))
+            : scrubMaxPitch
+        let rightPitch = rightCount > 0
+            ? max(scrubMinPitch, min(scrubMaxPitch, max(0, viewRight - currX) / CGFloat(rightCount)))
+            : scrubMaxPitch
+        return ScrubAnchor(anchorX: currX, anchorPos: anchorPos, leftPitch: leftPitch, rightPitch: rightPitch)
+    }
+
+    /// Exact port of `ImagePickerModel.js:163-177` `scrubPosition`.
+    static func scrubPosition(count: Int, selectedPos: Int, anchor: ScrubAnchor, currX: CGFloat) -> Int {
+        guard count > 0, selectedPos >= 0, selectedPos < count else { return selectedPos }
+        func centerOf(_ pos: Int) -> CGFloat {
+            pos >= anchor.anchorPos
+                ? anchor.anchorX + CGFloat(pos - anchor.anchorPos) * anchor.rightPitch
+                : anchor.anchorX - CGFloat(anchor.anchorPos - pos) * anchor.leftPitch
+        }
+        let leftBound: CGFloat = selectedPos > 0 ? (centerOf(selectedPos - 1) + centerOf(selectedPos)) / 2 : -.infinity
+        let rightBound: CGFloat = selectedPos < count - 1 ? (centerOf(selectedPos) + centerOf(selectedPos + 1)) / 2 : .infinity
+        if currX >= leftBound - scrubHysteresis && currX <= rightBound + scrubHysteresis { return selectedPos }
+        let raw: Int = currX >= anchor.anchorX
+            ? anchor.anchorPos + Int(((currX - anchor.anchorX) / anchor.rightPitch).rounded())
+            : anchor.anchorPos - Int(((anchor.anchorX - currX) / anchor.leftPitch).rounded())
+        return max(0, min(count - 1, raw))
+    }
+}
+
+/// Pure detent + debounce stepper for mouse-wheel and two-finger trackpad scrolling inside the Themes/Backgrounds carousels.
+/// Accepts both vertical (wheel / trackpad up-down) and horizontal (trackpad left-right) deltas, emitting at most one
+/// step (`-1` or `+1`) per detent and minimum interval so fast flicks never skip multiple items in one frame.
+struct CarouselScrollStepper: Equatable {
+    var threshold: CGFloat
+    var endTapThreshold: CGFloat
+    var minStepInterval: TimeInterval
+
+    private(set) var accumulated: CGFloat = 0
+    private(set) var didStepInGesture = false
+    private(set) var lastStepTime: TimeInterval = -.infinity
+
+    init(threshold: CGFloat = 36, endTapThreshold: CGFloat = 4, minStepInterval: TimeInterval = 0.08) {
+        self.threshold = threshold
+        self.endTapThreshold = endTapThreshold
+        self.minStepInterval = minStepInterval
+    }
+
+    mutating func beginGesture() {
+        accumulated = 0
+        didStepInGesture = false
+    }
+
+    /// Feeds incremental scroll translation `(dx, dy)` in UIKit points (natural scroll: negative = next `+1`, positive = prev `-1`).
+    /// Returns `-1`, `+1`, or `0` (no step yet).
+    mutating func feed(dx: CGFloat, dy: CGFloat, now: TimeInterval) -> Int {
+        let dominant = abs(dx) >= abs(dy) ? dx : dy
+        guard dominant != 0 else { return 0 }
+        // Instant reversal when scroll direction flips mid-gesture.
+        if accumulated != 0 && ((accumulated < 0) != (dominant < 0)) {
+            accumulated = dominant
+        } else {
+            accumulated += dominant
+        }
+        guard abs(accumulated) >= threshold else { return 0 }
+        guard now - lastStepTime >= minStepInterval else {
+            // Clamp accumulator during cooldown so queued momentum never bursts multiple steps.
+            accumulated = (accumulated < 0 ? -threshold : threshold) * 0.5
+            return 0
+        }
+        let step = accumulated < 0 ? 1 : -1
+        accumulated = 0
+        didStepInGesture = true
+        lastStepTime = now
+        return step
+    }
+
+    /// Finishes a scroll gesture. For a single small discrete mouse-wheel notch that ended below `threshold`,
+    /// emits exactly one step if no step fired during the gesture.
+    mutating func endGesture(now: TimeInterval) -> Int {
+        defer {
+            accumulated = 0
+            didStepInGesture = false
+        }
+        guard !didStepInGesture, abs(accumulated) >= endTapThreshold else { return 0 }
+        guard now - lastStepTime >= minStepInterval else { return 0 }
+        let step = accumulated < 0 ? 1 : -1
+        lastStepTime = now
+        return step
+    }
+
+    mutating func reset() {
+        accumulated = 0
+        didStepInGesture = false
+    }
+}
+
+/// Pure policy deciding when a double-tap or double-click on empty desktop wallpaper opens the Backgrounds picker.
+enum DesktopWallpaperDoubleTap {
+    static func shouldOpenPicker(
+        hasVisibleTiles: Bool,
+        hasActivePanel: Bool,
+        isLocked: Bool,
+        isFullscreen: Bool,
+        hasCaptureOverlay: Bool
+    ) -> Bool {
+        !hasVisibleTiles && !hasActivePanel && !isLocked && !isFullscreen && !hasCaptureOverlay
     }
 }
 

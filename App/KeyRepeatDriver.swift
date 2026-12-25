@@ -14,6 +14,7 @@ import WebKit
         case remote(tile: UUID, characters: String, flags: UIKeyModifierFlags)
         case web(WKWebView)
         case native(UIResponder & UITextInput)
+        case wing(host: WingHostController, evdev: UInt16, modifiers: UInt32)
     }
 
     /// A hold this long stops repeating even if no key-up ever arrives.
@@ -22,6 +23,7 @@ import WebKit
     static let gcUpGrace: TimeInterval = 0.15
 
     private(set) var engine = KeyRepeatEngine<RepeatKey>()
+    private var wingEngine = KeyRepeatEngine<UInt16>()
     private(set) var route: Route?
     private(set) var code: UIKeyboardHIDUsage?
     private(set) var fired = 0
@@ -48,7 +50,38 @@ import WebKit
         }
     }
 
-    var active: Bool { engine.active }
+    var active: Bool { engine.active || wingEngine.active }
+
+    func isRepeatingWing(code targetCode: UIKeyboardHIDUsage) -> Bool {
+        wingEngine.active && code == targetCode
+    }
+
+    @discardableResult
+    func beginWingRepeat(
+        code: UIKeyboardHIDUsage,
+        evdev: UInt16,
+        modifiers: UInt32,
+        host: WingHostController,
+        destination: WindowManager
+    ) -> Bool {
+        cancel()
+        guard host.isConnected, host.activeMonitor == .wing,
+              !destination.lock.isLocked, !destination.screensaver.isActive else { return false }
+        self.route = .wing(host: host, evdev: evdev, modifiers: modifiers)
+        self.code = code
+        self.shift = (modifiers & 0x01) != 0
+        self.manager = destination
+        self.tile = destination.currentTile?.id
+        self.panel = destination.panel
+        self.workspace = destination.desk.active
+        self.fired = 0
+        self.gcUpSince = nil
+        self.gcSawDown = false
+        wingEngine.policy = KeyRepeatPolicy(destination.config.keyboard)
+        wingEngine.press(evdev, at: now())
+        schedule()
+        return true
+    }
 
     /// Handles a key event's presses; true when every press in it is a system repeat of the key OPad is repeating
     /// (the event is swallowed). `bound` says whether a key and its flags run a shell binding.
@@ -103,7 +136,7 @@ import WebKit
         fired = 0
         gcUpSince = nil
         gcSawDown = false
-        engine.policy = KeyRepeatPolicy(destination.config.keyboard)
+        engine.policy = KeyRepeatPolicy(destination.config.keyboard, for: key)
         engine.press(key, at: now())
         schedule()
         return true
@@ -113,6 +146,7 @@ import WebKit
     func cancel() {
         timer?.invalidate(); timer = nil
         engine.cancel()
+        wingEngine.cancel()
         route = nil; code = nil; manager = nil; tile = nil; panel = nil; gcUpSince = nil
     }
 
@@ -164,7 +198,7 @@ import WebKit
 
     private func schedule() {
         timer?.invalidate()
-        guard let due = engine.nextDue else { timer = nil; return }
+        guard let due = wingEngine.active ? wingEngine.nextDue : engine.nextDue else { timer = nil; return }
         let timer = Timer(timeInterval: max(0.001, due - now()), repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -176,16 +210,28 @@ import WebKit
     /// Whether the hold may go on: the same tile, workspace and field still hold the keys, nothing covers them, and the
     /// keyboard has not reported the key up.
     private func stillHeld(at time: TimeInterval) -> Bool {
-        guard let manager, let route, time - engine.started < Self.maxHold,
-              manager.panel == panel, !manager.lock.isLocked, !manager.screensaver.isActive,
-              manager.desk.active == workspace, (panel != nil || manager.currentTile?.id == tile),
+        let started = wingEngine.active ? wingEngine.started : engine.started
+        guard let manager, let route, time - started < Self.maxHold,
+              !manager.lock.isLocked, !manager.screensaver.isActive,
               UIApplication.shared.applicationState != .background else { return false }
         switch route {
-        case .native(let input): guard input.isFirstResponder else { return false }
+        case .wing(let host, _, _):
+            guard host.isConnected, host.activeMonitor == .wing else { return false }
+        case .native(let input):
+            guard manager.panel == panel, manager.desk.active == workspace,
+                  (panel != nil || manager.currentTile?.id == tile),
+                  input.isFirstResponder else { return false }
         case .web(let web):
-            guard web.window != nil, ShellKeyTyper.webView(of: ShellKeyTyper.firstResponder(in: web.window)) === web else { return false }
-        case .terminal(_, let view): guard view.window != nil, view.isFirstResponder else { return false }
-        case .remote: break
+            guard manager.panel == panel, manager.desk.active == workspace,
+                  (panel != nil || manager.currentTile?.id == tile),
+                  web.window != nil, ShellKeyTyper.webView(of: ShellKeyTyper.firstResponder(in: web.window)) === web else { return false }
+        case .terminal(_, let view):
+            guard manager.panel == panel, manager.desk.active == workspace,
+                  (panel != nil || manager.currentTile?.id == tile),
+                  view.window != nil, view.isFirstResponder else { return false }
+        case .remote:
+            guard manager.panel == panel, manager.desk.active == workspace,
+                  (panel != nil || manager.currentTile?.id == tile) else { return false }
         }
         if let code, let button = GCKeyboard.coalesced?.keyboardInput?.button(forKeyCode: GCKeyCode(rawValue: code.rawValue)) {
             if button.isPressed { gcUpSince = nil; gcSawDown = true }
@@ -198,6 +244,16 @@ import WebKit
 
     private func tick() {
         let time = now()
+        if wingEngine.active {
+            guard stillHeld(at: time), case let .wing(host, evdev, modifiers) = route else { cancel(); return }
+            let count = wingEngine.due(at: time)
+            for _ in 0..<count {
+                host.handleKeyEvent(evdevCode: evdev, pressed: true, modifiersBitmask: modifiers)
+                fired += 1
+            }
+            schedule()
+            return
+        }
         guard engine.active else { return }
         guard stillHeld(at: time) else { cancel(); return }
         let count = engine.due(at: time)
@@ -225,6 +281,8 @@ import WebKit
             guard let manager, let code else { return false }
             return manager.guiStream.deliverKey(tileID: id, type: "keydown", hidUsage: Int(code.rawValue), characters: characters,
                                                 flags: flags, isRepeat: true)
+        case .wing(let host, let evdev, let modifiers):
+            host.handleKeyEvent(evdevCode: evdev, pressed: true, modifiersBitmask: modifiers)
         }
         return true
     }

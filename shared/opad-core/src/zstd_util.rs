@@ -3,10 +3,10 @@ use std::io::{BufReader, Read, Seek, SeekFrom, Write};
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum ZstdError {
-    #[error("I/O error: {message}")]
-    Io { message: String },
-    #[error("Zstandard decode error: {message}")]
-    Decode { message: String },
+    #[error("I/O error: {detail}")]
+    Io { detail: String },
+    #[error("Zstandard decode error: {detail}")]
+    Decode { detail: String },
 }
 
 /// Streams a Zstandard (`.zst`) file directly to `dst_path` in constant memory (~256 KiB),
@@ -15,7 +15,7 @@ pub enum ZstdError {
 #[uniffi::export]
 pub fn decompress_zstd_file(src_path: String, dst_path: String) -> Result<u64, ZstdError> {
     let src_file = File::open(&src_path).map_err(|e| ZstdError::Io {
-        message: format!("open {}: {}", src_path, e),
+        detail: format!("open {}: {}", src_path, e),
     })?;
     let mut reader = BufReader::with_capacity(128 * 1024, src_file);
 
@@ -25,11 +25,11 @@ pub fn decompress_zstd_file(src_path: String, dst_path: String) -> Result<u64, Z
         .truncate(true)
         .open(&dst_path)
         .map_err(|e| ZstdError::Io {
-            message: format!("create {}: {}", dst_path, e),
+            detail: format!("create {}: {}", dst_path, e),
         })?;
 
     let mut decoder = ruzstd::StreamingDecoder::new(&mut reader).map_err(|e| ZstdError::Decode {
-        message: format!("zstd header: {}", e),
+        detail: format!("zstd header: {}", e),
     })?;
 
     let mut buf = vec![0u8; 64 * 1024];
@@ -38,7 +38,7 @@ pub fn decompress_zstd_file(src_path: String, dst_path: String) -> Result<u64, Z
 
     loop {
         let n = decoder.read(&mut buf).map_err(|e| ZstdError::Decode {
-            message: format!("zstd read: {}", e),
+            detail: format!("zstd read: {}", e),
         })?;
         if n == 0 {
             break;
@@ -48,12 +48,12 @@ pub fn decompress_zstd_file(src_path: String, dst_path: String) -> Result<u64, Z
             dst_file
                 .seek(SeekFrom::Current(n as i64))
                 .map_err(|e| ZstdError::Io {
-                    message: format!("seek {}: {}", dst_path, e),
+                    detail: format!("seek {}: {}", dst_path, e),
                 })?;
             trailing_hole = true;
         } else {
             dst_file.write_all(chunk).map_err(|e| ZstdError::Io {
-                message: format!("write {}: {}", dst_path, e),
+                detail: format!("write {}: {}", dst_path, e),
             })?;
             trailing_hole = false;
         }
@@ -62,11 +62,11 @@ pub fn decompress_zstd_file(src_path: String, dst_path: String) -> Result<u64, Z
 
     if trailing_hole {
         dst_file.set_len(total).map_err(|e| ZstdError::Io {
-            message: format!("set_len {}: {}", dst_path, e),
+            detail: format!("set_len {}: {}", dst_path, e),
         })?;
     }
     dst_file.flush().map_err(|e| ZstdError::Io {
-        message: format!("flush {}: {}", dst_path, e),
+        detail: format!("flush {}: {}", dst_path, e),
     })?;
 
     Ok(total)

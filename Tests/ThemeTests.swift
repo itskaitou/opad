@@ -52,8 +52,8 @@ final class ThemeTests: XCTestCase {
 }
 
 final class StockThemeCatalogTests: XCTestCase {
-    static let all = ["anduril-bluechip", "catppuccin", "catppuccin-latte", "ethereal", "everforest", "flexoki-light", "gruvbox", "hackerman", "jade-horse", "kanagawa", "last-horizon", "lumon", "lupine", "matte-black", "miasma", "nord", "retro-82", "ristretto", "rose-pine", "solitude", "starship", "tokyo-night", "vantablack", "white"]
-    static let light: Set<String> = ["catppuccin-latte", "flexoki-light", "lupine", "rose-pine", "white"]
+    static let all = ["anduril-bluechip", "catppuccin", "catppuccin-latte", "ethereal", "everforest", "flexoki-light", "gruvbox", "hackerman", "jade-horse", "kanagawa", "last-horizon", "lumon", "lupine", "matte-black", "miasma", "midnight-pistachio", "nord", "pistachio-cream", "retro-82", "ristretto", "rose-pine", "solitude", "starship", "tokyo-night", "vantablack", "white"]
+    static let light: Set<String> = ["catppuccin-latte", "flexoki-light", "lupine", "pistachio-cream", "rose-pine", "white"]
     private let bundle = Bundle(for: StockThemeCatalogTests.self)
 
     private func palette(_ name: String) throws -> OmarchyPalette {
@@ -61,8 +61,8 @@ final class StockThemeCatalogTests: XCTestCase {
         return try OmarchyPalette(String(contentsOf: url, encoding: .utf8))
     }
 
-    func testAll24UpstreamThemesLoadWithWallpaper() throws {
-        XCTAssertEqual(Self.all.count, 24)
+    func testAll26UpstreamThemesLoadWithWallpaper() throws {
+        XCTAssertEqual(Self.all.count, 26)
         for name in Self.all {
             let p = try palette(name)
             XCTAssertEqual(p.ansi.count, 16, name)
@@ -75,6 +75,63 @@ final class StockThemeCatalogTests: XCTestCase {
             let files = WallpaperCatalog.discover(themeID: "builtin:" + name, hostStorageID: nil, documents: URL(fileURLWithPath: "/nonexistent"), bundleURL: bundle.bundleURL)
             XCTAssertGreaterThanOrEqual(files.count, 1, "\(name) wallpaper in \(folder.path)")
         }
+    }
+
+    func testMidnightPistachioAndPistachioCreamTokensAndWallpapersInExactOrder() throws {
+        let midnight = try palette("midnight-pistachio")
+        XCTAssertFalse(midnight.light)
+        XCTAssertEqual(midnight.values["background"], 0x111815)
+        XCTAssertEqual(midnight.values["lighter_background"], 0x1C2822)
+        XCTAssertEqual(midnight.values["accent"], 0xB8E6C1)
+        XCTAssertEqual(midnight.values["selection"], 0x2A4536)
+        XCTAssertEqual(midnight.values["muted"], 0x82968A)
+        XCTAssertEqual(midnight.values["foreground"], 0xEFECE3)
+        XCTAssertEqual(midnight.values["bright_foreground"], 0xFBF8EF)
+        XCTAssertEqual(midnight.values["red"], 0xEC8A7C)
+        XCTAssertEqual(midnight.ansi.count, 16)
+        let midnightWalls = WallpaperCatalog.discover(
+            themeID: "builtin:midnight-pistachio",
+            hostStorageID: nil,
+            documents: URL(fileURLWithPath: "/nonexistent"),
+            bundleURL: bundle.bundleURL
+        ).map(\.lastPathComponent)
+        XCTAssertEqual(midnightWalls, [
+            "1-night-plaster.webp",
+            "2-smoked-celadon.webp",
+            "3-ando-pavilion.webp",
+            "4-moon-sound.webp",
+            "5-night-passage.webp",
+            "6-almond-line.webp",
+            "7-last-pier.webp",
+            "8-serpentine.webp",
+            "9-contour-study.webp",
+        ])
+
+        let cream = try palette("pistachio-cream")
+        XCTAssertTrue(cream.light)
+        XCTAssertEqual(cream.values["background"], 0xF6FAF6)
+        XCTAssertEqual(cream.values["lighter_background"], 0xDDEBDE)
+        XCTAssertEqual(cream.values["accent"], 0x2A7A55)
+        XCTAssertEqual(cream.values["selection"], 0xCBE4CE)
+        XCTAssertEqual(cream.values["muted"], 0x5E6D66)
+        XCTAssertEqual(cream.values["foreground"], 0x1E2230)
+        XCTAssertEqual(cream.values["bright_foreground"], 0x10131C)
+        XCTAssertEqual(cream.values["red"], 0xC8323A)
+        XCTAssertEqual(cream.ansi.count, 16)
+        let creamWalls = WallpaperCatalog.discover(
+            themeID: "builtin:pistachio-cream",
+            hostStorageID: nil,
+            documents: URL(fileURLWithPath: "/nonexistent"),
+            bundleURL: bundle.bundleURL
+        ).map(\.lastPathComponent)
+        XCTAssertEqual(creamWalls, [
+            "1-first-light.webp",
+            "2-celadon.webp",
+            "3-milk-hills.webp",
+            "4-dune-mist.webp",
+            "5-paper-hills.webp",
+            "6-sea-glass.webp",
+        ])
     }
 
     func testShellTextIsLegibleOnEveryThemeIncludingLight() throws {

@@ -36,6 +36,17 @@ final class LoopbackPages {
                 <script>console.info("Service started"); console.warn("Local development mode");
                 fetch("/missing"); fetch("/health").then(r => console.log("Health check", r.status));</script>
                 """
+            } else if request.hasPrefix("GET /side") {
+                // /side/N: a page N points wider than its tile, a full-width band to drag on.
+                let extra = Int(request.dropFirst("GET /side/".count).prefix { $0.isNumber }) ?? 0
+                page = """
+                <!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Side \(extra)</title>
+                <style>body{margin:0}</style><h1>Side page</h1>
+                <p id=m style="position:fixed;top:60px;left:0;margin:0">Moved 0</p>
+                <div style="width:calc(100vw + \(extra)px);height:4000px;background:linear-gradient(90deg,red,blue)"></div>
+                <script>let most=0,down=0;addEventListener('scroll',()=>{most=Math.max(most,Math.abs(scrollX));
+                  if(scrollY>100)down=1;m.textContent='Moved '+Math.round(most)+(down?' down':'')})</script>
+                """
             } else if request.hasPrefix("GET /child ") {
                 page = """
                 <!DOCTYPE html><html><head><style>html{background-color:rgb(61,62,63)}</style>
@@ -74,6 +85,42 @@ final class LoopbackPages {
 }
 
 final class WebTileUITests: XCTestCase {
+    /// A real finger and a real trackpad on a page: one that fits (or spills a few points) stays put sideways, one that
+    /// is really wider pans but never past its edge, and vertical scrolling still flings.
+    func testPageThatFitsItsTileNeverMovesSideways() throws { try drag(extra: 0) }
+    func testPageSpillingAFewPointsNeverMovesSideways() throws { try drag(extra: 12) }
+    func testPageWiderThanItsTileStopsAtItsSides() throws { try drag(extra: 400) }
+    private func drag(extra: Int) throws {
+        continueAfterFailure = true
+        let fixture = try LoopbackPages()
+        defer { fixture.listener.cancel() }
+        wait(for:[fixture.ready],timeout:6)
+        let port = try XCTUnwrap(fixture.listener.port?.rawValue)
+        let app = XCUIApplication()
+        app.launchArguments = ["-onboarding.completed","YES","-theme.id","builtin:tokyo-night","-chrome.headers","YES"]
+        app.launchEnvironment["OPAD_TEST_WORKSPACE"] = UUID().uuidString
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.launch()
+        let field = app.textFields["URL"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout:30))
+        field.tap()
+        field.typeText("http://localhost:\(port)/side/\(extra)\n")
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(web.staticTexts["Side page"].waitForExistence(timeout:12))
+        sleep(1)
+        let box = web.frame
+        func at(_ x: Double, _ y: Double) -> XCUICoordinate {
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: box.minX + box.width * x, dy: box.minY + box.height * y)) }
+        at(0.3, 0.5).press(forDuration: 0.02, thenDragTo: at(0.8, 0.5), withVelocity: .default, thenHoldForDuration: 0.2)
+        at(0.8, 0.5).press(forDuration: 0.02, thenDragTo: at(0.3, 0.5), withVelocity: .default, thenHoldForDuration: 0.2)
+        at(0.5, 0.5).scroll(byDeltaX: 200, deltaY: 0)
+        at(0.5, 0.5).scroll(byDeltaX: -200, deltaY: 0)
+        at(0.4, 0.8).press(forDuration: 0.02, thenDragTo: at(0.6, 0.3), withVelocity: .fast, thenHoldForDuration: 0)
+        sleep(1)
+        let report = web.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Moved '")).firstMatch.label
+        if extra <= 24 { XCTAssertEqual(report, "Moved 0 down") } else { XCTAssertEqual(report, "Moved \(extra) down") }
+    }
+
     func testDocumentStartThemeAndNewWindowInTilingShell() throws {
         continueAfterFailure = false
         let fixture = try LoopbackPages()

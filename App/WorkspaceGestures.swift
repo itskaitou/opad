@@ -40,6 +40,8 @@ import UIKit
     let directTwoFingerPan: UIPanGestureRecognizer
     /// One finger pulled in from a Files tile's left or right edge on the touchscreen: Back / Forward.
     let filesEdgePan: UIPanGestureRecognizer
+    /// Window-level Option/Cmd + Left/Right-Drag recognizer above WKWebView, SwiftTerm, PKCanvasView & Notes.
+    let pointerDragRecognizer = WindowPointerDragRecognizer()
     /// Option+drag of a floating or popped-out window: takes the touch off SwiftTerm once the move starts.
     let optionDragShield = OptionDragShield()
 
@@ -154,6 +156,57 @@ import UIKit
         optionDragShield.delegate = self
         optionDragShield.isDragging = { [weak self] in self?.window?.manager?.dividerDragging == true }
         optionDragShield.addTarget(self, action: #selector(handleOptionDragShield(_:)))
+
+        pointerDragRecognizer.name = "opad.windowPointerDrag"
+        pointerDragRecognizer.cancelsTouchesInView = true
+        pointerDragRecognizer.delaysTouchesBegan = false
+        pointerDragRecognizer.delaysTouchesEnded = false
+        pointerDragRecognizer.delegate = self
+        pointerDragRecognizer.modifierProvider = { [weak self] eventFlags in
+            guard let self, let manager = self.window?.manager else { return (false, false) }
+            let mod = Self.optionHeld(eventFlags, rightOptionHeld: manager.rightOptionHeld)
+                || Self.isCommandHeld(eventFlags)
+            var shift = eventFlags.contains(.shift)
+            if !shift, let kb = GCKeyboard.coalesced?.keyboardInput {
+                shift = kb.button(forKeyCode: .leftShift)?.isPressed == true
+                    || kb.button(forKeyCode: .rightShift)?.isPressed == true
+            }
+            return (mod, shift)
+        }
+        pointerDragRecognizer.canBeginAt = { [weak self] windowPoint in
+            guard let self, let manager = self.window?.manager else { return false }
+            if manager.panel != nil || manager.screensaver.isActive || manager.lock.isLocked { return false }
+            return manager.canBeginWindowPointerDrag(atWindowPoint: windowPoint)
+        }
+        pointerDragRecognizer.addTarget(self, action: #selector(handleWindowPointerDrag(_:)))
+    }
+
+    @objc private func handleWindowPointerDrag(_ recognizer: WindowPointerDragRecognizer) {
+        guard let window, let manager = window.manager else { return }
+        switch recognizer.state {
+        case .began:
+            OptionDragShield.cancelTerminals(in: window)
+            manager.beginWindowPointerDrag(
+                atWindowPoint: recognizer.startWindowPoint,
+                secondaryButton: recognizer.isSecondaryButton,
+                shift: recognizer.isShiftHeld
+            )
+            manager.updateWindowPointerDrag(
+                toWindowPoint: recognizer.currentWindowPoint,
+                translation: recognizer.translation
+            )
+        case .changed:
+            manager.updateWindowPointerDrag(
+                toWindowPoint: recognizer.currentWindowPoint,
+                translation: recognizer.translation
+            )
+        case .ended:
+            manager.endWindowPointerDrag(cancelled: false)
+        case .cancelled, .failed:
+            manager.endWindowPointerDrag(cancelled: true)
+        default:
+            break
+        }
     }
 
     /// When the shield takes over, cancel whatever SwiftTerm already started (selection, mouse reporting, scroll).
@@ -170,6 +223,7 @@ import UIKit
         window.addGestureRecognizer(trackpadScrollPan)
         window.addGestureRecognizer(directTwoFingerPan)
         window.addGestureRecognizer(filesEdgePan)
+        window.addGestureRecognizer(pointerDragRecognizer)
         window.addGestureRecognizer(optionDragShield)
     }
 
@@ -196,7 +250,7 @@ import UIKit
     private func canAcceptWorkspaceGesture() -> Bool {
         guard let window, let manager = window.manager else { return false }
         if let launch = window.launch, !launch.acceptsDesktopInput { return false }
-        if manager.panel != nil || manager.dividerDragging || manager.screensaver.isActive || manager.lock.isLocked {
+        if manager.liftoffShown || manager.panel != nil || manager.dividerDragging || manager.screensaver.isActive || manager.lock.isLocked {
             return false
         }
         return true
@@ -452,7 +506,7 @@ import UIKit
     }
 
     @objc private func handleTrackpadScrollPan(_ recognizer: UIPanGestureRecognizer) {
-        GestureDebugLog.note("recognizer=trackpadScroll state=\(recognizer.state.rawValue) option=\(recognizer.modifierFlags.contains(.alternate))")
+        GestureDebugLog.note("recognizer=trackpadScroll state=\(recognizer.state.rawValue) touches=\(recognizer.numberOfTouches) option=\(recognizer.modifierFlags.contains(.alternate))")
         guard let window, recognizer.numberOfTouches == 0 else { return }
         trackpadScroll(state: recognizer.state, location: recognizer.location(in: window), translation: recognizer.translation(in: window),
                        velocity: recognizer.velocity(in: window), flags: recognizer.modifierFlags.union(lastScrollEventModifierFlags))
@@ -779,5 +833,88 @@ final class OptionDragShield: UIGestureRecognizer {
             }
         }
         for subview in view.subviews { cancelTerminals(in: subview) }
+    }
+}
+
+
+/// Window-level Hyprland `bindm` (`Option/Cmd + Left-Drag` rearrange / `Right-Drag` resize) recognizer installed
+/// directly on `ShellWindow`. Stays `.possible` until pointer moves >= 4 pt so `Cmd+Click` link-in-split and
+/// `Option+Click` terminal clicks pass straight through; once `.began`, `cancelsTouchesInView = true` cleanly
+/// preempts `WKWebView`, `SwiftTerm`, `PKCanvasView`, and `NotesEditorView`.
+final class WindowPointerDragRecognizer: UIGestureRecognizer {
+    var modifierProvider: (UIKeyModifierFlags) -> (modifier: Bool, shift: Bool) = { _ in (false, false) }
+    var canBeginAt: (CGPoint) -> Bool = { _ in false }
+
+    private(set) var startWindowPoint: CGPoint = .zero
+    private(set) var currentWindowPoint: CGPoint = .zero
+    private(set) var isSecondaryButton: Bool = false
+    private(set) var isShiftHeld: Bool = false
+    private var armed: Bool = false
+
+    var translation: CGSize {
+        CGSize(width: currentWindowPoint.x - startWindowPoint.x, height: currentWindowPoint.y - startWindowPoint.y)
+    }
+
+    override init(target: Any?, action: Selector?) {
+        super.init(target: target, action: action)
+        allowedTouchTypes = [
+            NSNumber(value: UITouch.TouchType.indirectPointer.rawValue),
+            NSNumber(value: UITouch.TouchType.direct.rawValue)
+        ]
+    }
+
+    override func shouldReceive(_ event: UIEvent) -> Bool {
+        guard event.type == .touches else { return false }
+        if state == .began || state == .changed { return true }
+        let (mod, _) = modifierProvider(event.modifierFlags)
+        return mod
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let touch = touches.first else { state = .failed; return }
+        let (mod, shift) = modifierProvider(event.modifierFlags)
+        guard mod else { state = .failed; return }
+        let pt = touch.location(in: view)
+        guard canBeginAt(pt) else { state = .failed; return }
+        startWindowPoint = pt
+        currentWindowPoint = pt
+        isSecondaryButton = event.buttonMask.contains(.secondary)
+        isShiftHeld = shift
+        armed = true
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard armed, let touch = touches.first else { return }
+        let pt = touch.location(in: view)
+        currentWindowPoint = pt
+        if state == .possible {
+            let dist = hypot(pt.x - startWindowPoint.x, pt.y - startWindowPoint.y)
+            if dist >= 4.0 {
+                let (_, shift) = modifierProvider(event.modifierFlags)
+                isShiftHeld = isShiftHeld || shift
+                if event.buttonMask.contains(.secondary) { isSecondaryButton = true }
+                state = .began
+            }
+        } else if state == .began || state == .changed {
+            state = .changed
+        }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let touch = touches.first { currentWindowPoint = touch.location(in: view) }
+        state = (state == .began || state == .changed) ? .ended : .failed
+        armed = false
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        state = (state == .began || state == .changed) ? .cancelled : .failed
+        armed = false
+    }
+
+    override func reset() {
+        super.reset()
+        armed = false
+        isSecondaryButton = false
+        isShiftHeld = false
     }
 }

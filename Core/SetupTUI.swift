@@ -522,7 +522,7 @@ enum SetupTUIItem: Int, CaseIterable, Equatable, Sendable {
         case .onDeviceLinux:    return "Alpine 3.25 + Codex (~71 MB)"
         case .shareFiles:       return "Mount iPad via WebDAV (:8490)"
         case .guidedAccess:     return "Lock out iPadOS swipe bars"
-        case .theme:            return "Pick from 24 Omarchy themes"
+        case .theme:            return "Pick from 26 Omarchy themes"
         }
     }
 }

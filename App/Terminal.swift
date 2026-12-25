@@ -236,6 +236,7 @@ final class SocketLifecycle: ChannelInboundHandler {
     static var draws: [Double] = []      // ms per draw(_:)
     static var keyToDraw: [Double] = []  // ms from key/send to the end of the first draw after it
     private static var lastKey: CFTimeInterval = 0
+    static var secondsSinceLastKey: CFTimeInterval { lastKey > 0 ? max(0, CACurrentMediaTime() - lastKey) : .infinity }
     static func key() { observe(); if signpost == nil { signpost = signposter.beginInterval("keystroke") }; keyAt = CACurrentMediaTime(); lastKey = keyAt }
     private static var turnStart: CFTimeInterval = 0
     private static var observing = false
@@ -254,6 +255,14 @@ final class SocketLifecycle: ChannelInboundHandler {
             }
         }
         CFRunLoopAddObserver(CFRunLoopGetMain(), obs, .commonModes)
+    }
+    static func p95Snapshot() -> (keyP95: Double, turnP95: Double) {
+        func p95(_ a: [Double]) -> Double {
+            guard !a.isEmpty else { return 0 }
+            let s = a.sorted()
+            return (s[min(s.count - 1, Int(Double(s.count) * 0.95))] * 10).rounded() / 10
+        }
+        return (p95(keyToDraw), p95(draws))
     }
     static var summary: [String: Any] {
         func stat(_ a: [Double]) -> String {
@@ -279,9 +288,339 @@ final class ShellTerminalView: TerminalView {
     }
     /// R22g N-P0: whether the tile is on screen; a hidden terminal's MTKView stops drawing (MetalPause).
     var metalShown = true { didSet { if metalShown != oldValue { MetalPause.apply(shown: metalShown, to: self) } } }
+    private let observedTerminalLock = NSLock()
+    private nonisolated(unsafe) weak var _observedTerminal: Terminal?
+    private var programScrollInstalled = false
+    private var scrollDelegate: ShellTerminalScrollDelegate?
+    private(set) var continuousScrollPan: UIPanGestureRecognizer?
+    private(set) var discreteScrollPan: UIPanGestureRecognizer?
+    private(set) var altTouchScrollPan: UIPanGestureRecognizer?
+    private var continuousScrollAccumulator = TerminalScrollAccumulator()
+    private var discreteScrollAccumulator = TerminalScrollAccumulator()
+    private var touchScrollAccumulator = TerminalScrollAccumulator()
+
+    private nonisolated func captureObservedTerminal(_ terminal: Terminal) {
+        observedTerminalLock.lock()
+        _observedTerminal = terminal
+        observedTerminalLock.unlock()
+    }
+
+    private func observedTerminal() -> Terminal? {
+        observedTerminalLock.lock()
+        let term = _observedTerminal
+        observedTerminalLock.unlock()
+        return term
+    }
+
+    nonisolated override func sizeChanged(source: Terminal) {
+        captureObservedTerminal(source)
+        super.sizeChanged(source: source)
+    }
+
+    nonisolated override func bufferActivated(source: Terminal) {
+        captureObservedTerminal(source)
+        super.bufferActivated(source: source)
+        DispatchQueue.main.async { [weak self] in
+            self?.syncProgramScrollState(resetAltOffset: true)
+        }
+    }
+
+    nonisolated override func mouseModeChanged(source: Terminal) {
+        captureObservedTerminal(source)
+        super.mouseModeChanged(source: source)
+        DispatchQueue.main.async { [weak self] in
+            self?.syncProgramScrollState(resetAltOffset: false)
+        }
+    }
+
+    /// Replaces SwiftTerm's default scroll recognizers with OPad's clamped, multi-channel program scroll bridge
+    /// covering continuous trackpad scroll, discrete mouse wheel (including `.ended`-only single notches),
+    /// and 1- or 2-finger direct touch scrolling inside alternate-screen / mouse-tracking TUIs.
+    func installProgramScrollBridge() {
+        disableBuiltInProgramScrollRecognizers()
+        guard !programScrollInstalled else {
+            syncProgramScrollState(resetAltOffset: false)
+            return
+        }
+        programScrollInstalled = true
+        let delegate = ShellTerminalScrollDelegate(terminalView: self)
+        scrollDelegate = delegate
+
+        let continuous = UIPanGestureRecognizer(target: self, action: #selector(handleBridgeScroll(_:)))
+        continuous.name = "opad.terminal.continuousScroll"
+        continuous.allowedScrollTypesMask = .continuous
+        continuous.allowedTouchTypes = []
+        continuous.cancelsTouchesInView = false
+        continuous.delaysTouchesBegan = false
+        continuous.delaysTouchesEnded = false
+        continuous.delegate = delegate
+        addGestureRecognizer(continuous)
+        panGestureRecognizer.require(toFail: continuous)
+        continuousScrollPan = continuous
+
+        let discrete = UIPanGestureRecognizer(target: self, action: #selector(handleBridgeScroll(_:)))
+        discrete.name = "opad.terminal.discreteScroll"
+        discrete.allowedScrollTypesMask = .discrete
+        discrete.allowedTouchTypes = []
+        discrete.cancelsTouchesInView = false
+        discrete.delaysTouchesBegan = false
+        discrete.delaysTouchesEnded = false
+        discrete.delegate = delegate
+        addGestureRecognizer(discrete)
+        panGestureRecognizer.require(toFail: discrete)
+        discreteScrollPan = discrete
+
+        let touch = UIPanGestureRecognizer(target: self, action: #selector(handleBridgeScroll(_:)))
+        touch.name = "opad.terminal.altTouchScroll"
+        touch.minimumNumberOfTouches = 1
+        touch.maximumNumberOfTouches = 2
+        touch.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        touch.allowedScrollTypesMask = []
+        touch.cancelsTouchesInView = false
+        touch.delaysTouchesBegan = false
+        touch.delaysTouchesEnded = false
+        touch.delegate = delegate
+        addGestureRecognizer(touch)
+        panGestureRecognizer.require(toFail: touch)
+        altTouchScrollPan = touch
+
+        syncProgramScrollState(resetAltOffset: false)
+    }
+
+    private func disableBuiltInProgramScrollRecognizers() {
+        for case let pan as UIPanGestureRecognizer in gestureRecognizers ?? [] {
+            guard pan !== panGestureRecognizer else { continue }
+            if pan.name?.hasPrefix("opad.terminal.") == true { continue }
+            let isBuiltInPointerScroll = pan.allowedTouchTypes.isEmpty && !pan.allowedScrollTypesMask.isEmpty
+            let isBuiltInMouseTouchPan = pan.name == nil && pan.maximumNumberOfTouches == 1 && pan.allowedScrollTypesMask.isEmpty
+            if isBuiltInPointerScroll || isBuiltInMouseTouchPan {
+                if pan.isEnabled { pan.isEnabled = false }
+            }
+        }
+    }
+
+    func syncProgramScrollState(resetAltOffset: Bool) {
+        disableBuiltInProgramScrollRecognizers()
+        let state = currentScrollState()
+        panGestureRecognizer.minimumNumberOfTouches = (state.mouseTracking && !state.isAlternateBuffer) ? 2 : 1
+        if state.isAlternateBuffer && (resetAltOffset || contentOffset.y != 0) {
+            setContentOffset(.zero, animated: false)
+        }
+    }
+
+    func currentScrollState() -> TerminalScrollState {
+        if let term = observedTerminal() {
+            return term.terminalLock.withLock {
+                TerminalScrollState(
+                    allowMouseReporting: allowMouseReporting,
+                    mouseTracking: term.mouseMode != .off,
+                    mouseShiftCapture: term.mouseShiftCapture,
+                    isAlternateBuffer: term.isCurrentBufferAlternate,
+                    alternateScrollMode: term.alternateScrollMode,
+                    cols: max(1, term.cols),
+                    rows: max(1, term.rows)
+                )
+            }
+        }
+        let snap = terminalInputStateSnapshot()
+        return TerminalScrollState(
+            allowMouseReporting: allowMouseReporting,
+            mouseTracking: (snap?.mouseMode ?? .off) != .off,
+            mouseShiftCapture: false,
+            isAlternateBuffer: snap?.isAlternateBuffer ?? false,
+            alternateScrollMode: true,
+            cols: max(1, snap?.dimensions.cols ?? 80),
+            rows: max(1, snap?.dimensions.rows ?? 24)
+        )
+    }
+
+    private func liveCellSize(cols: Int, rows: Int) -> CGSize {
+        let optimal = getOptimalFrameSize()
+        if optimal.width > 0, optimal.height > 0, cols > 0, rows > 0 {
+            return CGSize(width: optimal.width / CGFloat(cols), height: optimal.height / CGFloat(rows))
+        }
+        let scale = max(1, traitCollection.displayScale)
+        let w = max(1, ("W".size(withAttributes: [.font: font]).width * scale).rounded() / scale)
+        let h = max(1, ceil((CTFontGetAscent(font) + CTFontGetDescent(font) + CTFontGetLeading(font)) * lineSpacing))
+        return CGSize(width: w, height: h)
+    }
+
+    func shouldCaptureProgramScroll(
+        channel: TerminalScrollChannel,
+        shiftHeld: Bool,
+        translation: CGPoint = .zero
+    ) -> Bool {
+        disableBuiltInProgramScrollRecognizers()
+        return TerminalScrollRouter.shouldCapture(
+            channel: channel,
+            state: currentScrollState(),
+            shiftHeld: shiftHeld,
+            translation: translation
+        )
+    }
+
+    @objc private func handleBridgeScroll(_ recognizer: UIPanGestureRecognizer) {
+        let channel: TerminalScrollChannel
+        let isDiscrete: Bool
+        if recognizer === discreteScrollPan {
+            channel = .discretePointer
+            isDiscrete = true
+        } else if recognizer === altTouchScrollPan {
+            channel = .directTouch(fingers: max(1, recognizer.numberOfTouches))
+            isDiscrete = false
+        } else {
+            channel = .continuousPointer
+            isDiscrete = false
+        }
+
+        switch recognizer.state {
+        case .began:
+            resetAccumulator(for: channel)
+            let translation = recognizer.translation(in: self)
+            recognizer.setTranslation(.zero, in: self)
+            if translation.y != 0 {
+                dispatchProgramScroll(
+                    translation: translation,
+                    point: recognizer.location(in: self),
+                    modifiers: recognizer.modifierFlags,
+                    channel: channel,
+                    isDiscrete: isDiscrete
+                )
+            }
+        case .changed:
+            let translation = recognizer.translation(in: self)
+            recognizer.setTranslation(.zero, in: self)
+            if translation.y != 0 {
+                dispatchProgramScroll(
+                    translation: translation,
+                    point: recognizer.location(in: self),
+                    modifiers: recognizer.modifierFlags,
+                    channel: channel,
+                    isDiscrete: isDiscrete
+                )
+            }
+        case .ended:
+            // Discrete mouse wheel ticks on iPadOS can deliver their sole notch delta on `.ended`.
+            let translation = recognizer.translation(in: self)
+            recognizer.setTranslation(.zero, in: self)
+            if translation.y != 0 {
+                dispatchProgramScroll(
+                    translation: translation,
+                    point: recognizer.location(in: self),
+                    modifiers: recognizer.modifierFlags,
+                    channel: channel,
+                    isDiscrete: isDiscrete
+                )
+            }
+            resetAccumulator(for: channel)
+        case .cancelled, .failed:
+            resetAccumulator(for: channel)
+        default:
+            break
+        }
+    }
+
+    func resetAccumulator(for channel: TerminalScrollChannel) {
+        switch channel {
+        case .continuousPointer: continuousScrollAccumulator.reset()
+        case .discretePointer: discreteScrollAccumulator.reset()
+        case .directTouch: touchScrollAccumulator.reset()
+        }
+    }
+
+    /// Clamps coordinates relative to the live viewport and dispatches either mouse wheel reports
+    /// (preserving active terminal encoding such as SGR 1006) or Alternate Scroll Mode cursor keys.
+    func dispatchProgramScroll(
+        translation: CGPoint,
+        point: CGPoint,
+        modifiers: UIKeyModifierFlags,
+        channel: TerminalScrollChannel,
+        isDiscrete: Bool
+    ) {
+        if !isDiscrete, case .continuousPointer = channel, TerminalScrollRouter.isStronglyHorizontal(translation) {
+            return
+        }
+        let state = currentScrollState()
+        let route = TerminalScrollRouter.route(
+            channel: channel,
+            state: state,
+            shiftHeld: modifiers.contains(.shift),
+            translation: translation
+        )
+        guard route != .localScrollback else {
+            resetAccumulator(for: channel)
+            return
+        }
+        let cellSize = liveCellSize(cols: state.cols, rows: state.rows)
+        let lines: Int
+        switch channel {
+        case .continuousPointer:
+            lines = continuousScrollAccumulator.takeLines(distance: translation.y, cellHeight: cellSize.height, isDiscrete: false, route: route)
+        case .discretePointer:
+            lines = discreteScrollAccumulator.takeLines(distance: translation.y, cellHeight: cellSize.height, isDiscrete: true, route: route)
+        case .directTouch:
+            lines = touchScrollAccumulator.takeLines(distance: translation.y, cellHeight: cellSize.height, isDiscrete: false, route: route)
+        }
+        guard lines != 0 else { return }
+
+        switch route {
+        case .mouseWheel:
+            let cell = TerminalScrollRouter.clampedCell(
+                point: point,
+                inBounds: bounds,
+                cellSize: cellSize,
+                cols: state.cols,
+                rows: state.rows
+            )
+            let up = lines > 0
+            let shift = modifiers.contains(.shift)
+            let meta = modifiers.contains(.alternate)
+            let control = modifiers.contains(.control)
+            let count = abs(lines)
+            if let term = observedTerminal() {
+                let scale = max(1, window?.screen.scale ?? traitCollection.displayScale)
+                let maxPxX = max(0, Int((CGFloat(state.cols) * cellSize.width * scale).rounded()) - 1)
+                let maxPxY = max(0, Int((CGFloat(state.rows) * cellSize.height * scale).rounded()) - 1)
+                let pxX = min(max(0, Int(((point.x - bounds.minX) * scale).rounded(.down))), maxPxX)
+                let pxY = min(max(0, Int(((point.y - bounds.minY) * scale).rounded(.down))), maxPxY)
+                term.terminalLock.withLock {
+                    let flags = term.encodeButton(
+                        button: up ? 4 : 5,
+                        release: false,
+                        shift: shift,
+                        meta: meta,
+                        control: control
+                    )
+                    for _ in 0..<count {
+                        term.sendEvent(buttonFlags: flags, x: cell.col, y: cell.row, pixelX: pxX, pixelY: pxY)
+                    }
+                }
+            } else {
+                let bytes = TerminalScrollRouter.sgrWheelBytes(
+                    up: up,
+                    cell: cell,
+                    shift: shift,
+                    meta: meta,
+                    control: control
+                )
+                for _ in 0..<count {
+                    send(data: bytes[...])
+                }
+            }
+        case .alternateCursorKeys:
+            let count = abs(lines)
+            for _ in 0..<count {
+                if lines > 0 { sendKeyUp() } else { sendKeyDown() }
+            }
+        case .localScrollback:
+            break
+        }
+    }
+
     override func didMoveToWindow() {
         Self.installEditBubbleGuard()
         super.didMoveToWindow()
+        installProgramScrollBridge()
         defer { MetalPause.apply(shown: metalShown, to: self) }
         guard let screen = window?.windowScene?.screen else { return }
         // Simulator secondary framebuffers cannot present SwiftTerm's Metal drawable.
@@ -293,10 +632,13 @@ final class ShellTerminalView: TerminalView {
     }
     override func layoutSubviews() {
         super.layoutSubviews()
+        disableBuiltInProgramScrollRecognizers()
         MetalDrawablePin.apply(to: self)
     }
 
     var imagePaste: ((UIImage) -> Void)?
+    /// Attaches a file copied in the web file picker; false pastes the pasteboard as usual.
+    var filePaste: (() -> Bool)?
     var bareLink: ((String) -> Void)?
     var onTerminalTapRow: ((Int) -> Bool)?
     func installBareLinkTap() {
@@ -336,6 +678,7 @@ final class ShellTerminalView: TerminalView {
         }
     }
     override func paste(_ sender: Any?) {
+        if shellFocused, filePaste?() == true { return }
         let board = AppPasteboard.board
         if shellFocused, !board.hasStrings, board.hasImages, let image = board.image {
             imagePaste?(image)
@@ -485,6 +828,53 @@ final class ShellTerminalView: TerminalView {
     }
 }
 
+@MainActor private final class ShellTerminalScrollDelegate: NSObject, UIGestureRecognizerDelegate {
+    private weak var terminalView: ShellTerminalView?
+
+    init(terminalView: ShellTerminalView) {
+        self.terminalView = terminalView
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
+        guard let terminal = terminalView else { return false }
+        if gestureRecognizer === terminal.continuousScrollPan || gestureRecognizer === terminal.discreteScrollPan {
+            return event.type == .scroll
+        }
+        if gestureRecognizer === terminal.altTouchScrollPan {
+            return event.type == .touches
+        }
+        return true
+    }
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard let terminal = terminalView else { return false }
+        let pan = gestureRecognizer as? UIPanGestureRecognizer
+        let translation = pan?.translation(in: terminal) ?? .zero
+        let shiftHeld = gestureRecognizer.modifierFlags.contains(.shift)
+        if gestureRecognizer === terminal.continuousScrollPan {
+            return terminal.shouldCaptureProgramScroll(channel: .continuousPointer, shiftHeld: shiftHeld, translation: translation)
+        }
+        if gestureRecognizer === terminal.discreteScrollPan {
+            return terminal.shouldCaptureProgramScroll(channel: .discretePointer, shiftHeld: shiftHeld, translation: translation)
+        }
+        if gestureRecognizer === terminal.altTouchScrollPan {
+            let fingers = max(1, gestureRecognizer.numberOfTouches)
+            return terminal.shouldCaptureProgramScroll(channel: .directTouch(fingers: fingers), shiftHeld: shiftHeld, translation: translation)
+        }
+        return false
+    }
+
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        guard let terminal = terminalView else { return false }
+        if otherGestureRecognizer === terminal.panGestureRecognizer { return false }
+        if otherGestureRecognizer.name?.hasPrefix("opad.workspace.") == true { return true }
+        return false
+    }
+}
+
 @MainActor final class TerminalSession: NSObject, ObservableObject, TerminalViewDelegate {
     let view: TerminalView = { ShellTerminalView.installEditBubbleGuard(); return ShellTerminalView(frame: CGRect(x: 0, y: 0, width: 500, height: 300), options: TerminalOptions(cursorStyle: .steadyBlock, scrollback: 10000)) }()
     @Published var status = ""
@@ -596,6 +986,7 @@ final class ShellTerminalView: TerminalView {
     var onLocalLinuxOutput: (([UInt8]) -> Void)?
     private var slashTracker = SetupSlashLineTracker()
     var knownHosts: (() -> [Host])?
+    var filePaste: (() -> Bool)?
     var tailscaleRoute: ((Host) -> TailscaleRoutingDecision)?
     var openTailscaleForward: ((Host) async throws -> TailscaleLoopbackForwarder)?
     var releaseTailscaleForward: ((TailscaleLoopbackForwarder) async -> Void)?
@@ -654,6 +1045,7 @@ final class ShellTerminalView: TerminalView {
     private var wakeInput = Data()
     private var wakeHost: String?
     private var asleep = false
+    private var failedOfflineConnect = false
     // A suspended socket can still look active when the app wakes. Allow time
     // for the 30-second idle probe and its three 10-second TCP retries.
     private var resumeDeadline: ContinuousClock.Instant?
@@ -718,7 +1110,9 @@ final class ShellTerminalView: TerminalView {
         super.init()
         view.terminalDelegate = self
         (view as? ShellTerminalView)?.installBareLinkTap()
+        (view as? ShellTerminalView)?.installProgramScrollBridge()
         (view as? ShellTerminalView)?.bareLink = { [weak self] raw in self?.openLink?(raw) }
+        (view as? ShellTerminalView)?.filePaste = { [weak self] in self?.filePaste?() ?? false }
         (view as? ShellTerminalView)?.imagePaste = { [weak self] image in Task { await self?.sendImage(image) } }
         (view as? ShellTerminalView)?.softKeyAction = { [weak self] action in self?.onSoftKeyAction?(action) }
         (view as? ShellTerminalView)?.onTerminalTapRow = { [weak self] row in self?.handleSetupTUITap(row: row) ?? false }
@@ -743,6 +1137,7 @@ final class ShellTerminalView: TerminalView {
         center.addObserver(self, selector: #selector(setupTUISystemStateChanged), name: UIAccessibility.guidedAccessStatusDidChangeNotification, object: nil)
         center.addObserver(self, selector: #selector(setupTUISystemStateChanged), name: SetupTUIPermissions.guideReviewedNotification, object: nil)
         center.addObserver(self, selector: #selector(setupTUISystemStateChanged), name: OnDeviceLinux.stateChangedNotification, object: nil)
+        center.addObserver(self, selector: #selector(handleNetworkRecovered), name: SystemTailscaleMonitor.networkRecoveredNotification, object: nil)
         // Metal by default: the CoreGraphics path costs ~45 ms of main-thread time per keystroke echo on a 159x48 grid (Metal ~2 ms).
         // Earlier builds saw glyph pitch overflow with Metal on device; Settings > GPU terminal renderer switches back to CoreGraphics.
         try? view.setUseMetal(UserDefaults.standard.object(forKey: "terminal.metal") as? Bool ?? true)
@@ -825,6 +1220,14 @@ final class ShellTerminalView: TerminalView {
             return
         }
         startWakeRecovery()
+    }
+    @objc private func handleNetworkRecovered() {
+        guard !stopped, !asleep, !connected, worker == nil, !isLocalLinux, !codexTUIActive,
+              host != nil, fingerprint == nil, failedOfflineConnect else { return }
+        failedOfflineConnect = false
+        recoveryAttempts = 0
+        reconnecting = false
+        connect()
     }
     private func startWakeRecovery() {
         guard let wakeHostID = host?.id, !isLocalLinux, !codexTUIActive else {
@@ -1469,6 +1872,7 @@ final class ShellTerminalView: TerminalView {
                     tryPassword = true
                 }
                 if generation == token && !stopped && !asleep && !reconnecting && fingerprint == nil && !retryAfterWorker && !tryPassword && !recoverLateDisconnect() {
+                    failedOfflineConnect = true
                     let reason = SSHConnectionFailure.message(error, host: host.hostname) ?? error.localizedDescription
                     status = connected ? "Disconnected — Return to reconnect" : reason + " · Reconnect"
                     disconnectedLine = ""
@@ -1510,7 +1914,7 @@ final class ShellTerminalView: TerminalView {
         resumeDeadline = nil
         generation = UUID()
         recoveryTask?.cancel(); recoveryTask = nil; recoveryAttempts = 0; reconnecting = false
-        wakeInput.removeAll(); wakeHost = nil
+        failedOfflineConnect = false; wakeInput.removeAll(); wakeHost = nil
         pendingKey = nil; pendingTrustHost = nil; fingerprint = nil
         if setupTUIActive {
             SetupTUI.markCompleted()
@@ -2309,9 +2713,122 @@ final class ShellTerminalView: TerminalView {
 }
 /// Hosts the terminal so the leftover sliver (less than one cell) is split evenly above and below the grid
 /// instead of piling up under the last row.
-final class TerminalContainerView: UIView {
-    override init(frame: CGRect) { super.init(frame: frame); clipsToBounds = true }
+final class TerminalContainerView: UIView, UIGestureRecognizerDelegate {
+    private var marginContinuousPan: UIPanGestureRecognizer?
+    private var marginDiscretePan: UIPanGestureRecognizer?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        clipsToBounds = true
+        installMarginScrollForwarders()
+    }
     required init?(coder: NSCoder) { fatalError() }
+
+    private var shellTerminal: ShellTerminalView? {
+        subviews.first(where: { $0 is ShellTerminalView }) as? ShellTerminalView
+    }
+
+    private func installMarginScrollForwarders() {
+        let continuous = UIPanGestureRecognizer(target: self, action: #selector(handleMarginScroll(_:)))
+        continuous.name = "opad.terminal.marginContinuousScroll"
+        continuous.allowedScrollTypesMask = .continuous
+        continuous.allowedTouchTypes = []
+        continuous.cancelsTouchesInView = false
+        continuous.delaysTouchesBegan = false
+        continuous.delaysTouchesEnded = false
+        continuous.delegate = self
+        addGestureRecognizer(continuous)
+        marginContinuousPan = continuous
+
+        let discrete = UIPanGestureRecognizer(target: self, action: #selector(handleMarginScroll(_:)))
+        discrete.name = "opad.terminal.marginDiscreteScroll"
+        discrete.allowedScrollTypesMask = .discrete
+        discrete.allowedTouchTypes = []
+        discrete.cancelsTouchesInView = false
+        discrete.delaysTouchesBegan = false
+        discrete.delaysTouchesEnded = false
+        discrete.delegate = self
+        addGestureRecognizer(discrete)
+        marginDiscretePan = discrete
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
+        if gestureRecognizer === marginContinuousPan || gestureRecognizer === marginDiscretePan {
+            return event.type == .scroll
+        }
+        return true
+    }
+
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard gestureRecognizer === marginContinuousPan || gestureRecognizer === marginDiscretePan,
+              let terminal = shellTerminal else { return true }
+        let location = gestureRecognizer.location(in: self)
+        // Inside terminal.frame, ShellTerminalView handles the scroll directly without double-firing.
+        guard !terminal.frame.contains(location) else { return false }
+        let channel: TerminalScrollChannel = (gestureRecognizer === marginDiscretePan) ? .discretePointer : .continuousPointer
+        return terminal.shouldCaptureProgramScroll(
+            channel: channel,
+            shiftHeld: gestureRecognizer.modifierFlags.contains(.shift)
+        )
+    }
+
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        otherGestureRecognizer.name?.hasPrefix("opad.workspace.") == true
+    }
+
+    @objc private func handleMarginScroll(_ recognizer: UIPanGestureRecognizer) {
+        guard let terminal = shellTerminal else { return }
+        let isDiscrete = recognizer === marginDiscretePan
+        let channel: TerminalScrollChannel = isDiscrete ? .discretePointer : .continuousPointer
+        switch recognizer.state {
+        case .began:
+            terminal.resetAccumulator(for: channel)
+            let translation = recognizer.translation(in: terminal)
+            recognizer.setTranslation(.zero, in: terminal)
+            if translation.y != 0 {
+                terminal.dispatchProgramScroll(
+                    translation: translation,
+                    point: recognizer.location(in: terminal),
+                    modifiers: recognizer.modifierFlags,
+                    channel: channel,
+                    isDiscrete: isDiscrete
+                )
+            }
+        case .changed:
+            let translation = recognizer.translation(in: terminal)
+            recognizer.setTranslation(.zero, in: terminal)
+            if translation.y != 0 {
+                terminal.dispatchProgramScroll(
+                    translation: translation,
+                    point: recognizer.location(in: terminal),
+                    modifiers: recognizer.modifierFlags,
+                    channel: channel,
+                    isDiscrete: isDiscrete
+                )
+            }
+        case .ended:
+            let translation = recognizer.translation(in: terminal)
+            recognizer.setTranslation(.zero, in: terminal)
+            if translation.y != 0 {
+                terminal.dispatchProgramScroll(
+                    translation: translation,
+                    point: recognizer.location(in: terminal),
+                    modifiers: recognizer.modifierFlags,
+                    channel: channel,
+                    isDiscrete: isDiscrete
+                )
+            }
+            terminal.resetAccumulator(for: channel)
+        case .cancelled, .failed:
+            terminal.resetAccumulator(for: channel)
+        default:
+            break
+        }
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         guard let terminal = subviews.first(where: { $0 is TerminalView }) as? TerminalView else { return }

@@ -36,7 +36,7 @@ struct BarDropdown: View {
             case .audio: audio
             case .network: network
             case .power: powerBody
-            case .calendar, .agents: EmptyView()
+            case .calendar, .agents, .wing: EmptyView()
             }
         }
         .font(StockAppearance.font(size: 12)).foregroundStyle(Color(t.fg))
@@ -57,7 +57,7 @@ struct BarDropdown: View {
         case .audio: ["mute"] + route.outputs.map { "out-" + $0.uid } + ["choose-output"] + inputs.map { "in-" + $0.uid }
         case .network: NetworkPanelModel.rowIDs(managed: Wireless.managed, saved: savedSSIDs, hasIP: sampler.sample.ip != nil)
         case .power: PowerPanelModel.rowIDs
-        case .calendar, .agents: []
+        case .calendar, .agents, .wing: []
         }
     }
     private var savedSSIDs: [String] {

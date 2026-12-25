@@ -54,6 +54,9 @@ See the full [30-Second Pre-Flight Checklist](#30-second-pre-flight-checklist-be
 
 ## What you get
 
+- **Liftoff, the workspace overview (`Option + D`):** every workspace side by side with its live windows, a port of [omarchy-liftoff](https://github.com/itskaitou/omarchy-liftoff). Click a window or a workspace to go there, drag a window to another workspace or to the +, type to find a window, or press 1-0. Two fingers scroll sideways when there are more workspaces than fit.
+  - **Three fingers on the trackpad** open and close it too, in Guided Access. iPadOS counts the fingers but gives no direction, so any three-finger swipe works. The count is private to UIKit (seen on iPadOS 26.3); if an update removes it, `Option + D` still works.
+- **OPad Wing Mode (Dual-Monitor iPad ↔ Android Foldable / Tablet):** Turn an iPad (Monitor 1) and Galaxy Z Fold, Pixel Fold, OnePlus Open, or Android tablet (Monitor 2) into a native 120 Hz dual-monitor Hyprland desktop with `0 ms`-friction edge crossing, live native pane throwing (`Super+Shift+←/→`), unified `[1 2 3] | [4 5]` Waybar, synced Omarchy themes, offline clipboard, and 1-tap `Standalone OPad` fallback — working fully offline over USB-C tether (`<0.5 ms`), Android Hotspot (`<2 ms`), LAN mDNS, or Tailscale. See [docs/OPAD-WING.md](docs/OPAD-WING.md).
 - **New in v0.3.1 — GPT-6.3-Astra, Scroll-Pinned Split Codex TUI, Native Long Screenshot & Local `/sites/` Preview:**
   - **`GPT-6.3-Astra` + Live Account Sync:** Built-in `gpt-6.3-astra` support with `persistent` reasoning effort and live ChatGPT account model catalog sync via `/model`.
   - **Truly Scroll-Pinned Split Codex TUI:** Dedicated non-scrolling bottom composer pane stays anchored even while scrolling up through long threads, paired with a living aurora hero header, uniform vertical padding, and crisp single-baseline `── ● done` hairlines.
@@ -134,7 +137,7 @@ OPad sends a 16 kHz mono WAV as multipart `file=dictation.wav` with `response_fo
 ## Known iPadOS limitations
 
 - **No Wi-Fi scanning.** Apple doesn't let apps list nearby networks; use Control Center to join a new one.
-- **Three-finger trackpad gestures** belong to iPadOS.
+- **Three-finger trackpad gestures** belong to iPadOS. In Guided Access, a three-finger swipe in any direction opens and closes Liftoff; iPadOS does not say which way it went.
 - **Cmd system shortcuts** belong to iPadOS, so OPad uses Option as SUPER.
 - **No background work:** iPadOS suspends an app about 30 seconds after it leaves the screen, and web tiles get no background Web Push. Use tmux on the host; OPad reconnects and reattaches when you return.
 - **No local Linux and no JIT.** The real work runs on your Linux box over SSH.

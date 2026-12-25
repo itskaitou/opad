@@ -38,6 +38,7 @@ targets:
       - {path: Resources/Catalog, type: folder, buildPhase: resources}
       - Resources/Stock.xcassets
       - {path: Resources/AppIcons, buildPhase: resources}
+      - {path: Resources/Icons, type: folder, buildPhase: resources}
       - {path: Resources/Wallpapers, type: folder, buildPhase: resources}
       - {path: Resources/Fonts, type: folder, buildPhase: resources}
       - {path: Resources/Licenses, type: folder, buildPhase: resources}
@@ -69,6 +70,7 @@ targets:
       - {path: Resources/Catalog, type: folder, buildPhase: resources}
       - {path: Resources/Wallpapers, type: folder, buildPhase: resources}
       - {path: Resources/Games, type: folder, buildPhase: resources}
+      - {path: Resources/Icons, type: folder, buildPhase: resources}
     dependencies:
       - framework: Frameworks/OPadCore.xcframework
         embed: false

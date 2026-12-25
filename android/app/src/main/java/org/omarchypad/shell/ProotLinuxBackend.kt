@@ -116,10 +116,26 @@ class ProotLinuxBackend(private val context: Context) {
         File(rootfsDir, "etc").mkdirs()
     }
 
-    fun startArchSession(cols: Int = 80, rows: Int = 24): LocalProcessSession {
+    fun readProotRemoteCommands(): List<String> =
+        SshHostsBridge.readRemoteCommandsFile(File(rootfsDir, "root/.config/opad/remote-commands"))
+
+    fun syncSshHostFiles(hosts: List<SshTarget>, remoteCommands: List<String>) {
+        if (!rootfsDir.isDirectory) return
+        runCatching {
+            SshHostsBridge.syncProotSshAndProfile(rootfsDir, hosts, remoteCommands)
+        }
+    }
+
+    fun startArchSession(
+        cols: Int = 80,
+        rows: Int = 24,
+        hosts: List<SshTarget> = emptyList(),
+        remoteCommands: List<String> = emptyList(),
+    ): LocalProcessSession {
         check(hasProotBinary()) { "libproot.so is missing from nativeLibraryDir" }
         check(isArchRootfsInstalled()) { "Arch Linux rootfs is not installed yet" }
         prepareHostMounts()
+        syncSshHostFiles(hosts, remoteCommands)
         val guestShell = if (File(rootfsDir, "usr/bin/bash").exists() || File(rootfsDir, "bin/bash").exists()) {
             listOf("/bin/bash", "-i")
         } else {

@@ -22,6 +22,7 @@ data class SshTarget(
     val port: Int = 22,
     val name: String = "$username@$hostname",
     val attachCommand: String? = null,
+    val isDefault: Boolean = false,
 ) {
     val id: String get() = "$username@$hostname:$port"
 }

@@ -169,7 +169,7 @@ final class DesktopTests: XCTestCase {
         try desktop.save(to: file)
         let restored = Desktop.restore(from: file, config: Config())
         XCTAssertEqual(restored, desktop)
-        XCTAssertEqual(restored.spaces.count, 9)
+        XCTAssertEqual(restored.spaces.count, 10)
         XCTAssertEqual(restored.spaces[0], first)
         XCTAssertTrue(restored.current.monocle)
         XCTAssertEqual(restored.current.root?.tiles.last?.address, b.address)
@@ -180,13 +180,13 @@ final class DesktopTests: XCTestCase {
         let seed = Config(workspaces: [[.pencil]])
         func checkFallback() {
             let restored = Desktop.restore(from: file, config: seed)
-            XCTAssertEqual(restored.spaces.count, 9)
+            XCTAssertEqual(restored.spaces.count, 10)
             XCTAssertEqual(restored.active, 0)
             XCTAssertEqual(restored.current.root?.tiles.map(\.kind), [.pencil])
         }
         try Data("truncated{".utf8).write(to: file); checkFallback()
         var desktop = Desktop(config: Config())
-        desktop.active = 9; try desktop.save(to: file); checkFallback()
+        desktop.active = 10; try desktop.save(to: file); checkFallback()
         desktop.active = 0; desktop.spaces[0].focus = UUID()
         try desktop.save(to: file); checkFallback()
         desktop.spaces[0].root = .split(UUID(),.columns,0.5,.leaf(a),.leaf(a)); desktop.current.focus = a.id

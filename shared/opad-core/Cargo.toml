@@ -14,6 +14,14 @@ name = "uniffi-bindgen"
 path = "src/bin/uniffi-bindgen.rs"
 required-features = ["cli"]
 
+[[bin]]
+name = "wing-host-sim"
+path = "src/bin/wing-host-sim.rs"
+
+[[bin]]
+name = "wing-client-sim"
+path = "src/bin/wing-client-sim.rs"
+
 [features]
 default = []
 cli = ["uniffi/cli"]
@@ -25,6 +33,9 @@ serde_json = "1"
 toml = "0.8"
 thiserror = "2"
 ruzstd = "0.7"
+
+[dev-dependencies]
+tear-pbt = { git = "https://github.com/anomalyco/tear" }
 
 [profile.release]
 opt-level = "s"

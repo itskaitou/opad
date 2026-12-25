@@ -60,49 +60,70 @@ struct StockWallpaper: View {
         let image: CGImage?
         let bg: UIColor
         let accent: UIColor
+        var introURLs: [URL] = []
+    }
+
+    /// One wallpaper on screen. It keeps its `id` when it becomes the outgoing one, so its view (and a paused intro
+    /// frame in it) stays exactly as it was while the next wallpaper covers it.
+    private struct Layer: Identifiable {
+        let id: Int
+        var snapshot: Snapshot
+        var opacity: Double = 1
+        var intro: WallpaperIntroPlayer?
+        var videoOpacity: Double = 1
     }
 
     let theme: Theme
     var documents: URL = .documentsDirectory
     var animated: Bool = false
+    /// Plays a wallpaper's settling intro (`WallpaperIntro`) when it arrives. The desktop only.
+    var playsIntros: Bool = false
+    /// False under the boot cover and the lock: a launch intro waits on its first frame until this turns true.
+    var introGateOpen: Bool = true
     @State private var reload = 0
     @Environment(\.displayScale) private var scale
-    @State private var current: Snapshot?
-    @State private var outgoing: Snapshot?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var current: Layer?
+    @State private var outgoing: Layer?
+    /// The outgoing wallpaper fades away above an intro, but lies under a slanted cut.
+    @State private var outgoingOnTop = false
     @State private var revealProgress: CGFloat = 1
     @State private var transitionState = WallpaperTransition.State()
-    @State private var transitionID = 0
+    @State private var introState = WallpaperIntro.State()
+    @State private var gate = IntroGate()
     @State private var revealTask: Task<Void, Never>?
+
+    /// Read by the running intro task, which outlives the view value that started it.
+    @MainActor private final class IntroGate { var open = true }
 
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
+            let targetSize = WallpaperImageCache.quantizedTargetSize(for: size, scale: scale)
             let pixels = WallpaperImageCache.quantizedPixels(for: size, scale: scale)
             ZStack {
-                if let outgoing {
-                    wallpaperLayer(outgoing, in: size)
-                }
-                if let current {
-                    wallpaperLayer(current, in: size)
-                        .clipShape(SlantedCutShape(progress: outgoing == nil ? 1 : revealProgress))
-                        .id(transitionID)
-                } else {
-                    fallbackLayer(bg: theme.bg, accent: theme.accent, in: size)
+                if current == nil { fallbackLayer(bg: theme.bg, accent: theme.accent, in: size) }
+                ForEach([outgoing, current].compactMap { $0 }) { layer in
+                    let incoming = layer.id == current?.id
+                    wallpaperLayer(layer, in: size)
+                        .clipShape(SlantedCutShape(progress: incoming && outgoing != nil && !outgoingOnTop ? revealProgress : 1))
+                        .opacity(layer.opacity)
+                        .zIndex(incoming ? 1 : (outgoingOnTop ? 2 : 0))
                 }
             }
             .frame(width: size.width, height: size.height).clipped()
             .onReceive(NotificationCenter.default.publisher(for: UIScene.willEnterForegroundNotification)) { _ in reload += 1 }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in finishNow() }
             .onReceive(NotificationCenter.default.publisher(for: Notification.Name("opad.hostThemeUpdated"))) { event in
                 if let key = event.object as? String, theme.hostStorageID == key { reload += 1 }
             }
             .onReceive(NotificationCenter.default.publisher(for: WallpaperCycler.changedNotification)) { event in
                 if let id = event.object as? String, id == theme.id { reload += 1 }
             }
-            .onDisappear {
-                revealTask?.cancel()
-                revealTask = nil
-            }
-            .task(id: "\(theme.id)-\(pixels)-\(reload)") {
+            .onChange(of: introGateOpen, initial: true) { _, open in gate.open = open }
+            .onChange(of: reduceMotion) { _, reduced in if reduced { finishNow() } }
+            .onDisappear { finishNow() }
+            .task(id: "\(theme.id)-\(Int(targetSize.width))x\(Int(targetSize.height))-\(reload)") {
                 let id = theme.id
                 let bg = theme.bg
                 let accent = theme.accent
@@ -110,28 +131,34 @@ struct StockWallpaper: View {
                 let storageID = theme.hostStorageID
                 let hostDir = Theme.hostDirectory
                 let bundleURL = Bundle.main.bundleURL
+                let wantsIntro = playsIntros
                 let selectedIndex = UserDefaults.standard.integer(forKey: WallpaperCatalog.preferenceKey(for: id))
-                let result = await Task.detached(priority: .userInitiated) {
-                    WallpaperImageCache.shared.loadWallpaper(
+                let (result, introURLs) = await Task.detached(priority: .userInitiated) {
+                    let decoded = WallpaperImageCache.shared.loadWallpaper(
                         themeID: id,
                         hostStorageID: storageID,
                         hostDirectory: hostDir,
                         documents: root,
                         bundleURL: bundleURL,
                         selectedIndex: selectedIndex,
-                        maxPixels: pixels
+                        maxPixels: pixels,
+                        targetPixelSize: targetSize
                     )
+                    let intro = wantsIntro ? decoded.map {
+                        WallpaperIntro.urls(for: URL(fileURLWithPath: $0.path), themeID: id, bundleURL: bundleURL)
+                    } : nil
+                    return (decoded, intro ?? [])
                 }.value
                 guard !Task.isCancelled else { return }
                 let identity = WallpaperTransition.identity(themeID: id, path: result?.path, stamp: result?.stamp)
-                let next = Snapshot(identity: identity, image: result?.image, bg: bg, accent: accent)
-                applyLoaded(next)
+                applyLoaded(Snapshot(identity: identity, image: result?.image, bg: bg, accent: accent, introURLs: introURLs))
             }
         }.allowsHitTesting(false).accessibilityHidden(true)
     }
 
     @ViewBuilder
-    private func wallpaperLayer(_ snapshot: Snapshot, in size: CGSize) -> some View {
+    private func wallpaperLayer(_ layer: Layer, in size: CGSize) -> some View {
+        let snapshot = layer.snapshot
         ZStack {
             Color(uiColor: snapshot.bg)
             if let image = snapshot.image {
@@ -144,6 +171,12 @@ struct StockWallpaper: View {
                 StockAppearance.launcher.resizable().scaledToFit()
                     .frame(width: 432 * max(size.width / 3840, size.height / 2160))
                     .foregroundStyle(Color(uiColor: snapshot.accent))
+            }
+            // Same box and same aspect-fill as the still above, and only a clip of the still's shape gets here.
+            if let intro = layer.intro {
+                WallpaperIntroSurface(player: intro)
+                    .frame(width: size.width, height: size.height)
+                    .opacity(layer.videoOpacity)
             }
         }
         .frame(width: size.width, height: size.height)
@@ -162,58 +195,150 @@ struct StockWallpaper: View {
         .clipped()
     }
 
+    private func withoutAnimation(_ change: () -> Void) {
+        var reset = Transaction()
+        reset.disablesAnimations = true
+        withTransaction(reset, change)
+    }
+
     @MainActor
     private func applyLoaded(_ next: Snapshot) {
+        if playsIntros { LiftoffWallpaper.shared.set(next.image, theme: theme.id) }
         let previous = current
-        var nextState = transitionState
+        if previous?.snapshot.identity == next.identity {
+            current?.snapshot = next
+            return
+        }
         let decision = WallpaperTransition.apply(
             next.identity,
-            to: &nextState,
+            to: &transitionState,
             animated: animated,
             motionEnabled: StockMotion.enabled
         )
-        transitionState = nextState
-
-        if !decision.animate {
-            if previous?.identity == next.identity {
-                current = next
-            } else {
-                revealTask?.cancel()
-                revealTask = nil
-                var reset = Transaction()
-                reset.disablesAnimations = true
-                withTransaction(reset) {
-                    outgoing = nil
-                    current = next
-                    revealProgress = 1
-                }
-            }
-            return
-        }
+        let token = decision.generation
+        let playIntros = WallpaperIntro.shouldPlay(
+            hasIntro: !next.introURLs.isEmpty,
+            allowed: playsIntros && animated && (previous == nil || decision.animate),
+            motionEnabled: StockMotion.enabled
+        )
 
         revealTask?.cancel()
-        let token = decision.generation
-        var reset = Transaction()
-        reset.disablesAnimations = true
-        withTransaction(reset) {
-            outgoing = previous
-            current = next
-            revealProgress = 0
-            transitionID = token
+        revealTask = nil
+        introState.cancel()
+        previous?.intro?.pause()
+        outgoing?.intro?.tearDown()
+        withoutAnimation {
+            outgoing = decision.animate ? previous : nil
+            outgoing?.opacity = 1
+            current = Layer(id: token, snapshot: next)
+            outgoingOnTop = playIntros
+            revealProgress = decision.animate && !playIntros ? 0 : 1
         }
+        if !decision.animate { previous?.intro?.tearDown() }
 
-        revealTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(WallpaperTransition.startDelayMilliseconds))
-            guard !Task.isCancelled, transitionState.generation == token else { return }
-            withAnimation(StockMotion.wallpaperCut) {
-                revealProgress = 1
+        if playIntros {
+            let introToken = introState.begin()
+            revealTask = Task { @MainActor in
+                if await !playIntro(next.introURLs, token: introToken, launch: previous == nil), !Task.isCancelled {
+                    dropIntro()
+                    if outgoing != nil { await cut(token) }
+                }
             }
-            try? await Task.sleep(for: .milliseconds(WallpaperTransition.settleMilliseconds))
-            guard !Task.isCancelled, WallpaperTransition.settle(generation: token, in: &transitionState) else { return }
-            outgoing = nil
+        } else if decision.animate {
+            revealTask = Task { @MainActor in await cut(token) }
         }
     }
 
+    /// Omarchy's slanted cut from `outgoing` to `current`.
+    @MainActor
+    private func cut(_ token: Int) async {
+        withoutAnimation {
+            outgoingOnTop = false
+            revealProgress = 0
+        }
+        try? await Task.sleep(for: .milliseconds(WallpaperTransition.startDelayMilliseconds))
+        guard !Task.isCancelled, transitionState.generation == token else { return }
+        withAnimation(StockMotion.wallpaperCut) {
+            revealProgress = 1
+        }
+        try? await Task.sleep(for: .milliseconds(WallpaperTransition.settleMilliseconds))
+        guard !Task.isCancelled, WallpaperTransition.settle(generation: token, in: &transitionState) else { return }
+        dropOutgoing()
+    }
+
+    /// Plays the clip once over its still, then hands over: the clip fades out on the still, which has the same scale
+    /// and crop and never moves. False when it could not start, or no clip has the still's shape.
+    @MainActor
+    private func playIntro(_ urls: [URL], token: Int, launch: Bool) async -> Bool {
+        guard let image = current?.snapshot.image else { return false }
+        let still = CGSize(width: image.width, height: image.height)
+        var match: WallpaperIntroPlayer?
+        for url in urls where match == nil {
+            match = await WallpaperIntroPlayer.load(url, matching: still)
+        }
+        guard let player = match else { return false }
+        guard !Task.isCancelled, introState.generation == token, current?.snapshot.image != nil else {
+            player.tearDown()
+            return false
+        }
+        withoutAnimation {
+            current?.intro = player
+        }
+        guard await player.waitUntilReady() else { return false }
+        if launch {
+            let deadline = ContinuousClock.now + .milliseconds(WallpaperIntro.launchHoldMilliseconds)
+            while !gate.open {
+                guard !Task.isCancelled, ContinuousClock.now < deadline else { return false }
+                try? await Task.sleep(for: .milliseconds(30))
+            }
+        }
+        guard !Task.isCancelled, introState.advance(to: .playing, generation: token) else { return false }
+        player.play()
+        withAnimation(StockMotion.coverOut) { outgoing?.opacity = 0 }
+        try? await Task.sleep(for: .milliseconds(WallpaperIntro.fadeMilliseconds))
+        guard !Task.isCancelled else { return true }
+        dropOutgoing()
+        await player.waitUntilFinished()
+
+        guard !Task.isCancelled, introState.advance(to: .fading, generation: token) else { return true }
+        withAnimation(StockMotion.coverOut) { current?.videoOpacity = 0 }
+        try? await Task.sleep(for: .milliseconds(WallpaperIntro.fadeMilliseconds))
+        guard !Task.isCancelled, introState.advance(to: .idle, generation: token) else { return true }
+        player.tearDown()
+        current?.intro = nil
+        return true
+    }
+
+    @MainActor
+    private func dropOutgoing() {
+        outgoing?.intro?.tearDown()
+        outgoing = nil
+        outgoingOnTop = false
+    }
+
+    /// Releases the player and shows the still at once.
+    @MainActor
+    private func dropIntro() {
+        introState.cancel()
+        current?.intro?.tearDown()
+        withoutAnimation {
+            current?.intro = nil
+        }
+    }
+
+    /// Straight to the settled still: app in the background, Reduce Motion turned on, or the view gone.
+    @MainActor
+    private func finishNow() {
+        guard revealTask != nil else { return }
+        revealTask?.cancel()
+        revealTask = nil
+        dropIntro()
+        withoutAnimation {
+            dropOutgoing()
+            revealProgress = 1
+        }
+        WallpaperTransition.settle(generation: transitionState.generation, in: &transitionState)
+    }
 }
 
 extension View {

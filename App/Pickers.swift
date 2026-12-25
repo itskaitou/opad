@@ -168,7 +168,7 @@ struct AppGridView: View {
         VStack(spacing: 6) {
             // AppGrid.qml: the app's own icon at iconSize (56), PreserveAspectFit, smooth + mipmap, full colour.
             AppIconView(icon: AppIconResolver.icon(for: item) ?? .monogram(AppIconResolver.monogram(item.label)),
-                        size: Self.iconSize, ink: theme.bg, themed: theme)
+                        size: Self.iconSize, ink: theme.bg, themed: theme, appName: item.label)
                 .frame(height: Self.iconSize + 8)
             Text(AppGridLabel.text(item.label))
                 .font(StockAppearance.font(size: 12, weight: .regular))
@@ -491,8 +491,9 @@ struct ImagePickerView: View {
     let source: ImagePickerModel.Source
     @State private var model: ImagePickerModel
     @State private var query = ""
-    @State private var originalWallpaperIndex: Int?
-    @State private var applied = false
+    @State private var touchDragStart: CGFloat?
+    @State private var disarmSerial = 0
+    @State private var scrubActive = false
 
     init(wm: WindowManager, source: ImagePickerModel.Source) {
         self.wm = wm
@@ -506,8 +507,9 @@ struct ImagePickerView: View {
         switch source {
         case .themes:
             let items = Theme.all.map { theme in
-                ImagePickerModel.Item(id: theme.id, label: theme.name,
-                                      imagePath: WallpaperCycler.selectedURL(for: theme, documents: wm.documents)?.path)
+                let wall = WallpaperCycler.selectedURL(for: theme, documents: wm.documents)
+                    ?? WallpaperCatalog.previewImageURL(themeID: theme.id, documents: wm.documents, bundleURL: Bundle.main.bundleURL)
+                return ImagePickerModel.Item(id: theme.id, label: theme.name, imagePath: wall?.path)
             }
             return ImagePickerModel(source: .themes, items: items, currentID: wm.theme.id)
         case .backgrounds:
@@ -522,65 +524,136 @@ struct ImagePickerView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let scale = min(1, (geo.size.width - 24) / ImagePickerModel.expanded.width,
-                            (geo.size.height - 140) / ImagePickerModel.expanded.height)
+            let verticalChrome = ImagePickerModel.topMargin + model.bottomChromeHeight
+            let scale = min(1,
+                            max(0.25, (geo.size.width - 24) / ImagePickerModel.expanded.width),
+                            max(0.25, (geo.size.height - verticalChrome) / ImagePickerModel.expanded.height))
             let expanded = CGSize(width: ImagePickerModel.expanded.width * scale, height: ImagePickerModel.expanded.height * scale)
             let sliceW = ImagePickerModel.slice.width * scale, sliceH = ImagePickerModel.slice.height * scale
             let spacing = ImagePickerModel.sliceSpacing * scale
             let reach = Int(((geo.size.width - expanded.width) / 2 / max(1, sliceW + spacing)).rounded(.up)) + 1
+            let topMargin = ImagePickerModel.topMargin * scale
+            let bottomChrome = model.bottomChromeHeight * scale
+            let cardHeight = expanded.height + topMargin + bottomChrome
+            let bandMinY = (geo.size.height - cardHeight) / 2 + topMargin
+            let bandMaxY = bandMinY + expanded.height
             ZStack {
-                PickerScrim(theme: theme) { cancel() }
-                VStack(spacing: 14) {
-                    HStack {
-                        PickerSearchRow(theme: theme, hardware: wm.hardwarePanel,
-                                        prompt: source == .themes ? "Search themes…" : "Search backgrounds…",
-                                        text: $query, submit: apply)
-                    }
-                    .frame(width: min(420, geo.size.width - 24), height: 36)
-                    .pickerCard(theme)
+                // ImagePicker.qml:815-819 & :1089: transparent full-screen click-to-cancel overlay (no dark scrim).
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { cancel() }
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    Color.clear.frame(height: topMargin)
                     ZStack(alignment: .topLeading) {
                         ForEach(model.window(radius: reach), id: \.item.id) { entry in
                             card(entry.item, relative: entry.relative, scale: scale, expanded: expanded, slice: CGSize(width: sliceW, height: sliceH), spacing: spacing, width: geo.size.width)
                         }
-                        if model.visible.isEmpty {
-                            VStack(spacing: 6) {
-                                NerdIcon("\u{F0209}", size: 28)
-                                Text("No matches for “\(query)”").font(StockAppearance.font(size: 14, weight: .medium))
-                            }
-                            .foregroundStyle(Color(theme.fg).opacity(0.7))
-                            .frame(width: geo.size.width, height: expanded.height)
-                        }
                     }
                     .frame(width: geo.size.width, height: expanded.height, alignment: .topLeading)
-                    Text(model.selected?.label ?? "")
-                        .font(StockAppearance.font(size: ImagePickerModel.labelSize, weight: .semibold))
-                        .lineLimit(1)
-                        .foregroundStyle(Color(theme.fg))
-                        .accessibilityIdentifier("image-picker-label")
+                    .contentShape(Rectangle())
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 24)
+                            .onChanged { value in
+                                guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                                let start = touchDragStart ?? 0
+                                let delta = value.translation.width - start
+                                if abs(delta) >= 48 {
+                                    disarmSerial += 1
+                                    model.move(delta < 0 ? 1 : -1)
+                                    touchDragStart = value.translation.width
+                                }
+                            }
+                            .onEnded { _ in touchDragStart = nil }
+                    )
+                    // ImagePicker.qml:71, :448, :464, :1032-1065:
+                    // Themes: showLabels=true, filterable=true -> outlined theme name + optional typed filterText below.
+                    // Backgrounds: showLabels=false, filterable=false -> ZERO text below cards!
+                    VStack(spacing: 0) {
+                        if model.showLabels {
+                            let labelText = model.selected?.label ?? (query.isEmpty ? "" : "No matches")
+                            outlinedText(labelText, size: ImagePickerModel.labelSize * scale, weight: .semibold, opacity: 1)
+                                .frame(width: expanded.width)
+                                .padding(.top, ImagePickerModel.labelTopMargin * scale)
+                                .accessibilityIdentifier("image-picker-label")
+                        }
+                        if model.filterable && !query.isEmpty {
+                            outlinedText(query, size: ImagePickerModel.filterSize * scale, weight: .regular, opacity: ImagePickerModel.filterOpacity)
+                                .frame(width: expanded.width)
+                                .padding(.top, ImagePickerModel.filterTopMargin * scale)
+                                .accessibilityIdentifier("image-picker-filter")
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(height: bottomChrome)
+                    Spacer(minLength: 0)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
-            .onAppear {
-                if source == .backgrounds {
-                    originalWallpaperIndex = WallpaperCatalog.currentIndex(for: wm.theme.id, count: max(1, model.items.count))
-                }
-                syncPreview()
+            .background(
+                CarouselScrollBridge(
+                    bandRange: bandMinY...bandMaxY,
+                    panelWidth: geo.size.width,
+                    itemCount: model.visible.count,
+                    selectedPosition: model.position,
+                    disarmSerial: disarmSerial,
+                    onStep: { step in
+                        disarmSerial += 1
+                        scrubActive = false
+                        model.move(step)
+                    },
+                    onScrubSelect: { pos in
+                        scrubActive = true
+                        model.selectVisible(at: pos)
+                    },
+                    onScrubActiveChanged: { active in
+                        scrubActive = active
+                    }
+                )
+            )
+            .onChange(of: query) {
+                disarmSerial += 1
+                model.setFilter(query)
             }
-            .onDisappear { if !applied { restore() } }
-            .onChange(of: query) { model.setFilter(query); syncPreview() }
             .onChange(of: wm.keyEvent?.0) {
                 guard let event = wm.keyEvent?.1 else { return }
                 switch event {
-                case "modal-left", "modal-up": model.move(-1); syncPreview()
-                case "modal-right", "modal-down", "modal-tab": model.move(1); syncPreview()
-                case "modal-return": apply()
-                case "modal-escape": if !model.clearFilter() { cancel() } else { query = "" }
-                default: break
+                case "modal-left", "modal-up", "modal-shift-tab":
+                    disarmSerial += 1
+                    model.move(-1)
+                case "modal-right", "modal-down", "modal-tab":
+                    disarmSerial += 1
+                    model.move(1)
+                case "modal-return":
+                    apply()
+                case "modal-escape":
+                    if !model.clearFilter() { cancel() } else { query = "" }
+                case "modal-backspace" where model.filterable:
+                    if !query.isEmpty { query.removeLast() }
+                default:
+                    if model.filterable, event.hasPrefix("modal-char:") {
+                        query.append(contentsOf: event.dropFirst("modal-char:".count))
+                    }
                 }
             }
         }
         .ignoresSafeArea()
         .accessibilityIdentifier(source == .themes ? "image-picker-themes" : "image-picker-backgrounds")
+    }
+
+    /// Outlined text matching `ImagePicker.qml:1042-1043` (`style: Text.Outline; styleColor: Util.alpha(dimColor, 0.7)`).
+    private func outlinedText(_ text: String, size: CGFloat, weight: Font.Weight, opacity: Double) -> some View {
+        let outline = Color(theme.bg).opacity(ImagePickerModel.textOutlineOpacity)
+        return Text(text)
+            .font(StockAppearance.font(size: size, weight: weight))
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .foregroundStyle(Color(theme.fg))
+            .opacity(opacity)
+            .shadow(color: outline, radius: 0.75, x: 1, y: 0)
+            .shadow(color: outline, radius: 0.75, x: -1, y: 0)
+            .shadow(color: outline, radius: 0.75, x: 0, y: 1)
+            .shadow(color: outline, radius: 0.75, x: 0, y: -1)
     }
 
     private func card(_ item: ImagePickerModel.Item, relative: Int, scale: CGFloat, expanded: CGSize, slice: CGSize, spacing: CGFloat, width: CGFloat) -> some View {
@@ -597,42 +670,246 @@ struct ImagePickerView: View {
         .frame(width: size.width, height: size.height)
         .clipShape(shape)
         .overlay {
-            shape.strokeBorder(Color(selected ? theme.accent : theme.fg.withAlphaComponent(0.4)),
-                               lineWidth: selected ? ImagePickerModel.selectedStroke : ImagePickerModel.slicedStroke)
+            shape.strokeBorder(
+                Color(selected ? theme.accent : theme.fg.withAlphaComponent(ImagePickerModel.unselectedBorderAlpha)),
+                lineWidth: selected ? ImagePickerModel.selectedStroke : ImagePickerModel.slicedStroke
+            )
         }
         .offset(x: x, y: (expanded.height - size.height) / 2)
-        .zIndex(selected ? 1 : 0)
-        .onTapGesture { if selected { apply() } else { model.select(item.id); syncPreview() } }
+        .zIndex(ImagePickerModel.cardZIndex(relative: relative))
+        .onTapGesture {
+            // ImagePicker.qml:1075-1080 & :1026: clicking anywhere in the scrub band while scrubbing applies the selected item;
+            // otherwise clicking a side slice selects it and clicking the active center card applies it.
+            if scrubActive || selected {
+                apply()
+            } else {
+                disarmSerial += 1
+                model.select(item.id)
+            }
+        }
         .accessibilityIdentifier("image-picker-card-\(item.id)")
-    }
-
-    private func syncPreview() {
-        guard let item = model.selected else { return }
-        switch source {
-        case .themes:
-            wm.preview = item.id == wm.theme.id ? nil : item.id
-        case .backgrounds:
-            guard let index = Int(item.id) else { return }
-            UserDefaults.standard.set(index, forKey: WallpaperCatalog.preferenceKey(for: wm.theme.id))
-            NotificationCenter.default.post(name: WallpaperCycler.changedNotification, object: wm.theme.id)
-        }
-    }
-
-    private func restore() {
-        if source == .backgrounds, let original = originalWallpaperIndex {
-            UserDefaults.standard.set(original, forKey: WallpaperCatalog.preferenceKey(for: wm.theme.id))
-            NotificationCenter.default.post(name: WallpaperCycler.changedNotification, object: wm.theme.id)
-        }
     }
 
     private func apply() {
         guard let item = model.selected else { return }
-        applied = true
         switch source {
-        case .themes: wm.choose(item.id)
-        case .backgrounds: wm.dismiss()
+        case .themes:
+            wm.choose(item.id, advanceWallpaperIfActive: true)
+        case .backgrounds:
+            if let index = Int(item.id) {
+                UserDefaults.standard.set(index, forKey: WallpaperCatalog.preferenceKey(for: wm.theme.id))
+                NotificationCenter.default.post(name: WallpaperCycler.changedNotification, object: wm.theme.id)
+                wm.syncWingAppearance()
+            }
+            wm.dismiss()
         }
     }
 
     private func cancel() { wm.dismiss() }
+}
+
+/// Captures indirect mouse-wheel / two-finger trackpad scroll AND horizontal pointer hover-scrubbing
+/// (`ImagePicker.qml:1068-1087`) over the active carousel picker without intercepting taps or clicks.
+private struct CarouselScrollBridge: UIViewRepresentable {
+    let bandRange: ClosedRange<CGFloat>
+    let panelWidth: CGFloat
+    let itemCount: Int
+    let selectedPosition: Int
+    let disarmSerial: Int
+    let onStep: (Int) -> Void
+    let onScrubSelect: (Int) -> Void
+    let onScrubActiveChanged: (Bool) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onStep: onStep, onScrubSelect: onScrubSelect, onScrubActiveChanged: onScrubActiveChanged)
+    }
+
+    func makeUIView(context: Context) -> BridgeView {
+        let view = BridgeView()
+        view.coordinator = context.coordinator
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        return view
+    }
+
+    func updateUIView(_ uiView: BridgeView, context: Context) {
+        let c = context.coordinator
+        c.bandRange = bandRange
+        c.panelWidth = panelWidth
+        c.itemCount = itemCount
+        c.selectedPosition = selectedPosition
+        c.onStep = onStep
+        c.onScrubSelect = onScrubSelect
+        c.onScrubActiveChanged = onScrubActiveChanged
+        if c.lastDisarmSerial != disarmSerial {
+            c.lastDisarmSerial = disarmSerial
+            c.disarmPointer()
+        }
+        uiView.coordinator = c
+    }
+
+    static func dismantleUIView(_ uiView: BridgeView, coordinator: Coordinator) {
+        coordinator.detach()
+    }
+
+    final class BridgeView: UIView {
+        weak var coordinator: Coordinator?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if let window {
+                coordinator?.attach(to: window)
+            } else {
+                coordinator?.detach()
+            }
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var bandRange: ClosedRange<CGFloat> = 0...0
+        var panelWidth: CGFloat = 0
+        var itemCount = 0
+        var selectedPosition = 0
+        var lastDisarmSerial = 0
+        var onStep: (Int) -> Void
+        var onScrubSelect: (Int) -> Void
+        var onScrubActiveChanged: (Bool) -> Void
+
+        private var stepper = CarouselScrollStepper()
+        private var lastTranslation: CGPoint = .zero
+        private var scrubAnchor: ImagePickerModel.ScrubAnchor? {
+            didSet {
+                let wasActive = oldValue != nil
+                let isActive = scrubAnchor != nil
+                if wasActive != isActive { onScrubActiveChanged(isActive) }
+            }
+        }
+        private var lastHoverPoint: CGPoint?
+        private weak var attachedWindow: UIWindow?
+
+        private lazy var pan: UIPanGestureRecognizer = {
+            let gr = UIPanGestureRecognizer(target: self, action: #selector(handleScroll(_:)))
+            gr.allowedTouchTypes = []
+            gr.allowedScrollTypesMask = [.continuous, .discrete]
+            gr.cancelsTouchesInView = false
+            gr.delaysTouchesBegan = false
+            gr.delaysTouchesEnded = false
+            gr.delegate = self
+            return gr
+        }()
+
+        private lazy var hover: UIHoverGestureRecognizer = {
+            let gr = UIHoverGestureRecognizer(target: self, action: #selector(handleHover(_:)))
+            return gr
+        }()
+
+        init(onStep: @escaping (Int) -> Void, onScrubSelect: @escaping (Int) -> Void, onScrubActiveChanged: @escaping (Bool) -> Void) {
+            self.onStep = onStep
+            self.onScrubSelect = onScrubSelect
+            self.onScrubActiveChanged = onScrubActiveChanged
+        }
+
+        func attach(to window: UIWindow) {
+            guard attachedWindow !== window else { return }
+            detach()
+            window.addGestureRecognizer(pan)
+            window.addGestureRecognizer(hover)
+            attachedWindow = window
+        }
+
+        func detach() {
+            if let window = attachedWindow {
+                window.removeGestureRecognizer(pan)
+                window.removeGestureRecognizer(hover)
+                attachedWindow = nil
+            }
+            stepper.reset()
+            lastTranslation = .zero
+            disarmPointer()
+        }
+
+        func disarmPointer() {
+            scrubAnchor = nil
+            lastHoverPoint = nil
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            true
+        }
+
+        @objc private func handleHover(_ gr: UIHoverGestureRecognizer) {
+            guard gr.state == .began || gr.state == .changed else {
+                if gr.state == .ended || gr.state == .cancelled { scrubAnchor = nil }
+                return
+            }
+            let pt = gr.location(in: gr.view)
+            guard bandRange.contains(pt.y), itemCount > 1, panelWidth > 0 else {
+                scrubAnchor = nil
+                return
+            }
+            // PointerMoveGate.qml:12,40: require actual pointer motion (> 1 pt) after open / keyboard / scroll disarm.
+            guard let prev = lastHoverPoint else {
+                lastHoverPoint = pt
+                return
+            }
+            if abs(pt.x - prev.x) <= 1 && abs(pt.y - prev.y) <= 1 { return }
+            lastHoverPoint = pt
+
+            if scrubAnchor == nil {
+                scrubAnchor = ImagePickerModel.createScrubAnchor(
+                    count: itemCount,
+                    selectedPos: selectedPosition,
+                    currX: pt.x,
+                    panelWidth: panelWidth
+                )
+            }
+            guard let anchor = scrubAnchor else { return }
+            let target = ImagePickerModel.scrubPosition(
+                count: itemCount,
+                selectedPos: selectedPosition,
+                anchor: anchor,
+                currX: pt.x
+            )
+            if target != selectedPosition {
+                onScrubSelect(target)
+            }
+        }
+
+        @objc private func handleScroll(_ gr: UIPanGestureRecognizer) {
+            let now = ProcessInfo.processInfo.systemUptime
+            let t = gr.translation(in: gr.view)
+            switch gr.state {
+            case .began:
+                disarmPointer()
+                stepper.beginGesture()
+                lastTranslation = t
+            case .changed:
+                let dx = t.x - lastTranslation.x
+                let dy = t.y - lastTranslation.y
+                lastTranslation = t
+                let step = stepper.feed(dx: dx, dy: dy, now: now)
+                if step != 0 { onStep(step) }
+            case .ended:
+                let dx = t.x - lastTranslation.x
+                let dy = t.y - lastTranslation.y
+                lastTranslation = .zero
+                let feedStep = stepper.feed(dx: dx, dy: dy, now: now)
+                if feedStep != 0 {
+                    onStep(feedStep)
+                    stepper.reset()
+                } else {
+                    let endStep = stepper.endGesture(now: now)
+                    if endStep != 0 { onStep(endStep) }
+                }
+            case .cancelled, .failed:
+                stepper.reset()
+                lastTranslation = .zero
+            default:
+                break
+            }
+        }
+    }
 }

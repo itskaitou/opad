@@ -14,15 +14,18 @@ import WebKit
         case .themes: return Self.themesReply(wm: wm)
         case let .what(includeTiles, workspace): return .ok(Self.whatSnapshot(wm: wm, includeTiles: includeTiles, workspace: workspace))
         case .fingerprint: return .ok(Self.fingerprintSnapshot(wm: wm))
+        case .gestures: return .ok(["enabled": GestureDebugLog.enabled, "lines": GestureDebugLog.lines])
         case .bgSessions: return .ok(Self.bgSessionsSnapshot(wm: wm))
         case .bgTiles(let session): return Self.bgTilesSnapshot(wm: wm, session: session)
+        case .wingStatus: return .ok(Self.wingStatusSnapshot(wm: wm))
+        case .wingStatus: return .ok(Self.wingStatusSnapshot(wm: wm))
         default: break
         }
         if wm.lock.isLocked { return .fail(423, "locked") }
         let passive: Bool
         switch action {
         case .toast, .tileContent, .barWidget, .notify,
-             .fingerprint, .bgSessions, .bgTiles, .bgOpen, .bgBatch, .bgWeb, .bgTerminalInput, .bgContent, .bgClipGet, .bgClipSet, .bgClean:
+             .fingerprint, .gestures, .bgSessions, .bgTiles, .bgOpen, .bgBatch, .bgWeb, .bgTerminalInput, .bgContent, .bgClipGet, .bgClipSet, .bgClean:
             passive = true
         case .shellAction(let a): passive = !a.countsAsActivity
         case .open(let spec): passive = (spec.workspace != nil && (spec.workspace! - 1) != wm.desk.active && spec.focus != true)
@@ -53,7 +56,12 @@ import WebKit
             let after = Self.isFloating(wm.desk.current, tile.id)
             if let floating, floating != after { return .fail(422, "could not change the layout of this tile") }
             return .ok(["id": tile.id.uuidString, "floating": after, "workspace": wm.desk.active + 1])
-        case .web(let web): return await Self.web(wm: wm, web)
+        case .web(let web):
+            let reply = await Self.web(wm: wm, web)
+            if web.verb != .read && web.verb != .elements {
+                ControlDirtyTracker.shared.markDirty(scope: ControlScope.live, reason: "web_\(web.verb.rawValue)", bumpFrameEpoch: true)
+            }
+            return reply
         case .configReload:
             guard wm.reloadConfigFromDisk() else { return .fail(422, wm.notice.isEmpty ? "the config was not applied" : wm.notice) }
             return .ok(["hosts": wm.config.hosts?.count ?? 0, "webApps": wm.availableWebApps.count])
@@ -87,6 +95,10 @@ import WebKit
             return .ok(["settings": Self.settingsSnapshot(wm: wm)])
         case .patchSettings(let patch):
             return Self.patchSettings(wm: wm, patch: patch)
+        case .getKeybindings:
+            return .ok(Self.keybindingsSnapshot(wm: wm))
+        case .mutateKeybindings(let mutation):
+            return Self.mutateKeybindings(wm: wm, mutation: mutation)
         case .themes:
             return Self.themesReply(wm: wm)
         case .shellAction(let shellAction):
@@ -98,13 +110,17 @@ import WebKit
         case let .tileResize(id, delta):
             return Self.tileResize(wm: wm, id: id, delta: delta)
         case .terminalInput(let input):
-            return await Self.terminalInput(wm: wm, input: input)
+            let reply = await Self.terminalInput(wm: wm, input: input)
+            ControlDirtyTracker.shared.markDirty(scope: ControlScope.live, reason: "terminal_input", bumpFrameEpoch: true)
+            return reply
         case .batch(let request):
             return await runBatch(request)
         case let .what(includeTiles, workspace):
             return .ok(Self.whatSnapshot(wm: wm, includeTiles: includeTiles, workspace: workspace))
         case .fingerprint:
             return .ok(Self.fingerprintSnapshot(wm: wm))
+        case .gestures:
+            return .ok(["enabled": GestureDebugLog.enabled, "lines": GestureDebugLog.lines])
         case .bgSessions:
             return .ok(Self.bgSessionsSnapshot(wm: wm))
         case .bgTiles(let session):
@@ -117,12 +133,18 @@ import WebKit
             guard let target = Self.bgTile(wm: wm, session: session, id: web.id, preferredKind: .web) else {
                 return .fail(404, web.id.map { "no bg tile \($0) in session \(session)" } ?? "no web tile in bg session \(session)")
             }
-            return await Self.web(wm: wm, web, explicitTile: target)
+            let reply = await Self.web(wm: wm, web, explicitTile: target)
+            if web.verb != .read && web.verb != .elements {
+                ControlDirtyTracker.shared.markDirty(scope: ControlScope.background(session), reason: "bg_web_\(web.verb.rawValue)")
+            }
+            return reply
         case let .bgTerminalInput(session, input):
             guard let target = Self.bgTile(wm: wm, session: session, id: input.id, preferredKind: .terminal) else {
                 return .fail(404, input.id.map { "no bg tile \($0) in session \(session)" } ?? "no terminal tile in bg session \(session)")
             }
-            return await Self.terminalInput(wm: wm, input: input, explicitTile: target)
+            let reply = await Self.terminalInput(wm: wm, input: input, explicitTile: target)
+            ControlDirtyTracker.shared.markDirty(scope: ControlScope.background(session), reason: "bg_terminal_input")
+            return reply
         case let .bgContent(session, id):
             guard let target = Self.bgTile(wm: wm, session: session, id: id, preferredKind: nil) else {
                 return .fail(404, id.map { "no bg tile \($0) in session \(session)" } ?? "no tile in bg session \(session)")
@@ -136,6 +158,35 @@ import WebKit
             return await Self.bgClean(wm: wm, session: session, all: all)
         case .pencilDraw(let request):
             return Self.pencilDraw(wm: wm, request)
+        case .wingStatus:
+            return .ok(Self.wingStatusSnapshot(wm: wm))
+        case let .wingStartHost(side, verticalAlign, rotateSecret):
+            return Self.wingStartHost(wm: wm, side: side, verticalAlign: verticalAlign, rotateSecret: rotateSecret)
+        case .wingDisconnect:
+            ControlDirtyTracker.shared.markDirty(scope: ControlScope.wing, reason: "wing_disconnect", bumpFrameEpoch: true)
+            return Self.wingDisconnect(wm: wm)
+        case .wingAction(let req):
+            return Self.wingAction(wm: wm, request: req)
+        case .steer(let req):
+            return await FastCommandController.executeSteer(wm: wm, request: req)
+        case let .copilotRun(op, runId, hud):
+            if op == "start" || op == "begin" {
+                let epoch = DisplayFrameFence.shared.beginLiveRun(runId: runId, hudEnabled: hud)
+                if hud { wm.copilotHUD.show(label: "Co-Pilot active", runId: runId, autoDismissSeconds: 0) }
+                return .ok(["runId": runId, "active": true, "hud": hud, "frameEpoch": epoch])
+            } else {
+                DisplayFrameFence.shared.finishLiveRun(runId: runId)
+                wm.copilotHUD.dismiss()
+                return .ok(["runId": runId, "active": false, "frameEpoch": ControlDirtyTracker.shared.frameEpoch])
+            }
+        case let .copilotHud(visible, label, x, y, runId):
+            if visible {
+                let pt = (x != nil && y != nil) ? CGPoint(x: x!, y: y!) : nil
+                wm.copilotHUD.show(label: label ?? "Here", tapPoint: pt, runId: runId)
+            } else {
+                wm.copilotHUD.dismiss()
+            }
+            return .ok(["visible": visible, "frameEpoch": ControlDirtyTracker.shared.frameEpoch])
         }
     }
 
@@ -148,6 +199,7 @@ import WebKit
         case .themes: return Self.themesReply(wm: wm)
         case let .what(includeTiles, workspace): return .ok(Self.whatSnapshot(wm: wm, includeTiles: includeTiles, workspace: workspace))
         case .fingerprint: return .ok(Self.fingerprintSnapshot(wm: wm))
+        case .gestures: return .ok(["enabled": GestureDebugLog.enabled, "lines": GestureDebugLog.lines])
         case .bgSessions: return .ok(Self.bgSessionsSnapshot(wm: wm))
         case .bgTiles(let session): return Self.bgTilesSnapshot(wm: wm, session: session)
         default: break
@@ -170,7 +222,7 @@ import WebKit
         let passive: Bool
         switch action {
         case .toast, .tileContent, .barWidget, .notify,
-             .fingerprint, .bgSessions, .bgTiles, .bgOpen, .bgBatch, .bgWeb, .bgTerminalInput, .bgContent, .bgClipGet, .bgClipSet, .bgClean:
+             .fingerprint, .gestures, .bgSessions, .bgTiles, .bgOpen, .bgBatch, .bgWeb, .bgTerminalInput, .bgContent, .bgClipGet, .bgClipSet, .bgClean:
             passive = true
         case .shellAction(let a): passive = !a.countsAsActivity
         case .open(let spec): passive = (spec.workspace != nil && (spec.workspace! - 1) != wm.desk.active && spec.focus != true)
@@ -232,6 +284,10 @@ import WebKit
             }
         case .patchSettings(let patch):
             return Self.patchSettings(wm: wm, patch: patch)
+        case .getKeybindings:
+            return .ok(Self.keybindingsSnapshot(wm: wm))
+        case .mutateKeybindings(let mutation):
+            return Self.mutateKeybindings(wm: wm, mutation: mutation)
         case .shellAction(let shellAction):
             return Self.performShellAction(wm: wm, action: shellAction)
         case let .tileMove(id, workspace):
@@ -255,6 +311,31 @@ import WebKit
             return Self.bgClipSet(wm: wm, session: session, text: text)
         case .pencilDraw(let req):
             return Self.pencilDraw(wm: wm, req)
+        case let .wingStartHost(side, verticalAlign, rotateSecret):
+            return Self.wingStartHost(wm: wm, side: side, verticalAlign: verticalAlign, rotateSecret: rotateSecret)
+        case .wingDisconnect:
+            ControlDirtyTracker.shared.markDirty(scope: ControlScope.wing, reason: "wing_disconnect", bumpFrameEpoch: true)
+            return Self.wingDisconnect(wm: wm)
+        case .wingAction(let req):
+            return Self.wingAction(wm: wm, request: req)
+        case let .copilotRun(op, runId, hud):
+            if op == "start" || op == "begin" {
+                let epoch = DisplayFrameFence.shared.beginLiveRun(runId: runId, hudEnabled: hud)
+                if hud { wm.copilotHUD.show(label: "Co-Pilot active", runId: runId, autoDismissSeconds: 0) }
+                return .ok(["runId": runId, "active": true, "hud": hud, "frameEpoch": epoch])
+            } else {
+                DisplayFrameFence.shared.finishLiveRun(runId: runId)
+                wm.copilotHUD.dismiss()
+                return .ok(["runId": runId, "active": false, "frameEpoch": ControlDirtyTracker.shared.frameEpoch])
+            }
+        case let .copilotHud(visible, label, x, y, runId):
+            if visible {
+                let pt = (x != nil && y != nil) ? CGPoint(x: x!, y: y!) : nil
+                wm.copilotHUD.show(label: label ?? "Here", tapPoint: pt, runId: runId)
+            } else {
+                wm.copilotHUD.dismiss()
+            }
+            return .ok(["visible": visible, "frameEpoch": ControlDirtyTracker.shared.frameEpoch])
         default:
             return nil
         }
@@ -807,5 +888,176 @@ import WebKit
             try? await Task.sleep(for: .milliseconds(35))
         }
         return !web.isLoading
+    }
+
+    // MARK: - OPad Wing Control API (`/v1/wing/*`)
+
+    private static func wingCandidateDicts(_ candidates: [WingInterfaceCandidate]) -> [[String: Any]] {
+        candidates.map { c in
+            [
+                "iface": c.ifaceName,
+                "ip": c.ip,
+                "kind": WingSession.badgeLabel(for: c.kind).lowercased(),
+                "priority": Int(c.priority)
+            ]
+        }
+    }
+
+    static func wingStateName(_ state: WingSessionState) -> String {
+        switch state {
+        case .idle: return "idle"
+        case .discovering: return "discovering"
+        case .pairing: return "pairing"
+        case .connected: return "connected"
+        case .activeOnHost: return "active_on_host"
+        case .activeOnWing: return "active_on_wing"
+        case .disconnected: return "disconnected"
+        }
+    }
+
+    static func wingStatusSnapshot(wm: WindowManager) -> [String: Any] {
+        let host = wm.wingHost
+        host.refreshInterfaces()
+        var out: [String: Any] = [
+            "role": "host",
+            "hosting": host.isHosting,
+            "connected": host.isConnected,
+            "state": wingStateName(host.sessionState),
+            "side": host.arrangement == .wingOnLeft ? "left" : "right",
+            "verticalAlign": host.verticalAlign,
+            "tcpPort": Int(host.session.defaults.tcpPort),
+            "udpPort": Int(host.session.defaults.udpPort),
+            "activeTarget": host.activeMonitor == .wing ? "wing" : "host",
+            "pointerLocked": WingPointerLockCoordinator.shared.isLocked,
+            "systemPointerLocked": WingPointerLockCoordinator.shared.systemPointerLocked,
+            "edgeCrossings": host.edgeCrossings,
+            "udpPacketsSent": host.udpPacketsSent,
+            "udpPacketsRecv": host.udpPacketsRecv,
+            "lastPongAgeMs": host.lastPongAgeMs,
+            "lastRecallReason": host.lastRecallReason,
+            "peerIp": host.peerIP,
+            "peerUdpPort": Int(host.peerUdpPort),
+            "gcMouseCount": WebPointerLockController.shared.connectedMouseCount,
+            "autoPairTrusted": host.autoAcceptTrusted,
+            "candidates": wingCandidateDicts(host.localInterfaces)
+        ]
+        if let peer = host.connectedPeerName { out["peerName"] = peer }
+        if let transport = host.activeTransport { out["transport"] = WingSession.badgeLabel(for: transport).lowercased() }
+        if let rtt = host.rttMs { out["rttMs"] = rtt }
+        if let err = host.lastError { out["lastError"] = err }
+        return out
+    }
+
+    static func wingStartHost(
+        wm: WindowManager,
+        side: String?,
+        verticalAlign: Double?,
+        rotateSecret: Bool
+    ) -> ControlReply {
+        let host = wm.wingHost
+        let parsedSide: WingArrangement? = side.map { $0 == "left" ? .wingOnLeft : .wingOnRight }
+        host.setLayout(side: parsedSide, verticalAlign: verticalAlign)
+        if !host.isHosting || rotateSecret || host.pairingURI == nil {
+            host.startHosting(rotateSecret: rotateSecret, autoAcceptTrusted: true)
+        } else {
+            host.refreshInterfaces()
+            host.setLayout(side: parsedSide, verticalAlign: verticalAlign)
+            host.ensureHostingHealthy()
+        }
+        guard let uri = host.pairingURI else {
+            return .fail(500, host.lastError ?? "unable to generate wing pairing URI")
+        }
+        return .ok([
+            "pairUri": uri,
+            "confirmCode": host.confirmCode ?? "",
+            "tcpPort": Int(host.session.defaults.tcpPort),
+            "udpPort": Int(host.session.defaults.udpPort),
+            "side": host.arrangement == .wingOnLeft ? "left" : "right",
+            "verticalAlign": host.verticalAlign,
+            "candidates": wingCandidateDicts(host.localInterfaces)
+        ])
+    }
+
+    static func wingDisconnect(wm: WindowManager) -> ControlReply {
+        wm.wingHost.stopHosting(reason: .manualDisconnect)
+        return .ok(["disconnected": true])
+    }
+
+    static func wingAction(wm: WindowManager, request: ControlAction.WingActionRequest) -> ControlReply {
+        let host = wm.wingHost
+        guard host.isConnected else {
+            return .fail(409, "wing not connected")
+        }
+        switch request.op {
+        case "focus-wing", "enter", "focus":
+            host.enterWing(normalizedPos: 0.5)
+            ControlDirtyTracker.shared.markDirty(scope: ControlScope.wing, reason: "wing_focus", bumpFrameEpoch: true)
+            return .ok(["op": request.op, "activeMonitor": host.activeMonitor == .wing ? "wing" : "host"])
+        case "focus-host", "leave", "recall":
+            host.recallToHost(reason: .superMonitorSwitch, toast: nil)
+            ControlDirtyTracker.shared.markDirty(scope: ControlScope.live, reason: "host_focus", bumpFrameEpoch: true)
+            return .ok(["op": request.op, "activeMonitor": "host"])
+        case "workspace":
+            guard let ws = request.workspace, (1...10).contains(ws) else {
+                return .fail(400, "workspace must be 1 to 10")
+            }
+            host.switchWingWorkspace(UInt32(ws), enterIfOnHost: false)
+            ControlDirtyTracker.shared.markDirty(scope: ControlScope.wing, reason: "wing_workspace", bumpFrameEpoch: true)
+            return .ok(["op": "workspace", "workspace": ws, "activeWingWorkspace": Int(host.activeWingWorkspace)])
+        case "throw-to-wing":
+            wm.throwFocusedPaneToWing(targetWorkspace: request.workspace.map { UInt32($0) })
+            ControlDirtyTracker.shared.markDirty(scope: ControlScope.live, reason: "wing_throw", bumpFrameEpoch: true)
+            ControlDirtyTracker.shared.markDirty(scope: ControlScope.wing, reason: "wing_throw", bumpFrameEpoch: true)
+            return .ok(["op": "throw-to-wing", "targetWorkspace": request.workspace ?? Int(host.activeWingWorkspace)])
+        case "throw-to-host":
+            host.requestWingThrowFocusedToHost(targetWorkspace: request.workspace.map { UInt32($0) })
+            ControlDirtyTracker.shared.markDirty(scope: ControlScope.wing, reason: "wing_throw_host", bumpFrameEpoch: true)
+            return .ok(["op": "throw-to-host"])
+        case "open-url":
+            guard let raw = request.url, let url = ControlAction.webURL(raw) else {
+                return .fail(400, "valid url is required")
+            }
+            let destWs = request.workspace.map { UInt32($0) }
+            host.throwWebPane(
+                paneId: UUID().uuidString,
+                url: url,
+                scrollX: 0,
+                scrollY: 0,
+                title: url,
+                desktopMode: true,
+                shieldsEnabled: true,
+                targetWorkspace: destWs
+            )
+            ControlDirtyTracker.shared.markDirty(scope: ControlScope.wing, reason: "wing_open_url", bumpFrameEpoch: true)
+            return .ok(["op": "open-url", "url": url, "workspace": Int(destWs ?? host.activeWingWorkspace)])
+        case "open-terminal":
+            let destWs = request.workspace.map { UInt32($0) }
+            host.throwTerminalPane(
+                paneId: UUID().uuidString,
+                mode: .sshAttach,
+                title: "Terminal",
+                targetWorkspace: destWs
+            )
+            ControlDirtyTracker.shared.markDirty(scope: ControlScope.wing, reason: "wing_open_terminal", bumpFrameEpoch: true)
+            return .ok(["op": "open-terminal", "workspace": Int(destWs ?? host.activeWingWorkspace)])
+        case "close":
+            // Send Super+W over OGC1 to close focused tile on Wing cleanly.
+            host.handleKeyEvent(evdevCode: 17, pressed: true, modifiersBitmask: 0x08)
+            host.handleKeyEvent(evdevCode: 17, pressed: false, modifiersBitmask: 0x08)
+            ControlDirtyTracker.shared.markDirty(scope: ControlScope.wing, reason: "wing_close", bumpFrameEpoch: true)
+            return .ok(["op": "close"])
+        case "key":
+            guard let evdev = request.evdevCode else { return .fail(400, "evdev keycode is required") }
+            host.handleKeyEvent(evdevCode: evdev, pressed: true, modifiersBitmask: request.modifiers)
+            host.handleKeyEvent(evdevCode: evdev, pressed: false, modifiersBitmask: request.modifiers)
+            ControlDirtyTracker.shared.markDirty(scope: ControlScope.wing, reason: "wing_key", bumpFrameEpoch: true)
+            return .ok(["op": "key", "evdev": Int(evdev)])
+        case "scroll":
+            host.handleScroll(dx: request.dx, dy: request.dy)
+            ControlDirtyTracker.shared.markDirty(scope: ControlScope.wing, reason: "wing_scroll", bumpFrameEpoch: true)
+            return .ok(["op": "scroll", "dx": request.dx, "dy": request.dy])
+        default:
+            return .fail(400, "unsupported wing op: \(request.op)")
+        }
     }
 }

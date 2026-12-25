@@ -83,6 +83,8 @@ final class SoftKeyboardPolicyTests: XCTestCase {
         XCTAssertEqual(SoftKeyboardPolicy.transform(text: ".", control: false, option: true), .terminalBytes([0x1b, 0x2e]))
         // Sticky OPT + CTRL triggers Super+Ctrl chords or ESC + Ctrl byte.
         XCTAssertEqual(SoftKeyboardPolicy.transform(text: "t", control: true, option: true), .shellAction("Themes"))
+        XCTAssertEqual(SoftKeyboardPolicy.transform(text: "w", control: true, option: true), .shellAction("Backgrounds"))
+        XCTAssertEqual(SoftKeyboardPolicy.transform(text: " ", control: true, option: true), .shellAction("Backgrounds"))
         XCTAssertEqual(SoftKeyboardPolicy.transform(text: "c", control: true, option: true), .terminalBytes([0x1b, 0x03]))
     }
 }

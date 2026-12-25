@@ -327,4 +327,30 @@ final class ControlDriveTests: XCTestCase {
             }
         }
     }
+
+    func testWingControlRoutesAccessAndParsing() throws {
+        XCTAssertEqual(ControlRoute.find("/v1/wing/status"), .wingStatus)
+        XCTAssertEqual(ControlRoute.find("/v1/wing/start-host"), .wingStartHost)
+        XCTAssertEqual(ControlRoute.find("/v1/wing/disconnect"), .wingDisconnect)
+
+        XCTAssertEqual(ControlRoute.wingStatus.access(for: "GET"), .read)
+        XCTAssertEqual(ControlRoute.wingStartHost.access(for: "POST"), .drive)
+        XCTAssertEqual(ControlRoute.wingDisconnect.access(for: "POST"), .drive)
+
+        let capRoutes = (ControlCapabilities.json["routes"] as? [[String: Any]] ?? []).compactMap { $0["path"] as? String }
+        XCTAssertTrue(capRoutes.contains("/v1/wing/status"))
+        XCTAssertTrue(capRoutes.contains("/v1/wing/start-host"))
+        XCTAssertTrue(capRoutes.contains("/v1/wing/disconnect"))
+
+        XCTAssertEqual(try ControlAction.parse(.wingStatus, method: "GET", query: "", body: Data()).get(), .wingStatus)
+        let startBody = Data(#"{"side":"left","verticalAlign":-0.5,"rotateSecret":true}"#.utf8)
+        XCTAssertEqual(
+            try ControlAction.parse(.wingStartHost, method: "POST", query: "", body: startBody).get(),
+            .wingStartHost(side: "left", verticalAlign: -0.5, rotateSecret: true)
+        )
+        XCTAssertEqual(try ControlAction.parse(.wingDisconnect, method: "POST", query: "", body: Data()).get(), .wingDisconnect)
+
+        let badSide = ControlAction.parse(.wingStartHost, method: "POST", query: "", body: Data(#"{"side":"top"}"#.utf8))
+        if case .success = badSide { XCTFail("Expected bad side to fail") }
+    }
 }

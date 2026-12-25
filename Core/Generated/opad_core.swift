@@ -415,6 +415,22 @@ fileprivate struct FfiConverterUInt8: FfiConverterPrimitive {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterUInt16: FfiConverterPrimitive {
+    typealias FfiType = UInt16
+    typealias SwiftType = UInt16
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UInt16 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterUInt32: FfiConverterPrimitive {
     typealias FfiType = UInt32
     typealias SwiftType = UInt32
@@ -424,6 +440,22 @@ fileprivate struct FfiConverterUInt32: FfiConverterPrimitive {
     }
 
     public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterInt32: FfiConverterPrimitive {
+    typealias FfiType = Int32
+    typealias SwiftType = Int32
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Int32 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: Int32, into buf: inout [UInt8]) {
         writeInt(&buf, lower(value))
     }
 }
@@ -441,6 +473,22 @@ fileprivate struct FfiConverterUInt64: FfiConverterPrimitive {
 
     public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
         writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterFloat: FfiConverterPrimitive {
+    typealias FfiType = Float
+    typealias SwiftType = Float
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Float {
+        return try lift(readFloat(&buf))
+    }
+
+    public static func write(_ value: Float, into buf: inout [UInt8]) {
+        writeFloat(&buf, lower(value))
     }
 }
 
@@ -525,21 +573,637 @@ fileprivate struct FfiConverterString: FfiConverter {
     }
 }
 
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterData: FfiConverterRustBuffer {
+    typealias SwiftType = Data
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Data {
+        let len: Int32 = try readInt(&buf)
+        return Data(try readBytes(&buf, count: Int(len)))
+    }
+
+    public static func write(_ value: Data, into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        writeBytes(&buf, value)
+    }
+}
+
+
+
+
+public protocol WingCursorTrackerProtocol : AnyObject {
+    
+    func currentNormalizedPosition()  -> WingCursorPoint
+    
+    func currentPosition()  -> WingCursorPoint
+    
+    func enterWing(normalizedPos: Double)  -> WingCursorPoint
+    
+    /**
+     * Snaps the tracker to authoritative normalized coordinates `(nx, ny)` in `0.0..=1.0`.
+     */
+    func setNormalizedPosition(nx: Double, ny: Double)  -> WingCursorPoint
+    
+    /**
+     * Advances the emulated remote cursor on Wing by `(dx, dy)` and immediately reports
+     * authoritative normalized `(nx, ny)` in `0.0..=1.0` plus reciprocal slide-back into Host.
+     */
+    func stepRemoteCursor(dx: Double, dy: Double)  -> WingCursorStep
+    
+    /**
+     * Applies DPI/scale normalization and the velocity curve to `(dx, dy)` before stepping
+     * the authoritative tracker, returning `(x, y)`, normalized `(nx, ny)`, and any crossing.
+     */
+    func stepRemoteCursorNormalized(dx: Double, dy: Double, hostScale: Double, wingScale: Double, dtMs: Double)  -> WingCursorStep
+    
+    func updateLayout(layout: WingDeskLayout) 
+    
+}
+
+open class WingCursorTracker:
+    WingCursorTrackerProtocol {
+    fileprivate let pointer: UnsafeMutableRawPointer!
+
+    /// Used to instantiate a [FFIObject] without an actual pointer, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoPointer {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+    required public init(unsafeFromRawPointer pointer: UnsafeMutableRawPointer) {
+        self.pointer = pointer
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noPointer: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing [Pointer] the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noPointer: NoPointer) {
+        self.pointer = nil
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiClonePointer() -> UnsafeMutableRawPointer {
+        return try! rustCall { uniffi_opad_core_fn_clone_wingcursortracker(self.pointer, $0) }
+    }
+public convenience init(layout: WingDeskLayout) {
+    let pointer =
+        try! rustCall() {
+    uniffi_opad_core_fn_constructor_wingcursortracker_new(
+        FfiConverterTypeWingDeskLayout.lower(layout),$0
+    )
+}
+    self.init(unsafeFromRawPointer: pointer)
+}
+
+    deinit {
+        guard let pointer = pointer else {
+            return
+        }
+
+        try! rustCall { uniffi_opad_core_fn_free_wingcursortracker(pointer, $0) }
+    }
+
+    
+
+    
+open func currentNormalizedPosition() -> WingCursorPoint {
+    return try!  FfiConverterTypeWingCursorPoint.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wingcursortracker_current_normalized_position(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+open func currentPosition() -> WingCursorPoint {
+    return try!  FfiConverterTypeWingCursorPoint.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wingcursortracker_current_position(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+open func enterWing(normalizedPos: Double) -> WingCursorPoint {
+    return try!  FfiConverterTypeWingCursorPoint.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wingcursortracker_enter_wing(self.uniffiClonePointer(),
+        FfiConverterDouble.lower(normalizedPos),$0
+    )
+})
+}
+    
+    /**
+     * Snaps the tracker to authoritative normalized coordinates `(nx, ny)` in `0.0..=1.0`.
+     */
+open func setNormalizedPosition(nx: Double, ny: Double) -> WingCursorPoint {
+    return try!  FfiConverterTypeWingCursorPoint.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wingcursortracker_set_normalized_position(self.uniffiClonePointer(),
+        FfiConverterDouble.lower(nx),
+        FfiConverterDouble.lower(ny),$0
+    )
+})
+}
+    
+    /**
+     * Advances the emulated remote cursor on Wing by `(dx, dy)` and immediately reports
+     * authoritative normalized `(nx, ny)` in `0.0..=1.0` plus reciprocal slide-back into Host.
+     */
+open func stepRemoteCursor(dx: Double, dy: Double) -> WingCursorStep {
+    return try!  FfiConverterTypeWingCursorStep.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wingcursortracker_step_remote_cursor(self.uniffiClonePointer(),
+        FfiConverterDouble.lower(dx),
+        FfiConverterDouble.lower(dy),$0
+    )
+})
+}
+    
+    /**
+     * Applies DPI/scale normalization and the velocity curve to `(dx, dy)` before stepping
+     * the authoritative tracker, returning `(x, y)`, normalized `(nx, ny)`, and any crossing.
+     */
+open func stepRemoteCursorNormalized(dx: Double, dy: Double, hostScale: Double, wingScale: Double, dtMs: Double) -> WingCursorStep {
+    return try!  FfiConverterTypeWingCursorStep.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wingcursortracker_step_remote_cursor_normalized(self.uniffiClonePointer(),
+        FfiConverterDouble.lower(dx),
+        FfiConverterDouble.lower(dy),
+        FfiConverterDouble.lower(hostScale),
+        FfiConverterDouble.lower(wingScale),
+        FfiConverterDouble.lower(dtMs),$0
+    )
+})
+}
+    
+open func updateLayout(layout: WingDeskLayout) {try! rustCall() {
+    uniffi_opad_core_fn_method_wingcursortracker_update_layout(self.uniffiClonePointer(),
+        FfiConverterTypeWingDeskLayout.lower(layout),$0
+    )
+}
+}
+    
+
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingCursorTracker: FfiConverter {
+
+    typealias FfiType = UnsafeMutableRawPointer
+    typealias SwiftType = WingCursorTracker
+
+    public static func lift(_ pointer: UnsafeMutableRawPointer) throws -> WingCursorTracker {
+        return WingCursorTracker(unsafeFromRawPointer: pointer)
+    }
+
+    public static func lower(_ value: WingCursorTracker) -> UnsafeMutableRawPointer {
+        return value.uniffiClonePointer()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingCursorTracker {
+        let v: UInt64 = try readInt(&buf)
+        // The Rust code won't compile if a pointer won't fit in a UInt64.
+        // We have to go via `UInt` because that's the thing that's the size of a pointer.
+        let ptr = UnsafeMutableRawPointer(bitPattern: UInt(truncatingIfNeeded: v))
+        if (ptr == nil) {
+            throw UniffiInternalError.unexpectedNullPointer
+        }
+        return try lift(ptr!)
+    }
+
+    public static func write(_ value: WingCursorTracker, into buf: inout [UInt8]) {
+        // This fiddling is because `Int` is the thing that's the same size as a pointer.
+        // The Rust code won't compile if a pointer won't fit in a `UInt64`.
+        writeInt(&buf, UInt64(bitPattern: Int64(Int(bitPattern: lower(value)))))
+    }
+}
+
+
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingCursorTracker_lift(_ pointer: UnsafeMutableRawPointer) throws -> WingCursorTracker {
+    return try FfiConverterTypeWingCursorTracker.lift(pointer)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingCursorTracker_lower(_ value: WingCursorTracker) -> UnsafeMutableRawPointer {
+    return FfiConverterTypeWingCursorTracker.lower(value)
+}
+
+
+
+
+public protocol WingReplayWindowProtocol : AnyObject {
+    
+    func checkAndRecord(seq: UInt32)  -> Bool
+    
+    func reset() 
+    
+}
+
+open class WingReplayWindow:
+    WingReplayWindowProtocol {
+    fileprivate let pointer: UnsafeMutableRawPointer!
+
+    /// Used to instantiate a [FFIObject] without an actual pointer, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoPointer {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+    required public init(unsafeFromRawPointer pointer: UnsafeMutableRawPointer) {
+        self.pointer = pointer
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noPointer: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing [Pointer] the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noPointer: NoPointer) {
+        self.pointer = nil
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiClonePointer() -> UnsafeMutableRawPointer {
+        return try! rustCall { uniffi_opad_core_fn_clone_wingreplaywindow(self.pointer, $0) }
+    }
+public convenience init(width: UInt32) {
+    let pointer =
+        try! rustCall() {
+    uniffi_opad_core_fn_constructor_wingreplaywindow_new(
+        FfiConverterUInt32.lower(width),$0
+    )
+}
+    self.init(unsafeFromRawPointer: pointer)
+}
+
+    deinit {
+        guard let pointer = pointer else {
+            return
+        }
+
+        try! rustCall { uniffi_opad_core_fn_free_wingreplaywindow(pointer, $0) }
+    }
+
+    
+
+    
+open func checkAndRecord(seq: UInt32) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wingreplaywindow_check_and_record(self.uniffiClonePointer(),
+        FfiConverterUInt32.lower(seq),$0
+    )
+})
+}
+    
+open func reset() {try! rustCall() {
+    uniffi_opad_core_fn_method_wingreplaywindow_reset(self.uniffiClonePointer(),$0
+    )
+}
+}
+    
+
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingReplayWindow: FfiConverter {
+
+    typealias FfiType = UnsafeMutableRawPointer
+    typealias SwiftType = WingReplayWindow
+
+    public static func lift(_ pointer: UnsafeMutableRawPointer) throws -> WingReplayWindow {
+        return WingReplayWindow(unsafeFromRawPointer: pointer)
+    }
+
+    public static func lower(_ value: WingReplayWindow) -> UnsafeMutableRawPointer {
+        return value.uniffiClonePointer()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingReplayWindow {
+        let v: UInt64 = try readInt(&buf)
+        // The Rust code won't compile if a pointer won't fit in a UInt64.
+        // We have to go via `UInt` because that's the thing that's the size of a pointer.
+        let ptr = UnsafeMutableRawPointer(bitPattern: UInt(truncatingIfNeeded: v))
+        if (ptr == nil) {
+            throw UniffiInternalError.unexpectedNullPointer
+        }
+        return try lift(ptr!)
+    }
+
+    public static func write(_ value: WingReplayWindow, into buf: inout [UInt8]) {
+        // This fiddling is because `Int` is the thing that's the same size as a pointer.
+        // The Rust code won't compile if a pointer won't fit in a `UInt64`.
+        writeInt(&buf, UInt64(bitPattern: Int64(Int(bitPattern: lower(value)))))
+    }
+}
+
+
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingReplayWindow_lift(_ pointer: UnsafeMutableRawPointer) throws -> WingReplayWindow {
+    return try FfiConverterTypeWingReplayWindow.lift(pointer)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingReplayWindow_lower(_ value: WingReplayWindow) -> UnsafeMutableRawPointer {
+    return FfiConverterTypeWingReplayWindow.lower(value)
+}
+
+
+
+
+public protocol WingSessionFsmProtocol : AnyObject {
+    
+    func activeMonitor()  -> WingMonitor
+    
+    func beginPairing()  -> WingSessionAction
+    
+    func onConnected(nowMs: UInt64)  -> WingSessionAction
+    
+    func onDisconnected(reason: WingEscapeReason)  -> WingSessionAction
+    
+    func onEnterWing(nowMs: UInt64)  -> WingSessionAction
+    
+    /**
+     * Always returns control safely to Host (or Disconnected on socket/manual disconnect)
+     * and emits ReleaseAll so no stuck pointer or held key can ever occur.
+     */
+    func onEscape(reason: WingEscapeReason)  -> WingSessionAction
+    
+    func onPong(nowMs: UInt64) 
+    
+    func onWatchdogTick(nowMs: UInt64)  -> WingSessionAction
+    
+    func startDiscovery()  -> WingSessionAction
+    
+    func state()  -> WingSessionState
+    
+}
+
+open class WingSessionFsm:
+    WingSessionFsmProtocol {
+    fileprivate let pointer: UnsafeMutableRawPointer!
+
+    /// Used to instantiate a [FFIObject] without an actual pointer, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoPointer {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+    required public init(unsafeFromRawPointer pointer: UnsafeMutableRawPointer) {
+        self.pointer = pointer
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noPointer: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing [Pointer] the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noPointer: NoPointer) {
+        self.pointer = nil
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiClonePointer() -> UnsafeMutableRawPointer {
+        return try! rustCall { uniffi_opad_core_fn_clone_wingsessionfsm(self.pointer, $0) }
+    }
+public convenience init(watchdogTimeoutMs: UInt64) {
+    let pointer =
+        try! rustCall() {
+    uniffi_opad_core_fn_constructor_wingsessionfsm_new(
+        FfiConverterUInt64.lower(watchdogTimeoutMs),$0
+    )
+}
+    self.init(unsafeFromRawPointer: pointer)
+}
+
+    deinit {
+        guard let pointer = pointer else {
+            return
+        }
+
+        try! rustCall { uniffi_opad_core_fn_free_wingsessionfsm(pointer, $0) }
+    }
+
+    
+
+    
+open func activeMonitor() -> WingMonitor {
+    return try!  FfiConverterTypeWingMonitor.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wingsessionfsm_active_monitor(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+open func beginPairing() -> WingSessionAction {
+    return try!  FfiConverterTypeWingSessionAction.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wingsessionfsm_begin_pairing(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+open func onConnected(nowMs: UInt64) -> WingSessionAction {
+    return try!  FfiConverterTypeWingSessionAction.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wingsessionfsm_on_connected(self.uniffiClonePointer(),
+        FfiConverterUInt64.lower(nowMs),$0
+    )
+})
+}
+    
+open func onDisconnected(reason: WingEscapeReason) -> WingSessionAction {
+    return try!  FfiConverterTypeWingSessionAction.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wingsessionfsm_on_disconnected(self.uniffiClonePointer(),
+        FfiConverterTypeWingEscapeReason.lower(reason),$0
+    )
+})
+}
+    
+open func onEnterWing(nowMs: UInt64) -> WingSessionAction {
+    return try!  FfiConverterTypeWingSessionAction.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wingsessionfsm_on_enter_wing(self.uniffiClonePointer(),
+        FfiConverterUInt64.lower(nowMs),$0
+    )
+})
+}
+    
+    /**
+     * Always returns control safely to Host (or Disconnected on socket/manual disconnect)
+     * and emits ReleaseAll so no stuck pointer or held key can ever occur.
+     */
+open func onEscape(reason: WingEscapeReason) -> WingSessionAction {
+    return try!  FfiConverterTypeWingSessionAction.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wingsessionfsm_on_escape(self.uniffiClonePointer(),
+        FfiConverterTypeWingEscapeReason.lower(reason),$0
+    )
+})
+}
+    
+open func onPong(nowMs: UInt64) {try! rustCall() {
+    uniffi_opad_core_fn_method_wingsessionfsm_on_pong(self.uniffiClonePointer(),
+        FfiConverterUInt64.lower(nowMs),$0
+    )
+}
+}
+    
+open func onWatchdogTick(nowMs: UInt64) -> WingSessionAction {
+    return try!  FfiConverterTypeWingSessionAction.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wingsessionfsm_on_watchdog_tick(self.uniffiClonePointer(),
+        FfiConverterUInt64.lower(nowMs),$0
+    )
+})
+}
+    
+open func startDiscovery() -> WingSessionAction {
+    return try!  FfiConverterTypeWingSessionAction.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wingsessionfsm_start_discovery(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+open func state() -> WingSessionState {
+    return try!  FfiConverterTypeWingSessionState.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wingsessionfsm_state(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingSessionFsm: FfiConverter {
+
+    typealias FfiType = UnsafeMutableRawPointer
+    typealias SwiftType = WingSessionFsm
+
+    public static func lift(_ pointer: UnsafeMutableRawPointer) throws -> WingSessionFsm {
+        return WingSessionFsm(unsafeFromRawPointer: pointer)
+    }
+
+    public static func lower(_ value: WingSessionFsm) -> UnsafeMutableRawPointer {
+        return value.uniffiClonePointer()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingSessionFsm {
+        let v: UInt64 = try readInt(&buf)
+        // The Rust code won't compile if a pointer won't fit in a UInt64.
+        // We have to go via `UInt` because that's the thing that's the size of a pointer.
+        let ptr = UnsafeMutableRawPointer(bitPattern: UInt(truncatingIfNeeded: v))
+        if (ptr == nil) {
+            throw UniffiInternalError.unexpectedNullPointer
+        }
+        return try lift(ptr!)
+    }
+
+    public static func write(_ value: WingSessionFsm, into buf: inout [UInt8]) {
+        // This fiddling is because `Int` is the thing that's the same size as a pointer.
+        // The Rust code won't compile if a pointer won't fit in a `UInt64`.
+        writeInt(&buf, UInt64(bitPattern: Int64(Int(bitPattern: lower(value)))))
+    }
+}
+
+
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingSessionFsm_lift(_ pointer: UnsafeMutableRawPointer) throws -> WingSessionFsm {
+    return try FfiConverterTypeWingSessionFsm.lift(pointer)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingSessionFsm_lower(_ value: WingSessionFsm) -> UnsafeMutableRawPointer {
+    return FfiConverterTypeWingSessionFsm.lower(value)
+}
+
 
 
 
 /**
- * Stateful Omarchy 4.6 window manager exposed to Swift and Kotlin over UniFFI.
+ * Stateful Omarchy 4.6 / Hyprland 0.57.2 window manager exposed to Swift and Kotlin over UniFFI.
  */
 public protocol WmEngineProtocol : AnyObject {
     
     func activeWorkspace()  -> UInt32
     
+    /**
+     * Hyprland `smart_resizing = true` corner resize start (`SUPER + mouse:273` or floating border grab).
+     */
+    func beginCornerResize(tileId: String, cursorX: Double, cursorY: Double, area: WmRect)  -> WmCorner?
+    
+    /**
+     * `CTRL + ALT + DELETE` (`omarchy-hyprland-window-close-all`): closes every tile across
+     * all workspaces and scratchpad, and returns to workspace 0.
+     */
+    func closeAllTiles()  -> [String]
+    
     func closeFocused(area: WmRect)  -> String?
     
     func closeTile(tileId: String, area: WmRect)  -> Bool
     
+    /**
+     * Commits a tiled/scrolling drag drop at `(cursor_x, cursor_y)` onto the active workspace.
+     * Dropping onto self or empty space is a strict no-op (`false`).
+     */
+    func commitTileDrop(draggedId: String, cursorX: Double, cursorY: Double, area: WmRect)  -> Bool
+    
+    /**
+     * `ALT + TAB` (`forward = true`) / `ALT + SHIFT + TAB` (`forward = false`) with exact
+     * stock `tiling.lua:57-62` floating z-order raise/lower semantics to prevent ping-pong.
+     */
+    func cycleFocus(forward: Bool)  -> String?
+    
     func cycleLayout(backwards: Bool, area: WmRect)  -> WmLayoutMode
+    
+    func endCornerResize() 
     
     func focusDirection(direction: WmDirection, area: WmRect)  -> String?
     
@@ -547,46 +1211,135 @@ public protocol WmEngineProtocol : AnyObject {
     
     func layoutPlacements(area: WmRect)  -> [WmTilePlacement]
     
+    /**
+     * Hyprland `movewindow <dir>`: structurally reparents the focused tile into the adjacent
+     * neighbor split in `direction` (with automatic min-size fallback to Swap).
+     */
+    func moveDirectionStructural(direction: WmDirection, area: WmRect)  -> Bool
+    
     func moveFloating(tileId: String, dx: Double, dy: Double, area: WmRect)  -> WmRect?
     
-    func moveFocusedToWorkspace(targetIndex: UInt32, area: WmRect)  -> Bool
+    /**
+     * `SUPER + ALT + S`: moves focused tile silently into the special scratchpad workspace (`follow = false`).
+     */
+    func moveFocusedToScratchpad(area: WmRect)  -> Bool
+    
+    /**
+     * Moves the focused tile to `target_index` (0..=9).
+     * - `follow = true`: `SUPER + SHIFT + 1..0` — follows focus to `target_index`
+     * - `follow = false`: `SUPER + SHIFT + ALT + 1..0` — silent move, stays on active workspace
+     */
+    func moveFocusedToWorkspace(targetIndex: UInt32, follow: Bool, area: WmRect)  -> Bool
     
     func openTile(kind: String, title: String, address: String?, area: WmRect)  -> String?
+    
+    /**
+     * 5-zone drag-and-drop preview for tiled Dwindle & Scrolling grab-to-rearrange (`SUPER + mouse:272`).
+     */
+    func previewTileDrop(draggedId: String, cursorX: Double, cursorY: Double, area: WmRect)  -> WmDropPreview?
+    
+    func previousWorkspace()  -> UInt32?
+    
+    func reorderScrollingTile(draggedId: String, targetIndex: UInt32)  -> Bool
     
     func resizeFloating(tileId: String, dw: Double, dh: Double, area: WmRect)  -> WmRect?
     
     func resizeFocused(direction: WmDirection, delta: Double, area: WmRect)  -> Bool
     
+    /**
+     * Stock Omarchy pixel resize (`SUPER + -/=` ±100 px, `SUPER + ALT + -/=` ±25 px,
+     * `SUPER + CTRL + -/=` ±300 px horizontal/vertical).
+     */
+    func resizeFocusedPixels(dx: Double, dy: Double, area: WmRect)  -> Bool
+    
+    /**
+     * `SUPER + Home` (`omarchy-hyprland-window-width restore`).
+     */
+    func restoreFocusedWidth(area: WmRect)  -> Bool
+    
     func restoreMinimized(tileId: String)  -> Bool
     
+    /**
+     * `SUPER + ALT + Home` (`omarchy-hyprland-window-width save`).
+     */
+    func saveFocusedWidth(area: WmRect)  -> Double?
+    
+    func scratchpadCount()  -> UInt32
+    
+    func scratchpadVisible()  -> Bool
+    
+    func setDividerRatio(splitId: String, ratio: Double, area: WmRect)  -> Bool
+    
     func setLayout(mode: WmLayoutMode, area: WmRect)  -> WmLayoutMode
+    
+    func setTileGap(gapPt: Double) 
     
     func snapshot()  -> WmDesktopSnapshot
     
     func swapDirection(direction: WmDirection, area: WmRect)  -> Bool
     
+    /**
+     * `SUPER + CTRL + TAB` — toggles to previously active workspace.
+     */
+    func switchToFormerWorkspace()  -> UInt32
+    
     func switchWorkspace(index: UInt32)  -> Bool
+    
+    /**
+     * `SUPER + TAB` (`delta = 1`) / `SUPER + SHIFT + TAB` (`delta = -1`).
+     */
+    func switchWorkspaceRelative(delta: Int32)  -> UInt32
+    
+    func tiledDividers(area: WmRect)  -> [WmDividerInfo]
     
     func toggleFullscreen()  -> Bool
     
+    func toggleGapsDisabled()  -> Bool
+    
+    /**
+     * `SUPER + ALT + F` / floating titlebar double-click: maximizes a floating/popout window to `area`
+     * while preserving bar & gaps, restoring its prior frame on second toggle.
+     */
+    func toggleMaximized(tileId: String?, area: WmRect)  -> Bool
+    
+    /**
+     * `SUPER + M` (`omarchy-hyprland-window-minimize`): works on Dwindle, Floating, AND Scrolling!
+     */
     func toggleMinimize()  -> Bool
     
     func toggleMonocle()  -> Bool
     
     func togglePin(area: WmRect)  -> Bool
     
+    /**
+     * `SUPER + T`: toggles floating/tiled on the focused window across BOTH Dwindle AND Floating modes
+     * (including a single focused floating window in Floating mode!).
+     */
     func togglePopout(area: WmRect)  -> Bool
+    
+    /**
+     * `SUPER + S`: toggles special scratchpad overlay visibility.
+     */
+    func toggleScratchpad(area: WmRect)  -> Bool
+    
+    func toggleSingleSquareAspect()  -> Bool
     
     func toggleSplit()  -> Bool
     
     func unminimizeLast()  -> String?
+    
+    /**
+     * Updates an in-flight corner resize by cumulative drag delta `(dx, dy)` (or starts one lazily
+     * if called directly without `begin_corner_resize`).
+     */
+    func updateCornerResize(tileId: String, corner: WmCorner, dx: Double, dy: Double, area: WmRect)  -> Bool
     
     func workspacePreviewInput(workspaceIndex: UInt32, area: WmRect)  -> WorkspacePreviewInput
     
 }
 
 /**
- * Stateful Omarchy 4.6 window manager exposed to Swift and Kotlin over UniFFI.
+ * Stateful Omarchy 4.6 / Hyprland 0.57.2 window manager exposed to Swift and Kotlin over UniFFI.
  */
 open class WmEngine:
     WmEngineProtocol {
@@ -652,6 +1405,31 @@ open func activeWorkspace() -> UInt32 {
 })
 }
     
+    /**
+     * Hyprland `smart_resizing = true` corner resize start (`SUPER + mouse:273` or floating border grab).
+     */
+open func beginCornerResize(tileId: String, cursorX: Double, cursorY: Double, area: WmRect) -> WmCorner? {
+    return try!  FfiConverterOptionTypeWmCorner.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_begin_corner_resize(self.uniffiClonePointer(),
+        FfiConverterString.lower(tileId),
+        FfiConverterDouble.lower(cursorX),
+        FfiConverterDouble.lower(cursorY),
+        FfiConverterTypeWmRect.lower(area),$0
+    )
+})
+}
+    
+    /**
+     * `CTRL + ALT + DELETE` (`omarchy-hyprland-window-close-all`): closes every tile across
+     * all workspaces and scratchpad, and returns to workspace 0.
+     */
+open func closeAllTiles() -> [String] {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_close_all_tiles(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
 open func closeFocused(area: WmRect) -> String? {
     return try!  FfiConverterOptionString.lift(try! rustCall() {
     uniffi_opad_core_fn_method_wmengine_close_focused(self.uniffiClonePointer(),
@@ -669,6 +1447,33 @@ open func closeTile(tileId: String, area: WmRect) -> Bool {
 })
 }
     
+    /**
+     * Commits a tiled/scrolling drag drop at `(cursor_x, cursor_y)` onto the active workspace.
+     * Dropping onto self or empty space is a strict no-op (`false`).
+     */
+open func commitTileDrop(draggedId: String, cursorX: Double, cursorY: Double, area: WmRect) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_commit_tile_drop(self.uniffiClonePointer(),
+        FfiConverterString.lower(draggedId),
+        FfiConverterDouble.lower(cursorX),
+        FfiConverterDouble.lower(cursorY),
+        FfiConverterTypeWmRect.lower(area),$0
+    )
+})
+}
+    
+    /**
+     * `ALT + TAB` (`forward = true`) / `ALT + SHIFT + TAB` (`forward = false`) with exact
+     * stock `tiling.lua:57-62` floating z-order raise/lower semantics to prevent ping-pong.
+     */
+open func cycleFocus(forward: Bool) -> String? {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_cycle_focus(self.uniffiClonePointer(),
+        FfiConverterBool.lower(forward),$0
+    )
+})
+}
+    
 open func cycleLayout(backwards: Bool, area: WmRect) -> WmLayoutMode {
     return try!  FfiConverterTypeWmLayoutMode.lift(try! rustCall() {
     uniffi_opad_core_fn_method_wmengine_cycle_layout(self.uniffiClonePointer(),
@@ -676,6 +1481,12 @@ open func cycleLayout(backwards: Bool, area: WmRect) -> WmLayoutMode {
         FfiConverterTypeWmRect.lower(area),$0
     )
 })
+}
+    
+open func endCornerResize() {try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_end_corner_resize(self.uniffiClonePointer(),$0
+    )
+}
 }
     
 open func focusDirection(direction: WmDirection, area: WmRect) -> String? {
@@ -703,6 +1514,19 @@ open func layoutPlacements(area: WmRect) -> [WmTilePlacement] {
 })
 }
     
+    /**
+     * Hyprland `movewindow <dir>`: structurally reparents the focused tile into the adjacent
+     * neighbor split in `direction` (with automatic min-size fallback to Swap).
+     */
+open func moveDirectionStructural(direction: WmDirection, area: WmRect) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_move_direction_structural(self.uniffiClonePointer(),
+        FfiConverterTypeWmDirection.lower(direction),
+        FfiConverterTypeWmRect.lower(area),$0
+    )
+})
+}
+    
 open func moveFloating(tileId: String, dx: Double, dy: Double, area: WmRect) -> WmRect? {
     return try!  FfiConverterOptionTypeWmRect.lift(try! rustCall() {
     uniffi_opad_core_fn_method_wmengine_move_floating(self.uniffiClonePointer(),
@@ -714,10 +1538,27 @@ open func moveFloating(tileId: String, dx: Double, dy: Double, area: WmRect) -> 
 })
 }
     
-open func moveFocusedToWorkspace(targetIndex: UInt32, area: WmRect) -> Bool {
+    /**
+     * `SUPER + ALT + S`: moves focused tile silently into the special scratchpad workspace (`follow = false`).
+     */
+open func moveFocusedToScratchpad(area: WmRect) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_move_focused_to_scratchpad(self.uniffiClonePointer(),
+        FfiConverterTypeWmRect.lower(area),$0
+    )
+})
+}
+    
+    /**
+     * Moves the focused tile to `target_index` (0..=9).
+     * - `follow = true`: `SUPER + SHIFT + 1..0` — follows focus to `target_index`
+     * - `follow = false`: `SUPER + SHIFT + ALT + 1..0` — silent move, stays on active workspace
+     */
+open func moveFocusedToWorkspace(targetIndex: UInt32, follow: Bool, area: WmRect) -> Bool {
     return try!  FfiConverterBool.lift(try! rustCall() {
     uniffi_opad_core_fn_method_wmengine_move_focused_to_workspace(self.uniffiClonePointer(),
         FfiConverterUInt32.lower(targetIndex),
+        FfiConverterBool.lower(follow),
         FfiConverterTypeWmRect.lower(area),$0
     )
 })
@@ -730,6 +1571,36 @@ open func openTile(kind: String, title: String, address: String?, area: WmRect) 
         FfiConverterString.lower(title),
         FfiConverterOptionString.lower(address),
         FfiConverterTypeWmRect.lower(area),$0
+    )
+})
+}
+    
+    /**
+     * 5-zone drag-and-drop preview for tiled Dwindle & Scrolling grab-to-rearrange (`SUPER + mouse:272`).
+     */
+open func previewTileDrop(draggedId: String, cursorX: Double, cursorY: Double, area: WmRect) -> WmDropPreview? {
+    return try!  FfiConverterOptionTypeWmDropPreview.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_preview_tile_drop(self.uniffiClonePointer(),
+        FfiConverterString.lower(draggedId),
+        FfiConverterDouble.lower(cursorX),
+        FfiConverterDouble.lower(cursorY),
+        FfiConverterTypeWmRect.lower(area),$0
+    )
+})
+}
+    
+open func previousWorkspace() -> UInt32? {
+    return try!  FfiConverterOptionUInt32.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_previous_workspace(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+open func reorderScrollingTile(draggedId: String, targetIndex: UInt32) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_reorder_scrolling_tile(self.uniffiClonePointer(),
+        FfiConverterString.lower(draggedId),
+        FfiConverterUInt32.lower(targetIndex),$0
     )
 })
 }
@@ -755,10 +1626,70 @@ open func resizeFocused(direction: WmDirection, delta: Double, area: WmRect) -> 
 })
 }
     
+    /**
+     * Stock Omarchy pixel resize (`SUPER + -/=` ±100 px, `SUPER + ALT + -/=` ±25 px,
+     * `SUPER + CTRL + -/=` ±300 px horizontal/vertical).
+     */
+open func resizeFocusedPixels(dx: Double, dy: Double, area: WmRect) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_resize_focused_pixels(self.uniffiClonePointer(),
+        FfiConverterDouble.lower(dx),
+        FfiConverterDouble.lower(dy),
+        FfiConverterTypeWmRect.lower(area),$0
+    )
+})
+}
+    
+    /**
+     * `SUPER + Home` (`omarchy-hyprland-window-width restore`).
+     */
+open func restoreFocusedWidth(area: WmRect) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_restore_focused_width(self.uniffiClonePointer(),
+        FfiConverterTypeWmRect.lower(area),$0
+    )
+})
+}
+    
 open func restoreMinimized(tileId: String) -> Bool {
     return try!  FfiConverterBool.lift(try! rustCall() {
     uniffi_opad_core_fn_method_wmengine_restore_minimized(self.uniffiClonePointer(),
         FfiConverterString.lower(tileId),$0
+    )
+})
+}
+    
+    /**
+     * `SUPER + ALT + Home` (`omarchy-hyprland-window-width save`).
+     */
+open func saveFocusedWidth(area: WmRect) -> Double? {
+    return try!  FfiConverterOptionDouble.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_save_focused_width(self.uniffiClonePointer(),
+        FfiConverterTypeWmRect.lower(area),$0
+    )
+})
+}
+    
+open func scratchpadCount() -> UInt32 {
+    return try!  FfiConverterUInt32.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_scratchpad_count(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+open func scratchpadVisible() -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_scratchpad_visible(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+open func setDividerRatio(splitId: String, ratio: Double, area: WmRect) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_set_divider_ratio(self.uniffiClonePointer(),
+        FfiConverterString.lower(splitId),
+        FfiConverterDouble.lower(ratio),
+        FfiConverterTypeWmRect.lower(area),$0
     )
 })
 }
@@ -770,6 +1701,13 @@ open func setLayout(mode: WmLayoutMode, area: WmRect) -> WmLayoutMode {
         FfiConverterTypeWmRect.lower(area),$0
     )
 })
+}
+    
+open func setTileGap(gapPt: Double) {try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_set_tile_gap(self.uniffiClonePointer(),
+        FfiConverterDouble.lower(gapPt),$0
+    )
+}
 }
     
 open func snapshot() -> WmDesktopSnapshot {
@@ -788,10 +1726,39 @@ open func swapDirection(direction: WmDirection, area: WmRect) -> Bool {
 })
 }
     
+    /**
+     * `SUPER + CTRL + TAB` — toggles to previously active workspace.
+     */
+open func switchToFormerWorkspace() -> UInt32 {
+    return try!  FfiConverterUInt32.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_switch_to_former_workspace(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
 open func switchWorkspace(index: UInt32) -> Bool {
     return try!  FfiConverterBool.lift(try! rustCall() {
     uniffi_opad_core_fn_method_wmengine_switch_workspace(self.uniffiClonePointer(),
         FfiConverterUInt32.lower(index),$0
+    )
+})
+}
+    
+    /**
+     * `SUPER + TAB` (`delta = 1`) / `SUPER + SHIFT + TAB` (`delta = -1`).
+     */
+open func switchWorkspaceRelative(delta: Int32) -> UInt32 {
+    return try!  FfiConverterUInt32.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_switch_workspace_relative(self.uniffiClonePointer(),
+        FfiConverterInt32.lower(delta),$0
+    )
+})
+}
+    
+open func tiledDividers(area: WmRect) -> [WmDividerInfo] {
+    return try!  FfiConverterSequenceTypeWmDividerInfo.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_tiled_dividers(self.uniffiClonePointer(),
+        FfiConverterTypeWmRect.lower(area),$0
     )
 })
 }
@@ -803,6 +1770,29 @@ open func toggleFullscreen() -> Bool {
 })
 }
     
+open func toggleGapsDisabled() -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_toggle_gaps_disabled(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+    /**
+     * `SUPER + ALT + F` / floating titlebar double-click: maximizes a floating/popout window to `area`
+     * while preserving bar & gaps, restoring its prior frame on second toggle.
+     */
+open func toggleMaximized(tileId: String?, area: WmRect) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_toggle_maximized(self.uniffiClonePointer(),
+        FfiConverterOptionString.lower(tileId),
+        FfiConverterTypeWmRect.lower(area),$0
+    )
+})
+}
+    
+    /**
+     * `SUPER + M` (`omarchy-hyprland-window-minimize`): works on Dwindle, Floating, AND Scrolling!
+     */
 open func toggleMinimize() -> Bool {
     return try!  FfiConverterBool.lift(try! rustCall() {
     uniffi_opad_core_fn_method_wmengine_toggle_minimize(self.uniffiClonePointer(),$0
@@ -825,10 +1815,32 @@ open func togglePin(area: WmRect) -> Bool {
 })
 }
     
+    /**
+     * `SUPER + T`: toggles floating/tiled on the focused window across BOTH Dwindle AND Floating modes
+     * (including a single focused floating window in Floating mode!).
+     */
 open func togglePopout(area: WmRect) -> Bool {
     return try!  FfiConverterBool.lift(try! rustCall() {
     uniffi_opad_core_fn_method_wmengine_toggle_popout(self.uniffiClonePointer(),
         FfiConverterTypeWmRect.lower(area),$0
+    )
+})
+}
+    
+    /**
+     * `SUPER + S`: toggles special scratchpad overlay visibility.
+     */
+open func toggleScratchpad(area: WmRect) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_toggle_scratchpad(self.uniffiClonePointer(),
+        FfiConverterTypeWmRect.lower(area),$0
+    )
+})
+}
+    
+open func toggleSingleSquareAspect() -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_toggle_single_square_aspect(self.uniffiClonePointer(),$0
     )
 })
 }
@@ -843,6 +1855,22 @@ open func toggleSplit() -> Bool {
 open func unminimizeLast() -> String? {
     return try!  FfiConverterOptionString.lift(try! rustCall() {
     uniffi_opad_core_fn_method_wmengine_unminimize_last(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+    /**
+     * Updates an in-flight corner resize by cumulative drag delta `(dx, dy)` (or starts one lazily
+     * if called directly without `begin_corner_resize`).
+     */
+open func updateCornerResize(tileId: String, corner: WmCorner, dx: Double, dy: Double, area: WmRect) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_method_wmengine_update_corner_resize(self.uniffiClonePointer(),
+        FfiConverterString.lower(tileId),
+        FfiConverterTypeWmCorner.lower(corner),
+        FfiConverterDouble.lower(dx),
+        FfiConverterDouble.lower(dy),
+        FfiConverterTypeWmRect.lower(area),$0
     )
 })
 }
@@ -1969,6 +2997,120 @@ public func FfiConverterTypeMotionLeaf_lower(_ value: MotionLeaf) -> RustBuffer 
 }
 
 
+public struct NormalizedSshHost {
+    public var id: String
+    public var label: String
+    public var primaryAlias: String
+    public var aliases: [String]
+    public var hostname: String
+    public var user: String
+    public var port: UInt16
+    public var isDefault: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: String, label: String, primaryAlias: String, aliases: [String], hostname: String, user: String, port: UInt16, isDefault: Bool) {
+        self.id = id
+        self.label = label
+        self.primaryAlias = primaryAlias
+        self.aliases = aliases
+        self.hostname = hostname
+        self.user = user
+        self.port = port
+        self.isDefault = isDefault
+    }
+}
+
+
+
+extension NormalizedSshHost: Equatable, Hashable {
+    public static func ==(lhs: NormalizedSshHost, rhs: NormalizedSshHost) -> Bool {
+        if lhs.id != rhs.id {
+            return false
+        }
+        if lhs.label != rhs.label {
+            return false
+        }
+        if lhs.primaryAlias != rhs.primaryAlias {
+            return false
+        }
+        if lhs.aliases != rhs.aliases {
+            return false
+        }
+        if lhs.hostname != rhs.hostname {
+            return false
+        }
+        if lhs.user != rhs.user {
+            return false
+        }
+        if lhs.port != rhs.port {
+            return false
+        }
+        if lhs.isDefault != rhs.isDefault {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(label)
+        hasher.combine(primaryAlias)
+        hasher.combine(aliases)
+        hasher.combine(hostname)
+        hasher.combine(user)
+        hasher.combine(port)
+        hasher.combine(isDefault)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeNormalizedSshHost: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> NormalizedSshHost {
+        return
+            try NormalizedSshHost(
+                id: FfiConverterString.read(from: &buf), 
+                label: FfiConverterString.read(from: &buf), 
+                primaryAlias: FfiConverterString.read(from: &buf), 
+                aliases: FfiConverterSequenceString.read(from: &buf), 
+                hostname: FfiConverterString.read(from: &buf), 
+                user: FfiConverterString.read(from: &buf), 
+                port: FfiConverterUInt16.read(from: &buf), 
+                isDefault: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: NormalizedSshHost, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterString.write(value.label, into: &buf)
+        FfiConverterString.write(value.primaryAlias, into: &buf)
+        FfiConverterSequenceString.write(value.aliases, into: &buf)
+        FfiConverterString.write(value.hostname, into: &buf)
+        FfiConverterString.write(value.user, into: &buf)
+        FfiConverterUInt16.write(value.port, into: &buf)
+        FfiConverterBool.write(value.isDefault, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeNormalizedSshHost_lift(_ buf: RustBuffer) throws -> NormalizedSshHost {
+    return try FfiConverterTypeNormalizedSshHost.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeNormalizedSshHost_lower(_ value: NormalizedSshHost) -> RustBuffer {
+    return FfiConverterTypeNormalizedSshHost.lower(value)
+}
+
+
 public struct OmarchyMenuEntry {
     public var id: String
     public var icon: String
@@ -2957,6 +4099,120 @@ public func FfiConverterTypePreviewTileInput_lower(_ value: PreviewTileInput) ->
 }
 
 
+public struct RemoteCommandResolution {
+    public var ok: Bool
+    public var targetAlias: String?
+    public var targetHost: NormalizedSshHost?
+    public var command: String
+    public var remoteArgs: [String]
+    public var remoteExec: String?
+    public var sshCommandLine: String?
+    public var guidance: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(ok: Bool, targetAlias: String?, targetHost: NormalizedSshHost?, command: String, remoteArgs: [String], remoteExec: String?, sshCommandLine: String?, guidance: String?) {
+        self.ok = ok
+        self.targetAlias = targetAlias
+        self.targetHost = targetHost
+        self.command = command
+        self.remoteArgs = remoteArgs
+        self.remoteExec = remoteExec
+        self.sshCommandLine = sshCommandLine
+        self.guidance = guidance
+    }
+}
+
+
+
+extension RemoteCommandResolution: Equatable, Hashable {
+    public static func ==(lhs: RemoteCommandResolution, rhs: RemoteCommandResolution) -> Bool {
+        if lhs.ok != rhs.ok {
+            return false
+        }
+        if lhs.targetAlias != rhs.targetAlias {
+            return false
+        }
+        if lhs.targetHost != rhs.targetHost {
+            return false
+        }
+        if lhs.command != rhs.command {
+            return false
+        }
+        if lhs.remoteArgs != rhs.remoteArgs {
+            return false
+        }
+        if lhs.remoteExec != rhs.remoteExec {
+            return false
+        }
+        if lhs.sshCommandLine != rhs.sshCommandLine {
+            return false
+        }
+        if lhs.guidance != rhs.guidance {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(ok)
+        hasher.combine(targetAlias)
+        hasher.combine(targetHost)
+        hasher.combine(command)
+        hasher.combine(remoteArgs)
+        hasher.combine(remoteExec)
+        hasher.combine(sshCommandLine)
+        hasher.combine(guidance)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeRemoteCommandResolution: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RemoteCommandResolution {
+        return
+            try RemoteCommandResolution(
+                ok: FfiConverterBool.read(from: &buf), 
+                targetAlias: FfiConverterOptionString.read(from: &buf), 
+                targetHost: FfiConverterOptionTypeNormalizedSshHost.read(from: &buf), 
+                command: FfiConverterString.read(from: &buf), 
+                remoteArgs: FfiConverterSequenceString.read(from: &buf), 
+                remoteExec: FfiConverterOptionString.read(from: &buf), 
+                sshCommandLine: FfiConverterOptionString.read(from: &buf), 
+                guidance: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: RemoteCommandResolution, into buf: inout [UInt8]) {
+        FfiConverterBool.write(value.ok, into: &buf)
+        FfiConverterOptionString.write(value.targetAlias, into: &buf)
+        FfiConverterOptionTypeNormalizedSshHost.write(value.targetHost, into: &buf)
+        FfiConverterString.write(value.command, into: &buf)
+        FfiConverterSequenceString.write(value.remoteArgs, into: &buf)
+        FfiConverterOptionString.write(value.remoteExec, into: &buf)
+        FfiConverterOptionString.write(value.sshCommandLine, into: &buf)
+        FfiConverterOptionString.write(value.guidance, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRemoteCommandResolution_lift(_ buf: RustBuffer) throws -> RemoteCommandResolution {
+    return try FfiConverterTypeRemoteCommandResolution.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRemoteCommandResolution_lower(_ value: RemoteCommandResolution) -> RustBuffer {
+    return FfiConverterTypeRemoteCommandResolution.lower(value)
+}
+
+
 public struct SettingsOptionSpec {
     public var key: String
     public var label: String
@@ -3248,6 +4504,112 @@ public func FfiConverterTypeShellJsonSettings_lift(_ buf: RustBuffer) throws -> 
 #endif
 public func FfiConverterTypeShellJsonSettings_lower(_ value: ShellJsonSettings) -> RustBuffer {
     return FfiConverterTypeShellJsonSettings.lower(value)
+}
+
+
+public struct SshHostSpec {
+    public var id: String
+    public var label: String
+    public var hostname: String
+    public var user: String
+    public var port: UInt16
+    public var explicitAlias: String?
+    public var isDefault: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: String, label: String, hostname: String, user: String, port: UInt16, explicitAlias: String?, isDefault: Bool) {
+        self.id = id
+        self.label = label
+        self.hostname = hostname
+        self.user = user
+        self.port = port
+        self.explicitAlias = explicitAlias
+        self.isDefault = isDefault
+    }
+}
+
+
+
+extension SshHostSpec: Equatable, Hashable {
+    public static func ==(lhs: SshHostSpec, rhs: SshHostSpec) -> Bool {
+        if lhs.id != rhs.id {
+            return false
+        }
+        if lhs.label != rhs.label {
+            return false
+        }
+        if lhs.hostname != rhs.hostname {
+            return false
+        }
+        if lhs.user != rhs.user {
+            return false
+        }
+        if lhs.port != rhs.port {
+            return false
+        }
+        if lhs.explicitAlias != rhs.explicitAlias {
+            return false
+        }
+        if lhs.isDefault != rhs.isDefault {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(label)
+        hasher.combine(hostname)
+        hasher.combine(user)
+        hasher.combine(port)
+        hasher.combine(explicitAlias)
+        hasher.combine(isDefault)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSshHostSpec: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SshHostSpec {
+        return
+            try SshHostSpec(
+                id: FfiConverterString.read(from: &buf), 
+                label: FfiConverterString.read(from: &buf), 
+                hostname: FfiConverterString.read(from: &buf), 
+                user: FfiConverterString.read(from: &buf), 
+                port: FfiConverterUInt16.read(from: &buf), 
+                explicitAlias: FfiConverterOptionString.read(from: &buf), 
+                isDefault: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: SshHostSpec, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterString.write(value.label, into: &buf)
+        FfiConverterString.write(value.hostname, into: &buf)
+        FfiConverterString.write(value.user, into: &buf)
+        FfiConverterUInt16.write(value.port, into: &buf)
+        FfiConverterOptionString.write(value.explicitAlias, into: &buf)
+        FfiConverterBool.write(value.isDefault, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSshHostSpec_lift(_ buf: RustBuffer) throws -> SshHostSpec {
+    return try FfiConverterTypeSshHostSpec.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSshHostSpec_lower(_ value: SshHostSpec) -> RustBuffer {
+    return FfiConverterTypeSshHostSpec.lower(value)
 }
 
 
@@ -3801,6 +5163,1270 @@ public func FfiConverterTypeUiMotionSpec_lower(_ value: UiMotionSpec) -> RustBuf
 }
 
 
+public struct WingControlEvent {
+    public var msgType: WingMsgType
+    public var seq: UInt32
+    public var tsMs: UInt32
+    public var edge: WingEdge?
+    public var pos: Float
+    public var dx: Float
+    public var dy: Float
+    public var nx: Float
+    public var ny: Float
+    public var button: UInt16
+    public var keycode: UInt16
+    public var state: UInt8
+    public var modifiers: UInt16
+    public var depressed: UInt32
+    public var latched: UInt32
+    public var locked: UInt32
+    public var sessionId: UInt64
+    public var roleFlags: UInt16
+    public var nonceVal: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(msgType: WingMsgType, seq: UInt32, tsMs: UInt32, edge: WingEdge?, pos: Float, dx: Float, dy: Float, nx: Float, ny: Float, button: UInt16, keycode: UInt16, state: UInt8, modifiers: UInt16, depressed: UInt32, latched: UInt32, locked: UInt32, sessionId: UInt64, roleFlags: UInt16, nonceVal: UInt64) {
+        self.msgType = msgType
+        self.seq = seq
+        self.tsMs = tsMs
+        self.edge = edge
+        self.pos = pos
+        self.dx = dx
+        self.dy = dy
+        self.nx = nx
+        self.ny = ny
+        self.button = button
+        self.keycode = keycode
+        self.state = state
+        self.modifiers = modifiers
+        self.depressed = depressed
+        self.latched = latched
+        self.locked = locked
+        self.sessionId = sessionId
+        self.roleFlags = roleFlags
+        self.nonceVal = nonceVal
+    }
+}
+
+
+
+extension WingControlEvent: Equatable, Hashable {
+    public static func ==(lhs: WingControlEvent, rhs: WingControlEvent) -> Bool {
+        if lhs.msgType != rhs.msgType {
+            return false
+        }
+        if lhs.seq != rhs.seq {
+            return false
+        }
+        if lhs.tsMs != rhs.tsMs {
+            return false
+        }
+        if lhs.edge != rhs.edge {
+            return false
+        }
+        if lhs.pos != rhs.pos {
+            return false
+        }
+        if lhs.dx != rhs.dx {
+            return false
+        }
+        if lhs.dy != rhs.dy {
+            return false
+        }
+        if lhs.nx != rhs.nx {
+            return false
+        }
+        if lhs.ny != rhs.ny {
+            return false
+        }
+        if lhs.button != rhs.button {
+            return false
+        }
+        if lhs.keycode != rhs.keycode {
+            return false
+        }
+        if lhs.state != rhs.state {
+            return false
+        }
+        if lhs.modifiers != rhs.modifiers {
+            return false
+        }
+        if lhs.depressed != rhs.depressed {
+            return false
+        }
+        if lhs.latched != rhs.latched {
+            return false
+        }
+        if lhs.locked != rhs.locked {
+            return false
+        }
+        if lhs.sessionId != rhs.sessionId {
+            return false
+        }
+        if lhs.roleFlags != rhs.roleFlags {
+            return false
+        }
+        if lhs.nonceVal != rhs.nonceVal {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(msgType)
+        hasher.combine(seq)
+        hasher.combine(tsMs)
+        hasher.combine(edge)
+        hasher.combine(pos)
+        hasher.combine(dx)
+        hasher.combine(dy)
+        hasher.combine(nx)
+        hasher.combine(ny)
+        hasher.combine(button)
+        hasher.combine(keycode)
+        hasher.combine(state)
+        hasher.combine(modifiers)
+        hasher.combine(depressed)
+        hasher.combine(latched)
+        hasher.combine(locked)
+        hasher.combine(sessionId)
+        hasher.combine(roleFlags)
+        hasher.combine(nonceVal)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingControlEvent: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingControlEvent {
+        return
+            try WingControlEvent(
+                msgType: FfiConverterTypeWingMsgType.read(from: &buf), 
+                seq: FfiConverterUInt32.read(from: &buf), 
+                tsMs: FfiConverterUInt32.read(from: &buf), 
+                edge: FfiConverterOptionTypeWingEdge.read(from: &buf), 
+                pos: FfiConverterFloat.read(from: &buf), 
+                dx: FfiConverterFloat.read(from: &buf), 
+                dy: FfiConverterFloat.read(from: &buf), 
+                nx: FfiConverterFloat.read(from: &buf), 
+                ny: FfiConverterFloat.read(from: &buf), 
+                button: FfiConverterUInt16.read(from: &buf), 
+                keycode: FfiConverterUInt16.read(from: &buf), 
+                state: FfiConverterUInt8.read(from: &buf), 
+                modifiers: FfiConverterUInt16.read(from: &buf), 
+                depressed: FfiConverterUInt32.read(from: &buf), 
+                latched: FfiConverterUInt32.read(from: &buf), 
+                locked: FfiConverterUInt32.read(from: &buf), 
+                sessionId: FfiConverterUInt64.read(from: &buf), 
+                roleFlags: FfiConverterUInt16.read(from: &buf), 
+                nonceVal: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WingControlEvent, into buf: inout [UInt8]) {
+        FfiConverterTypeWingMsgType.write(value.msgType, into: &buf)
+        FfiConverterUInt32.write(value.seq, into: &buf)
+        FfiConverterUInt32.write(value.tsMs, into: &buf)
+        FfiConverterOptionTypeWingEdge.write(value.edge, into: &buf)
+        FfiConverterFloat.write(value.pos, into: &buf)
+        FfiConverterFloat.write(value.dx, into: &buf)
+        FfiConverterFloat.write(value.dy, into: &buf)
+        FfiConverterFloat.write(value.nx, into: &buf)
+        FfiConverterFloat.write(value.ny, into: &buf)
+        FfiConverterUInt16.write(value.button, into: &buf)
+        FfiConverterUInt16.write(value.keycode, into: &buf)
+        FfiConverterUInt8.write(value.state, into: &buf)
+        FfiConverterUInt16.write(value.modifiers, into: &buf)
+        FfiConverterUInt32.write(value.depressed, into: &buf)
+        FfiConverterUInt32.write(value.latched, into: &buf)
+        FfiConverterUInt32.write(value.locked, into: &buf)
+        FfiConverterUInt64.write(value.sessionId, into: &buf)
+        FfiConverterUInt16.write(value.roleFlags, into: &buf)
+        FfiConverterUInt64.write(value.nonceVal, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingControlEvent_lift(_ buf: RustBuffer) throws -> WingControlEvent {
+    return try FfiConverterTypeWingControlEvent.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingControlEvent_lower(_ value: WingControlEvent) -> RustBuffer {
+    return FfiConverterTypeWingControlEvent.lower(value)
+}
+
+
+public struct WingCursorPoint {
+    public var x: Double
+    public var y: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(x: Double, y: Double) {
+        self.x = x
+        self.y = y
+    }
+}
+
+
+
+extension WingCursorPoint: Equatable, Hashable {
+    public static func ==(lhs: WingCursorPoint, rhs: WingCursorPoint) -> Bool {
+        if lhs.x != rhs.x {
+            return false
+        }
+        if lhs.y != rhs.y {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(x)
+        hasher.combine(y)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingCursorPoint: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingCursorPoint {
+        return
+            try WingCursorPoint(
+                x: FfiConverterDouble.read(from: &buf), 
+                y: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WingCursorPoint, into buf: inout [UInt8]) {
+        FfiConverterDouble.write(value.x, into: &buf)
+        FfiConverterDouble.write(value.y, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingCursorPoint_lift(_ buf: RustBuffer) throws -> WingCursorPoint {
+    return try FfiConverterTypeWingCursorPoint.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingCursorPoint_lower(_ value: WingCursorPoint) -> RustBuffer {
+    return FfiConverterTypeWingCursorPoint.lower(value)
+}
+
+
+public struct WingCursorStep {
+    public var x: Double
+    public var y: Double
+    public var nx: Double
+    public var ny: Double
+    public var crossing: WingEdgeCrossing?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(x: Double, y: Double, nx: Double, ny: Double, crossing: WingEdgeCrossing?) {
+        self.x = x
+        self.y = y
+        self.nx = nx
+        self.ny = ny
+        self.crossing = crossing
+    }
+}
+
+
+
+extension WingCursorStep: Equatable, Hashable {
+    public static func ==(lhs: WingCursorStep, rhs: WingCursorStep) -> Bool {
+        if lhs.x != rhs.x {
+            return false
+        }
+        if lhs.y != rhs.y {
+            return false
+        }
+        if lhs.nx != rhs.nx {
+            return false
+        }
+        if lhs.ny != rhs.ny {
+            return false
+        }
+        if lhs.crossing != rhs.crossing {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(x)
+        hasher.combine(y)
+        hasher.combine(nx)
+        hasher.combine(ny)
+        hasher.combine(crossing)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingCursorStep: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingCursorStep {
+        return
+            try WingCursorStep(
+                x: FfiConverterDouble.read(from: &buf), 
+                y: FfiConverterDouble.read(from: &buf), 
+                nx: FfiConverterDouble.read(from: &buf), 
+                ny: FfiConverterDouble.read(from: &buf), 
+                crossing: FfiConverterOptionTypeWingEdgeCrossing.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WingCursorStep, into buf: inout [UInt8]) {
+        FfiConverterDouble.write(value.x, into: &buf)
+        FfiConverterDouble.write(value.y, into: &buf)
+        FfiConverterDouble.write(value.nx, into: &buf)
+        FfiConverterDouble.write(value.ny, into: &buf)
+        FfiConverterOptionTypeWingEdgeCrossing.write(value.crossing, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingCursorStep_lift(_ buf: RustBuffer) throws -> WingCursorStep {
+    return try FfiConverterTypeWingCursorStep.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingCursorStep_lower(_ value: WingCursorStep) -> RustBuffer {
+    return FfiConverterTypeWingCursorStep.lower(value)
+}
+
+
+public struct WingDecodedPacket {
+    public var event: WingControlEvent
+    public var wasEncrypted: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(event: WingControlEvent, wasEncrypted: Bool) {
+        self.event = event
+        self.wasEncrypted = wasEncrypted
+    }
+}
+
+
+
+extension WingDecodedPacket: Equatable, Hashable {
+    public static func ==(lhs: WingDecodedPacket, rhs: WingDecodedPacket) -> Bool {
+        if lhs.event != rhs.event {
+            return false
+        }
+        if lhs.wasEncrypted != rhs.wasEncrypted {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(event)
+        hasher.combine(wasEncrypted)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingDecodedPacket: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingDecodedPacket {
+        return
+            try WingDecodedPacket(
+                event: FfiConverterTypeWingControlEvent.read(from: &buf), 
+                wasEncrypted: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WingDecodedPacket, into buf: inout [UInt8]) {
+        FfiConverterTypeWingControlEvent.write(value.event, into: &buf)
+        FfiConverterBool.write(value.wasEncrypted, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingDecodedPacket_lift(_ buf: RustBuffer) throws -> WingDecodedPacket {
+    return try FfiConverterTypeWingDecodedPacket.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingDecodedPacket_lower(_ value: WingDecodedPacket) -> RustBuffer {
+    return FfiConverterTypeWingDecodedPacket.lower(value)
+}
+
+
+public struct WingDeskLayout {
+    public var hostDisplay: WingDisplayRect
+    public var wingDisplay: WingDisplayRect
+    public var arrangement: WingArrangement
+    /**
+     * Vertical alignment offset in [-1.0, 1.0]. Positive shifts Wing downward relative to Host.
+     */
+    public var verticalOffset: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(hostDisplay: WingDisplayRect, wingDisplay: WingDisplayRect, arrangement: WingArrangement, 
+        /**
+         * Vertical alignment offset in [-1.0, 1.0]. Positive shifts Wing downward relative to Host.
+         */verticalOffset: Double) {
+        self.hostDisplay = hostDisplay
+        self.wingDisplay = wingDisplay
+        self.arrangement = arrangement
+        self.verticalOffset = verticalOffset
+    }
+}
+
+
+
+extension WingDeskLayout: Equatable, Hashable {
+    public static func ==(lhs: WingDeskLayout, rhs: WingDeskLayout) -> Bool {
+        if lhs.hostDisplay != rhs.hostDisplay {
+            return false
+        }
+        if lhs.wingDisplay != rhs.wingDisplay {
+            return false
+        }
+        if lhs.arrangement != rhs.arrangement {
+            return false
+        }
+        if lhs.verticalOffset != rhs.verticalOffset {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(hostDisplay)
+        hasher.combine(wingDisplay)
+        hasher.combine(arrangement)
+        hasher.combine(verticalOffset)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingDeskLayout: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingDeskLayout {
+        return
+            try WingDeskLayout(
+                hostDisplay: FfiConverterTypeWingDisplayRect.read(from: &buf), 
+                wingDisplay: FfiConverterTypeWingDisplayRect.read(from: &buf), 
+                arrangement: FfiConverterTypeWingArrangement.read(from: &buf), 
+                verticalOffset: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WingDeskLayout, into buf: inout [UInt8]) {
+        FfiConverterTypeWingDisplayRect.write(value.hostDisplay, into: &buf)
+        FfiConverterTypeWingDisplayRect.write(value.wingDisplay, into: &buf)
+        FfiConverterTypeWingArrangement.write(value.arrangement, into: &buf)
+        FfiConverterDouble.write(value.verticalOffset, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingDeskLayout_lift(_ buf: RustBuffer) throws -> WingDeskLayout {
+    return try FfiConverterTypeWingDeskLayout.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingDeskLayout_lower(_ value: WingDeskLayout) -> RustBuffer {
+    return FfiConverterTypeWingDeskLayout.lower(value)
+}
+
+
+public struct WingDiscoveryBeacon {
+    public var nodeId: String
+    public var deviceName: String
+    public var os: String
+    public var tcpPort: UInt16
+    public var udpPort: UInt16
+    public var pairingActive: Bool
+    public var arrangement: WingArrangement
+    public var hosts: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(nodeId: String, deviceName: String, os: String, tcpPort: UInt16, udpPort: UInt16, pairingActive: Bool, arrangement: WingArrangement, hosts: [String]) {
+        self.nodeId = nodeId
+        self.deviceName = deviceName
+        self.os = os
+        self.tcpPort = tcpPort
+        self.udpPort = udpPort
+        self.pairingActive = pairingActive
+        self.arrangement = arrangement
+        self.hosts = hosts
+    }
+}
+
+
+
+extension WingDiscoveryBeacon: Equatable, Hashable {
+    public static func ==(lhs: WingDiscoveryBeacon, rhs: WingDiscoveryBeacon) -> Bool {
+        if lhs.nodeId != rhs.nodeId {
+            return false
+        }
+        if lhs.deviceName != rhs.deviceName {
+            return false
+        }
+        if lhs.os != rhs.os {
+            return false
+        }
+        if lhs.tcpPort != rhs.tcpPort {
+            return false
+        }
+        if lhs.udpPort != rhs.udpPort {
+            return false
+        }
+        if lhs.pairingActive != rhs.pairingActive {
+            return false
+        }
+        if lhs.arrangement != rhs.arrangement {
+            return false
+        }
+        if lhs.hosts != rhs.hosts {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(nodeId)
+        hasher.combine(deviceName)
+        hasher.combine(os)
+        hasher.combine(tcpPort)
+        hasher.combine(udpPort)
+        hasher.combine(pairingActive)
+        hasher.combine(arrangement)
+        hasher.combine(hosts)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingDiscoveryBeacon: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingDiscoveryBeacon {
+        return
+            try WingDiscoveryBeacon(
+                nodeId: FfiConverterString.read(from: &buf), 
+                deviceName: FfiConverterString.read(from: &buf), 
+                os: FfiConverterString.read(from: &buf), 
+                tcpPort: FfiConverterUInt16.read(from: &buf), 
+                udpPort: FfiConverterUInt16.read(from: &buf), 
+                pairingActive: FfiConverterBool.read(from: &buf), 
+                arrangement: FfiConverterTypeWingArrangement.read(from: &buf), 
+                hosts: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WingDiscoveryBeacon, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.nodeId, into: &buf)
+        FfiConverterString.write(value.deviceName, into: &buf)
+        FfiConverterString.write(value.os, into: &buf)
+        FfiConverterUInt16.write(value.tcpPort, into: &buf)
+        FfiConverterUInt16.write(value.udpPort, into: &buf)
+        FfiConverterBool.write(value.pairingActive, into: &buf)
+        FfiConverterTypeWingArrangement.write(value.arrangement, into: &buf)
+        FfiConverterSequenceString.write(value.hosts, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingDiscoveryBeacon_lift(_ buf: RustBuffer) throws -> WingDiscoveryBeacon {
+    return try FfiConverterTypeWingDiscoveryBeacon.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingDiscoveryBeacon_lower(_ value: WingDiscoveryBeacon) -> RustBuffer {
+    return FfiConverterTypeWingDiscoveryBeacon.lower(value)
+}
+
+
+public struct WingDisplayRect {
+    public var name: String
+    public var width: Double
+    public var height: Double
+    public var scale: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(name: String, width: Double, height: Double, scale: Double) {
+        self.name = name
+        self.width = width
+        self.height = height
+        self.scale = scale
+    }
+}
+
+
+
+extension WingDisplayRect: Equatable, Hashable {
+    public static func ==(lhs: WingDisplayRect, rhs: WingDisplayRect) -> Bool {
+        if lhs.name != rhs.name {
+            return false
+        }
+        if lhs.width != rhs.width {
+            return false
+        }
+        if lhs.height != rhs.height {
+            return false
+        }
+        if lhs.scale != rhs.scale {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(name)
+        hasher.combine(width)
+        hasher.combine(height)
+        hasher.combine(scale)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingDisplayRect: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingDisplayRect {
+        return
+            try WingDisplayRect(
+                name: FfiConverterString.read(from: &buf), 
+                width: FfiConverterDouble.read(from: &buf), 
+                height: FfiConverterDouble.read(from: &buf), 
+                scale: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WingDisplayRect, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterDouble.write(value.width, into: &buf)
+        FfiConverterDouble.write(value.height, into: &buf)
+        FfiConverterDouble.write(value.scale, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingDisplayRect_lift(_ buf: RustBuffer) throws -> WingDisplayRect {
+    return try FfiConverterTypeWingDisplayRect.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingDisplayRect_lower(_ value: WingDisplayRect) -> RustBuffer {
+    return FfiConverterTypeWingDisplayRect.lower(value)
+}
+
+
+public struct WingEdgeCrossing {
+    public var fromMonitor: WingMonitor
+    public var toMonitor: WingMonitor
+    public var exitEdge: WingEdge
+    public var entryEdge: WingEdge
+    public var normalizedPos: Double
+    public var entryX: Double
+    public var entryY: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(fromMonitor: WingMonitor, toMonitor: WingMonitor, exitEdge: WingEdge, entryEdge: WingEdge, normalizedPos: Double, entryX: Double, entryY: Double) {
+        self.fromMonitor = fromMonitor
+        self.toMonitor = toMonitor
+        self.exitEdge = exitEdge
+        self.entryEdge = entryEdge
+        self.normalizedPos = normalizedPos
+        self.entryX = entryX
+        self.entryY = entryY
+    }
+}
+
+
+
+extension WingEdgeCrossing: Equatable, Hashable {
+    public static func ==(lhs: WingEdgeCrossing, rhs: WingEdgeCrossing) -> Bool {
+        if lhs.fromMonitor != rhs.fromMonitor {
+            return false
+        }
+        if lhs.toMonitor != rhs.toMonitor {
+            return false
+        }
+        if lhs.exitEdge != rhs.exitEdge {
+            return false
+        }
+        if lhs.entryEdge != rhs.entryEdge {
+            return false
+        }
+        if lhs.normalizedPos != rhs.normalizedPos {
+            return false
+        }
+        if lhs.entryX != rhs.entryX {
+            return false
+        }
+        if lhs.entryY != rhs.entryY {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(fromMonitor)
+        hasher.combine(toMonitor)
+        hasher.combine(exitEdge)
+        hasher.combine(entryEdge)
+        hasher.combine(normalizedPos)
+        hasher.combine(entryX)
+        hasher.combine(entryY)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingEdgeCrossing: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingEdgeCrossing {
+        return
+            try WingEdgeCrossing(
+                fromMonitor: FfiConverterTypeWingMonitor.read(from: &buf), 
+                toMonitor: FfiConverterTypeWingMonitor.read(from: &buf), 
+                exitEdge: FfiConverterTypeWingEdge.read(from: &buf), 
+                entryEdge: FfiConverterTypeWingEdge.read(from: &buf), 
+                normalizedPos: FfiConverterDouble.read(from: &buf), 
+                entryX: FfiConverterDouble.read(from: &buf), 
+                entryY: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WingEdgeCrossing, into buf: inout [UInt8]) {
+        FfiConverterTypeWingMonitor.write(value.fromMonitor, into: &buf)
+        FfiConverterTypeWingMonitor.write(value.toMonitor, into: &buf)
+        FfiConverterTypeWingEdge.write(value.exitEdge, into: &buf)
+        FfiConverterTypeWingEdge.write(value.entryEdge, into: &buf)
+        FfiConverterDouble.write(value.normalizedPos, into: &buf)
+        FfiConverterDouble.write(value.entryX, into: &buf)
+        FfiConverterDouble.write(value.entryY, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingEdgeCrossing_lift(_ buf: RustBuffer) throws -> WingEdgeCrossing {
+    return try FfiConverterTypeWingEdgeCrossing.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingEdgeCrossing_lower(_ value: WingEdgeCrossing) -> RustBuffer {
+    return FfiConverterTypeWingEdgeCrossing.lower(value)
+}
+
+
+public struct WingInterfaceCandidate {
+    public var ifaceName: String
+    public var ip: String
+    public var kind: WingTransportKind
+    public var priority: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(ifaceName: String, ip: String, kind: WingTransportKind, priority: UInt32) {
+        self.ifaceName = ifaceName
+        self.ip = ip
+        self.kind = kind
+        self.priority = priority
+    }
+}
+
+
+
+extension WingInterfaceCandidate: Equatable, Hashable {
+    public static func ==(lhs: WingInterfaceCandidate, rhs: WingInterfaceCandidate) -> Bool {
+        if lhs.ifaceName != rhs.ifaceName {
+            return false
+        }
+        if lhs.ip != rhs.ip {
+            return false
+        }
+        if lhs.kind != rhs.kind {
+            return false
+        }
+        if lhs.priority != rhs.priority {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(ifaceName)
+        hasher.combine(ip)
+        hasher.combine(kind)
+        hasher.combine(priority)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingInterfaceCandidate: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingInterfaceCandidate {
+        return
+            try WingInterfaceCandidate(
+                ifaceName: FfiConverterString.read(from: &buf), 
+                ip: FfiConverterString.read(from: &buf), 
+                kind: FfiConverterTypeWingTransportKind.read(from: &buf), 
+                priority: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WingInterfaceCandidate, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.ifaceName, into: &buf)
+        FfiConverterString.write(value.ip, into: &buf)
+        FfiConverterTypeWingTransportKind.write(value.kind, into: &buf)
+        FfiConverterUInt32.write(value.priority, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingInterfaceCandidate_lift(_ buf: RustBuffer) throws -> WingInterfaceCandidate {
+    return try FfiConverterTypeWingInterfaceCandidate.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingInterfaceCandidate_lower(_ value: WingInterfaceCandidate) -> RustBuffer {
+    return FfiConverterTypeWingInterfaceCandidate.lower(value)
+}
+
+
+public struct WingLanKeys {
+    public var encKey: Data
+    public var macKey: Data
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(encKey: Data, macKey: Data) {
+        self.encKey = encKey
+        self.macKey = macKey
+    }
+}
+
+
+
+extension WingLanKeys: Equatable, Hashable {
+    public static func ==(lhs: WingLanKeys, rhs: WingLanKeys) -> Bool {
+        if lhs.encKey != rhs.encKey {
+            return false
+        }
+        if lhs.macKey != rhs.macKey {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(encKey)
+        hasher.combine(macKey)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingLanKeys: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingLanKeys {
+        return
+            try WingLanKeys(
+                encKey: FfiConverterData.read(from: &buf), 
+                macKey: FfiConverterData.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WingLanKeys, into buf: inout [UInt8]) {
+        FfiConverterData.write(value.encKey, into: &buf)
+        FfiConverterData.write(value.macKey, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingLanKeys_lift(_ buf: RustBuffer) throws -> WingLanKeys {
+    return try FfiConverterTypeWingLanKeys.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingLanKeys_lower(_ value: WingLanKeys) -> RustBuffer {
+    return FfiConverterTypeWingLanKeys.lower(value)
+}
+
+
+public struct WingPairingPayload {
+    public var version: UInt8
+    public var deviceName: String
+    public var hostIps: [String]
+    public var tcpPort: UInt16
+    public var udpPort: UInt16
+    public var secret: String
+    public var arrangement: WingArrangement
+    public var confirmCode: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(version: UInt8, deviceName: String, hostIps: [String], tcpPort: UInt16, udpPort: UInt16, secret: String, arrangement: WingArrangement, confirmCode: String) {
+        self.version = version
+        self.deviceName = deviceName
+        self.hostIps = hostIps
+        self.tcpPort = tcpPort
+        self.udpPort = udpPort
+        self.secret = secret
+        self.arrangement = arrangement
+        self.confirmCode = confirmCode
+    }
+}
+
+
+
+extension WingPairingPayload: Equatable, Hashable {
+    public static func ==(lhs: WingPairingPayload, rhs: WingPairingPayload) -> Bool {
+        if lhs.version != rhs.version {
+            return false
+        }
+        if lhs.deviceName != rhs.deviceName {
+            return false
+        }
+        if lhs.hostIps != rhs.hostIps {
+            return false
+        }
+        if lhs.tcpPort != rhs.tcpPort {
+            return false
+        }
+        if lhs.udpPort != rhs.udpPort {
+            return false
+        }
+        if lhs.secret != rhs.secret {
+            return false
+        }
+        if lhs.arrangement != rhs.arrangement {
+            return false
+        }
+        if lhs.confirmCode != rhs.confirmCode {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(version)
+        hasher.combine(deviceName)
+        hasher.combine(hostIps)
+        hasher.combine(tcpPort)
+        hasher.combine(udpPort)
+        hasher.combine(secret)
+        hasher.combine(arrangement)
+        hasher.combine(confirmCode)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingPairingPayload: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingPairingPayload {
+        return
+            try WingPairingPayload(
+                version: FfiConverterUInt8.read(from: &buf), 
+                deviceName: FfiConverterString.read(from: &buf), 
+                hostIps: FfiConverterSequenceString.read(from: &buf), 
+                tcpPort: FfiConverterUInt16.read(from: &buf), 
+                udpPort: FfiConverterUInt16.read(from: &buf), 
+                secret: FfiConverterString.read(from: &buf), 
+                arrangement: FfiConverterTypeWingArrangement.read(from: &buf), 
+                confirmCode: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WingPairingPayload, into buf: inout [UInt8]) {
+        FfiConverterUInt8.write(value.version, into: &buf)
+        FfiConverterString.write(value.deviceName, into: &buf)
+        FfiConverterSequenceString.write(value.hostIps, into: &buf)
+        FfiConverterUInt16.write(value.tcpPort, into: &buf)
+        FfiConverterUInt16.write(value.udpPort, into: &buf)
+        FfiConverterString.write(value.secret, into: &buf)
+        FfiConverterTypeWingArrangement.write(value.arrangement, into: &buf)
+        FfiConverterString.write(value.confirmCode, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingPairingPayload_lift(_ buf: RustBuffer) throws -> WingPairingPayload {
+    return try FfiConverterTypeWingPairingPayload.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingPairingPayload_lower(_ value: WingPairingPayload) -> RustBuffer {
+    return FfiConverterTypeWingPairingPayload.lower(value)
+}
+
+
+public struct WingProtocolDefaults {
+    public var udpPort: UInt16
+    public var tcpPort: UInt16
+    public var discoveryGroup: String
+    public var discoveryPort: UInt16
+    public var mdnsServiceType: String
+    public var watchdogTimeoutMs: UInt64
+    public var replayWindowWidth: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(udpPort: UInt16, tcpPort: UInt16, discoveryGroup: String, discoveryPort: UInt16, mdnsServiceType: String, watchdogTimeoutMs: UInt64, replayWindowWidth: UInt32) {
+        self.udpPort = udpPort
+        self.tcpPort = tcpPort
+        self.discoveryGroup = discoveryGroup
+        self.discoveryPort = discoveryPort
+        self.mdnsServiceType = mdnsServiceType
+        self.watchdogTimeoutMs = watchdogTimeoutMs
+        self.replayWindowWidth = replayWindowWidth
+    }
+}
+
+
+
+extension WingProtocolDefaults: Equatable, Hashable {
+    public static func ==(lhs: WingProtocolDefaults, rhs: WingProtocolDefaults) -> Bool {
+        if lhs.udpPort != rhs.udpPort {
+            return false
+        }
+        if lhs.tcpPort != rhs.tcpPort {
+            return false
+        }
+        if lhs.discoveryGroup != rhs.discoveryGroup {
+            return false
+        }
+        if lhs.discoveryPort != rhs.discoveryPort {
+            return false
+        }
+        if lhs.mdnsServiceType != rhs.mdnsServiceType {
+            return false
+        }
+        if lhs.watchdogTimeoutMs != rhs.watchdogTimeoutMs {
+            return false
+        }
+        if lhs.replayWindowWidth != rhs.replayWindowWidth {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(udpPort)
+        hasher.combine(tcpPort)
+        hasher.combine(discoveryGroup)
+        hasher.combine(discoveryPort)
+        hasher.combine(mdnsServiceType)
+        hasher.combine(watchdogTimeoutMs)
+        hasher.combine(replayWindowWidth)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingProtocolDefaults: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingProtocolDefaults {
+        return
+            try WingProtocolDefaults(
+                udpPort: FfiConverterUInt16.read(from: &buf), 
+                tcpPort: FfiConverterUInt16.read(from: &buf), 
+                discoveryGroup: FfiConverterString.read(from: &buf), 
+                discoveryPort: FfiConverterUInt16.read(from: &buf), 
+                mdnsServiceType: FfiConverterString.read(from: &buf), 
+                watchdogTimeoutMs: FfiConverterUInt64.read(from: &buf), 
+                replayWindowWidth: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WingProtocolDefaults, into buf: inout [UInt8]) {
+        FfiConverterUInt16.write(value.udpPort, into: &buf)
+        FfiConverterUInt16.write(value.tcpPort, into: &buf)
+        FfiConverterString.write(value.discoveryGroup, into: &buf)
+        FfiConverterUInt16.write(value.discoveryPort, into: &buf)
+        FfiConverterString.write(value.mdnsServiceType, into: &buf)
+        FfiConverterUInt64.write(value.watchdogTimeoutMs, into: &buf)
+        FfiConverterUInt32.write(value.replayWindowWidth, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingProtocolDefaults_lift(_ buf: RustBuffer) throws -> WingProtocolDefaults {
+    return try FfiConverterTypeWingProtocolDefaults.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingProtocolDefaults_lower(_ value: WingProtocolDefaults) -> RustBuffer {
+    return FfiConverterTypeWingProtocolDefaults.lower(value)
+}
+
+
+public struct WingSessionAction {
+    public var state: WingSessionState
+    public var activeMonitor: WingMonitor
+    public var emitReleaseAll: Bool
+    public var reason: WingEscapeReason?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(state: WingSessionState, activeMonitor: WingMonitor, emitReleaseAll: Bool, reason: WingEscapeReason?) {
+        self.state = state
+        self.activeMonitor = activeMonitor
+        self.emitReleaseAll = emitReleaseAll
+        self.reason = reason
+    }
+}
+
+
+
+extension WingSessionAction: Equatable, Hashable {
+    public static func ==(lhs: WingSessionAction, rhs: WingSessionAction) -> Bool {
+        if lhs.state != rhs.state {
+            return false
+        }
+        if lhs.activeMonitor != rhs.activeMonitor {
+            return false
+        }
+        if lhs.emitReleaseAll != rhs.emitReleaseAll {
+            return false
+        }
+        if lhs.reason != rhs.reason {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(state)
+        hasher.combine(activeMonitor)
+        hasher.combine(emitReleaseAll)
+        hasher.combine(reason)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingSessionAction: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingSessionAction {
+        return
+            try WingSessionAction(
+                state: FfiConverterTypeWingSessionState.read(from: &buf), 
+                activeMonitor: FfiConverterTypeWingMonitor.read(from: &buf), 
+                emitReleaseAll: FfiConverterBool.read(from: &buf), 
+                reason: FfiConverterOptionTypeWingEscapeReason.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WingSessionAction, into buf: inout [UInt8]) {
+        FfiConverterTypeWingSessionState.write(value.state, into: &buf)
+        FfiConverterTypeWingMonitor.write(value.activeMonitor, into: &buf)
+        FfiConverterBool.write(value.emitReleaseAll, into: &buf)
+        FfiConverterOptionTypeWingEscapeReason.write(value.reason, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingSessionAction_lift(_ buf: RustBuffer) throws -> WingSessionAction {
+    return try FfiConverterTypeWingSessionAction.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingSessionAction_lower(_ value: WingSessionAction) -> RustBuffer {
+    return FfiConverterTypeWingSessionAction.lower(value)
+}
+
+
 public struct WmDesktopSnapshot {
     public var activeWorkspace: UInt32
     public var workspaces: [WmWorkspaceSnapshot]
@@ -3864,6 +6490,162 @@ public func FfiConverterTypeWmDesktopSnapshot_lift(_ buf: RustBuffer) throws -> 
 #endif
 public func FfiConverterTypeWmDesktopSnapshot_lower(_ value: WmDesktopSnapshot) -> RustBuffer {
     return FfiConverterTypeWmDesktopSnapshot.lower(value)
+}
+
+
+public struct WmDividerInfo {
+    public var splitId: String
+    public var isColumns: Bool
+    public var bounds: WmRect
+    public var ratio: Double
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(splitId: String, isColumns: Bool, bounds: WmRect, ratio: Double) {
+        self.splitId = splitId
+        self.isColumns = isColumns
+        self.bounds = bounds
+        self.ratio = ratio
+    }
+}
+
+
+
+extension WmDividerInfo: Equatable, Hashable {
+    public static func ==(lhs: WmDividerInfo, rhs: WmDividerInfo) -> Bool {
+        if lhs.splitId != rhs.splitId {
+            return false
+        }
+        if lhs.isColumns != rhs.isColumns {
+            return false
+        }
+        if lhs.bounds != rhs.bounds {
+            return false
+        }
+        if lhs.ratio != rhs.ratio {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(splitId)
+        hasher.combine(isColumns)
+        hasher.combine(bounds)
+        hasher.combine(ratio)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWmDividerInfo: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WmDividerInfo {
+        return
+            try WmDividerInfo(
+                splitId: FfiConverterString.read(from: &buf), 
+                isColumns: FfiConverterBool.read(from: &buf), 
+                bounds: FfiConverterTypeWmRect.read(from: &buf), 
+                ratio: FfiConverterDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WmDividerInfo, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.splitId, into: &buf)
+        FfiConverterBool.write(value.isColumns, into: &buf)
+        FfiConverterTypeWmRect.write(value.bounds, into: &buf)
+        FfiConverterDouble.write(value.ratio, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWmDividerInfo_lift(_ buf: RustBuffer) throws -> WmDividerInfo {
+    return try FfiConverterTypeWmDividerInfo.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWmDividerInfo_lower(_ value: WmDividerInfo) -> RustBuffer {
+    return FfiConverterTypeWmDividerInfo.lower(value)
+}
+
+
+public struct WmDropPreview {
+    public var targetTileId: String
+    public var zone: WmDropZone
+    public var previewRect: WmRect
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(targetTileId: String, zone: WmDropZone, previewRect: WmRect) {
+        self.targetTileId = targetTileId
+        self.zone = zone
+        self.previewRect = previewRect
+    }
+}
+
+
+
+extension WmDropPreview: Equatable, Hashable {
+    public static func ==(lhs: WmDropPreview, rhs: WmDropPreview) -> Bool {
+        if lhs.targetTileId != rhs.targetTileId {
+            return false
+        }
+        if lhs.zone != rhs.zone {
+            return false
+        }
+        if lhs.previewRect != rhs.previewRect {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(targetTileId)
+        hasher.combine(zone)
+        hasher.combine(previewRect)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWmDropPreview: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WmDropPreview {
+        return
+            try WmDropPreview(
+                targetTileId: FfiConverterString.read(from: &buf), 
+                zone: FfiConverterTypeWmDropZone.read(from: &buf), 
+                previewRect: FfiConverterTypeWmRect.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WmDropPreview, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.targetTileId, into: &buf)
+        FfiConverterTypeWmDropZone.write(value.zone, into: &buf)
+        FfiConverterTypeWmRect.write(value.previewRect, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWmDropPreview_lift(_ buf: RustBuffer) throws -> WmDropPreview {
+    return try FfiConverterTypeWmDropPreview.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWmDropPreview_lower(_ value: WmDropPreview) -> RustBuffer {
+    return FfiConverterTypeWmDropPreview.lower(value)
 }
 
 
@@ -5225,6 +8007,73 @@ extension ShellJsonError: Foundation.LocalizedError {
 }
 
 
+public enum SshHostError {
+
+    
+    
+    case UnsafeField(field: String, detail: String
+    )
+    case InvalidCommandName(command: String
+    )
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSshHostError: FfiConverterRustBuffer {
+    typealias SwiftType = SshHostError
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SshHostError {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        
+
+        
+        case 1: return .UnsafeField(
+            field: try FfiConverterString.read(from: &buf), 
+            detail: try FfiConverterString.read(from: &buf)
+            )
+        case 2: return .InvalidCommandName(
+            command: try FfiConverterString.read(from: &buf)
+            )
+
+         default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: SshHostError, into buf: inout [UInt8]) {
+        switch value {
+
+        
+
+        
+        
+        case let .UnsafeField(field,detail):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(field, into: &buf)
+            FfiConverterString.write(detail, into: &buf)
+            
+        
+        case let .InvalidCommandName(command):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(command, into: &buf)
+            
+        }
+    }
+}
+
+
+extension SshHostError: Equatable, Hashable {}
+
+extension SshHostError: Foundation.LocalizedError {
+    public var errorDescription: String? {
+        String(reflecting: self)
+    }
+}
+
+
 public enum ThemeError {
 
     
@@ -5314,6 +8163,1447 @@ extension ThemeError: Foundation.LocalizedError {
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 
+public enum WingArrangement {
+    
+    case wingOnLeft
+    case wingOnRight
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingArrangement: FfiConverterRustBuffer {
+    typealias SwiftType = WingArrangement
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingArrangement {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .wingOnLeft
+        
+        case 2: return .wingOnRight
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: WingArrangement, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .wingOnLeft:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .wingOnRight:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingArrangement_lift(_ buf: RustBuffer) throws -> WingArrangement {
+    return try FfiConverterTypeWingArrangement.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingArrangement_lower(_ value: WingArrangement) -> RustBuffer {
+    return FfiConverterTypeWingArrangement.lower(value)
+}
+
+
+
+extension WingArrangement: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum WingAutoTrustPolicy {
+    
+    case usbTether
+    case tailscaleCgnat
+    case previouslyPaired
+    case requireManualOrControlApi
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingAutoTrustPolicy: FfiConverterRustBuffer {
+    typealias SwiftType = WingAutoTrustPolicy
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingAutoTrustPolicy {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .usbTether
+        
+        case 2: return .tailscaleCgnat
+        
+        case 3: return .previouslyPaired
+        
+        case 4: return .requireManualOrControlApi
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: WingAutoTrustPolicy, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .usbTether:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .tailscaleCgnat:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .previouslyPaired:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .requireManualOrControlApi:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingAutoTrustPolicy_lift(_ buf: RustBuffer) throws -> WingAutoTrustPolicy {
+    return try FfiConverterTypeWingAutoTrustPolicy.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingAutoTrustPolicy_lower(_ value: WingAutoTrustPolicy) -> RustBuffer {
+    return FfiConverterTypeWingAutoTrustPolicy.lower(value)
+}
+
+
+
+extension WingAutoTrustPolicy: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum WingControlEnvelope {
+    
+    case hello(deviceName: String, os: String, width: UInt32, height: UInt32, scale: Double, mode: String
+    )
+    case themeSync(slug: String, name: String, isDark: Bool, paletteHex: [String: String]
+    )
+    case workspaceStripSync(hostWorkspaces: [UInt32], wingWorkspaces: [UInt32], activeWorkspace: UInt32, activeMonitor: WingMonitor
+    )
+    case clipboardSync(mimeType: String, text: String?, bytesBase64: String?, sha256Hex: String, timestampMs: UInt64
+    )
+    case paneThrow(paneId: String, targetMonitor: WingMonitor, targetWorkspace: UInt32?, payload: WingPanePayload, startDrag: Bool, dropNormY: Double?
+    )
+    case ptyFrame(streamId: String, kind: WingPtyFrameKind, dataBase64: String?, cols: UInt16?, rows: UInt16?
+    )
+    case heartbeat(seq: UInt64, sentAtMs: UInt64, rttMs: Double?
+    )
+    case releaseAll(reason: String
+    )
+    case disconnect(reason: String
+    )
+    case autoPairRequest(deviceName: String, os: String, width: UInt32, height: UInt32, scale: Double, transport: WingTransportKind
+    )
+    case autoPairGrant(secretB64: String, udpPort: UInt16, hostName: String, side: WingArrangement, verticalAlign: Double, themeSlug: String?, themeName: String?, themeIsDark: Bool?, themePaletteHex: [String: String]?
+    )
+    case pairPending(hostName: String, peerIp: String, expiresInSecs: UInt16
+    )
+    case autoPairDenied(reason: String
+    )
+    case workspaceSwitch(targetMonitor: WingMonitor, workspace: UInt32
+    )
+    case throwFocusedRequest(targetMonitor: WingMonitor, targetWorkspace: UInt32?
+    )
+    case layoutSync(arrangement: WingArrangement, verticalAlign: Double
+    )
+    case screensaverSync(active: Bool, effect: String, seed: UInt64, startedAtMs: UInt64
+    )
+    case appearanceSync(themeSlug: String, themeName: String, isDark: Bool, paletteHex: [String: String], wallpaperId: String?, barStyle: String?, animationsEnabled: Bool?, locked: Bool?
+    )
+    case cursorShape(shape: String
+    )
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingControlEnvelope: FfiConverterRustBuffer {
+    typealias SwiftType = WingControlEnvelope
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingControlEnvelope {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .hello(deviceName: try FfiConverterString.read(from: &buf), os: try FfiConverterString.read(from: &buf), width: try FfiConverterUInt32.read(from: &buf), height: try FfiConverterUInt32.read(from: &buf), scale: try FfiConverterDouble.read(from: &buf), mode: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .themeSync(slug: try FfiConverterString.read(from: &buf), name: try FfiConverterString.read(from: &buf), isDark: try FfiConverterBool.read(from: &buf), paletteHex: try FfiConverterDictionaryStringString.read(from: &buf)
+        )
+        
+        case 3: return .workspaceStripSync(hostWorkspaces: try FfiConverterSequenceUInt32.read(from: &buf), wingWorkspaces: try FfiConverterSequenceUInt32.read(from: &buf), activeWorkspace: try FfiConverterUInt32.read(from: &buf), activeMonitor: try FfiConverterTypeWingMonitor.read(from: &buf)
+        )
+        
+        case 4: return .clipboardSync(mimeType: try FfiConverterString.read(from: &buf), text: try FfiConverterOptionString.read(from: &buf), bytesBase64: try FfiConverterOptionString.read(from: &buf), sha256Hex: try FfiConverterString.read(from: &buf), timestampMs: try FfiConverterUInt64.read(from: &buf)
+        )
+        
+        case 5: return .paneThrow(paneId: try FfiConverterString.read(from: &buf), targetMonitor: try FfiConverterTypeWingMonitor.read(from: &buf), targetWorkspace: try FfiConverterOptionUInt32.read(from: &buf), payload: try FfiConverterTypeWingPanePayload.read(from: &buf), startDrag: try FfiConverterBool.read(from: &buf), dropNormY: try FfiConverterOptionDouble.read(from: &buf)
+        )
+        
+        case 6: return .ptyFrame(streamId: try FfiConverterString.read(from: &buf), kind: try FfiConverterTypeWingPtyFrameKind.read(from: &buf), dataBase64: try FfiConverterOptionString.read(from: &buf), cols: try FfiConverterOptionUInt16.read(from: &buf), rows: try FfiConverterOptionUInt16.read(from: &buf)
+        )
+        
+        case 7: return .heartbeat(seq: try FfiConverterUInt64.read(from: &buf), sentAtMs: try FfiConverterUInt64.read(from: &buf), rttMs: try FfiConverterOptionDouble.read(from: &buf)
+        )
+        
+        case 8: return .releaseAll(reason: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 9: return .disconnect(reason: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 10: return .autoPairRequest(deviceName: try FfiConverterString.read(from: &buf), os: try FfiConverterString.read(from: &buf), width: try FfiConverterUInt32.read(from: &buf), height: try FfiConverterUInt32.read(from: &buf), scale: try FfiConverterDouble.read(from: &buf), transport: try FfiConverterTypeWingTransportKind.read(from: &buf)
+        )
+        
+        case 11: return .autoPairGrant(secretB64: try FfiConverterString.read(from: &buf), udpPort: try FfiConverterUInt16.read(from: &buf), hostName: try FfiConverterString.read(from: &buf), side: try FfiConverterTypeWingArrangement.read(from: &buf), verticalAlign: try FfiConverterDouble.read(from: &buf), themeSlug: try FfiConverterOptionString.read(from: &buf), themeName: try FfiConverterOptionString.read(from: &buf), themeIsDark: try FfiConverterOptionBool.read(from: &buf), themePaletteHex: try FfiConverterOptionDictionaryStringString.read(from: &buf)
+        )
+        
+        case 12: return .pairPending(hostName: try FfiConverterString.read(from: &buf), peerIp: try FfiConverterString.read(from: &buf), expiresInSecs: try FfiConverterUInt16.read(from: &buf)
+        )
+        
+        case 13: return .autoPairDenied(reason: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 14: return .workspaceSwitch(targetMonitor: try FfiConverterTypeWingMonitor.read(from: &buf), workspace: try FfiConverterUInt32.read(from: &buf)
+        )
+        
+        case 15: return .throwFocusedRequest(targetMonitor: try FfiConverterTypeWingMonitor.read(from: &buf), targetWorkspace: try FfiConverterOptionUInt32.read(from: &buf)
+        )
+        
+        case 16: return .layoutSync(arrangement: try FfiConverterTypeWingArrangement.read(from: &buf), verticalAlign: try FfiConverterDouble.read(from: &buf)
+        )
+        
+        case 17: return .screensaverSync(active: try FfiConverterBool.read(from: &buf), effect: try FfiConverterString.read(from: &buf), seed: try FfiConverterUInt64.read(from: &buf), startedAtMs: try FfiConverterUInt64.read(from: &buf)
+        )
+        
+        case 18: return .appearanceSync(themeSlug: try FfiConverterString.read(from: &buf), themeName: try FfiConverterString.read(from: &buf), isDark: try FfiConverterBool.read(from: &buf), paletteHex: try FfiConverterDictionaryStringString.read(from: &buf), wallpaperId: try FfiConverterOptionString.read(from: &buf), barStyle: try FfiConverterOptionString.read(from: &buf), animationsEnabled: try FfiConverterOptionBool.read(from: &buf), locked: try FfiConverterOptionBool.read(from: &buf)
+        )
+        
+        case 19: return .cursorShape(shape: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: WingControlEnvelope, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .hello(deviceName,os,width,height,scale,mode):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(deviceName, into: &buf)
+            FfiConverterString.write(os, into: &buf)
+            FfiConverterUInt32.write(width, into: &buf)
+            FfiConverterUInt32.write(height, into: &buf)
+            FfiConverterDouble.write(scale, into: &buf)
+            FfiConverterString.write(mode, into: &buf)
+            
+        
+        case let .themeSync(slug,name,isDark,paletteHex):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(slug, into: &buf)
+            FfiConverterString.write(name, into: &buf)
+            FfiConverterBool.write(isDark, into: &buf)
+            FfiConverterDictionaryStringString.write(paletteHex, into: &buf)
+            
+        
+        case let .workspaceStripSync(hostWorkspaces,wingWorkspaces,activeWorkspace,activeMonitor):
+            writeInt(&buf, Int32(3))
+            FfiConverterSequenceUInt32.write(hostWorkspaces, into: &buf)
+            FfiConverterSequenceUInt32.write(wingWorkspaces, into: &buf)
+            FfiConverterUInt32.write(activeWorkspace, into: &buf)
+            FfiConverterTypeWingMonitor.write(activeMonitor, into: &buf)
+            
+        
+        case let .clipboardSync(mimeType,text,bytesBase64,sha256Hex,timestampMs):
+            writeInt(&buf, Int32(4))
+            FfiConverterString.write(mimeType, into: &buf)
+            FfiConverterOptionString.write(text, into: &buf)
+            FfiConverterOptionString.write(bytesBase64, into: &buf)
+            FfiConverterString.write(sha256Hex, into: &buf)
+            FfiConverterUInt64.write(timestampMs, into: &buf)
+            
+        
+        case let .paneThrow(paneId,targetMonitor,targetWorkspace,payload,startDrag,dropNormY):
+            writeInt(&buf, Int32(5))
+            FfiConverterString.write(paneId, into: &buf)
+            FfiConverterTypeWingMonitor.write(targetMonitor, into: &buf)
+            FfiConverterOptionUInt32.write(targetWorkspace, into: &buf)
+            FfiConverterTypeWingPanePayload.write(payload, into: &buf)
+            FfiConverterBool.write(startDrag, into: &buf)
+            FfiConverterOptionDouble.write(dropNormY, into: &buf)
+            
+        
+        case let .ptyFrame(streamId,kind,dataBase64,cols,rows):
+            writeInt(&buf, Int32(6))
+            FfiConverterString.write(streamId, into: &buf)
+            FfiConverterTypeWingPtyFrameKind.write(kind, into: &buf)
+            FfiConverterOptionString.write(dataBase64, into: &buf)
+            FfiConverterOptionUInt16.write(cols, into: &buf)
+            FfiConverterOptionUInt16.write(rows, into: &buf)
+            
+        
+        case let .heartbeat(seq,sentAtMs,rttMs):
+            writeInt(&buf, Int32(7))
+            FfiConverterUInt64.write(seq, into: &buf)
+            FfiConverterUInt64.write(sentAtMs, into: &buf)
+            FfiConverterOptionDouble.write(rttMs, into: &buf)
+            
+        
+        case let .releaseAll(reason):
+            writeInt(&buf, Int32(8))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .disconnect(reason):
+            writeInt(&buf, Int32(9))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .autoPairRequest(deviceName,os,width,height,scale,transport):
+            writeInt(&buf, Int32(10))
+            FfiConverterString.write(deviceName, into: &buf)
+            FfiConverterString.write(os, into: &buf)
+            FfiConverterUInt32.write(width, into: &buf)
+            FfiConverterUInt32.write(height, into: &buf)
+            FfiConverterDouble.write(scale, into: &buf)
+            FfiConverterTypeWingTransportKind.write(transport, into: &buf)
+            
+        
+        case let .autoPairGrant(secretB64,udpPort,hostName,side,verticalAlign,themeSlug,themeName,themeIsDark,themePaletteHex):
+            writeInt(&buf, Int32(11))
+            FfiConverterString.write(secretB64, into: &buf)
+            FfiConverterUInt16.write(udpPort, into: &buf)
+            FfiConverterString.write(hostName, into: &buf)
+            FfiConverterTypeWingArrangement.write(side, into: &buf)
+            FfiConverterDouble.write(verticalAlign, into: &buf)
+            FfiConverterOptionString.write(themeSlug, into: &buf)
+            FfiConverterOptionString.write(themeName, into: &buf)
+            FfiConverterOptionBool.write(themeIsDark, into: &buf)
+            FfiConverterOptionDictionaryStringString.write(themePaletteHex, into: &buf)
+            
+        
+        case let .pairPending(hostName,peerIp,expiresInSecs):
+            writeInt(&buf, Int32(12))
+            FfiConverterString.write(hostName, into: &buf)
+            FfiConverterString.write(peerIp, into: &buf)
+            FfiConverterUInt16.write(expiresInSecs, into: &buf)
+            
+        
+        case let .autoPairDenied(reason):
+            writeInt(&buf, Int32(13))
+            FfiConverterString.write(reason, into: &buf)
+            
+        
+        case let .workspaceSwitch(targetMonitor,workspace):
+            writeInt(&buf, Int32(14))
+            FfiConverterTypeWingMonitor.write(targetMonitor, into: &buf)
+            FfiConverterUInt32.write(workspace, into: &buf)
+            
+        
+        case let .throwFocusedRequest(targetMonitor,targetWorkspace):
+            writeInt(&buf, Int32(15))
+            FfiConverterTypeWingMonitor.write(targetMonitor, into: &buf)
+            FfiConverterOptionUInt32.write(targetWorkspace, into: &buf)
+            
+        
+        case let .layoutSync(arrangement,verticalAlign):
+            writeInt(&buf, Int32(16))
+            FfiConverterTypeWingArrangement.write(arrangement, into: &buf)
+            FfiConverterDouble.write(verticalAlign, into: &buf)
+            
+        
+        case let .screensaverSync(active,effect,seed,startedAtMs):
+            writeInt(&buf, Int32(17))
+            FfiConverterBool.write(active, into: &buf)
+            FfiConverterString.write(effect, into: &buf)
+            FfiConverterUInt64.write(seed, into: &buf)
+            FfiConverterUInt64.write(startedAtMs, into: &buf)
+            
+        
+        case let .appearanceSync(themeSlug,themeName,isDark,paletteHex,wallpaperId,barStyle,animationsEnabled,locked):
+            writeInt(&buf, Int32(18))
+            FfiConverterString.write(themeSlug, into: &buf)
+            FfiConverterString.write(themeName, into: &buf)
+            FfiConverterBool.write(isDark, into: &buf)
+            FfiConverterDictionaryStringString.write(paletteHex, into: &buf)
+            FfiConverterOptionString.write(wallpaperId, into: &buf)
+            FfiConverterOptionString.write(barStyle, into: &buf)
+            FfiConverterOptionBool.write(animationsEnabled, into: &buf)
+            FfiConverterOptionBool.write(locked, into: &buf)
+            
+        
+        case let .cursorShape(shape):
+            writeInt(&buf, Int32(19))
+            FfiConverterString.write(shape, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingControlEnvelope_lift(_ buf: RustBuffer) throws -> WingControlEnvelope {
+    return try FfiConverterTypeWingControlEnvelope.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingControlEnvelope_lower(_ value: WingControlEnvelope) -> RustBuffer {
+    return FfiConverterTypeWingControlEnvelope.lower(value)
+}
+
+
+
+extension WingControlEnvelope: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum WingEdge {
+    
+    case left
+    case right
+    case top
+    case bottom
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingEdge: FfiConverterRustBuffer {
+    typealias SwiftType = WingEdge
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingEdge {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .left
+        
+        case 2: return .right
+        
+        case 3: return .top
+        
+        case 4: return .bottom
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: WingEdge, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .left:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .right:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .top:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .bottom:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingEdge_lift(_ buf: RustBuffer) throws -> WingEdge {
+    return try FfiConverterTypeWingEdge.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingEdge_lower(_ value: WingEdge) -> RustBuffer {
+    return FfiConverterTypeWingEdge.lower(value)
+}
+
+
+
+extension WingEdge: Equatable, Hashable {}
+
+
+
+
+public enum WingError {
+
+    
+    
+    case InvalidSecret(detail: String
+    )
+    case InvalidPacket(detail: String
+    )
+    case AuthFailed(detail: String
+    )
+    case ReplayDetected(seq: UInt32
+    )
+    case InvalidLayout(detail: String
+    )
+    case InvalidControlMessage(detail: String
+    )
+    case InvalidPairingPayload(detail: String
+    )
+    case InvalidBeacon(detail: String
+    )
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingError: FfiConverterRustBuffer {
+    typealias SwiftType = WingError
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingError {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        
+
+        
+        case 1: return .InvalidSecret(
+            detail: try FfiConverterString.read(from: &buf)
+            )
+        case 2: return .InvalidPacket(
+            detail: try FfiConverterString.read(from: &buf)
+            )
+        case 3: return .AuthFailed(
+            detail: try FfiConverterString.read(from: &buf)
+            )
+        case 4: return .ReplayDetected(
+            seq: try FfiConverterUInt32.read(from: &buf)
+            )
+        case 5: return .InvalidLayout(
+            detail: try FfiConverterString.read(from: &buf)
+            )
+        case 6: return .InvalidControlMessage(
+            detail: try FfiConverterString.read(from: &buf)
+            )
+        case 7: return .InvalidPairingPayload(
+            detail: try FfiConverterString.read(from: &buf)
+            )
+        case 8: return .InvalidBeacon(
+            detail: try FfiConverterString.read(from: &buf)
+            )
+
+         default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: WingError, into buf: inout [UInt8]) {
+        switch value {
+
+        
+
+        
+        
+        case let .InvalidSecret(detail):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(detail, into: &buf)
+            
+        
+        case let .InvalidPacket(detail):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(detail, into: &buf)
+            
+        
+        case let .AuthFailed(detail):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(detail, into: &buf)
+            
+        
+        case let .ReplayDetected(seq):
+            writeInt(&buf, Int32(4))
+            FfiConverterUInt32.write(seq, into: &buf)
+            
+        
+        case let .InvalidLayout(detail):
+            writeInt(&buf, Int32(5))
+            FfiConverterString.write(detail, into: &buf)
+            
+        
+        case let .InvalidControlMessage(detail):
+            writeInt(&buf, Int32(6))
+            FfiConverterString.write(detail, into: &buf)
+            
+        
+        case let .InvalidPairingPayload(detail):
+            writeInt(&buf, Int32(7))
+            FfiConverterString.write(detail, into: &buf)
+            
+        
+        case let .InvalidBeacon(detail):
+            writeInt(&buf, Int32(8))
+            FfiConverterString.write(detail, into: &buf)
+            
+        }
+    }
+}
+
+
+extension WingError: Equatable, Hashable {}
+
+extension WingError: Foundation.LocalizedError {
+    public var errorDescription: String? {
+        String(reflecting: self)
+    }
+}
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum WingEscapeReason {
+    
+    case superMonitorSwitch
+    case panicChord
+    case hostTouch
+    case watchdogTimeout
+    case appBackgroundOrLock
+    case socketError
+    case remoteLeave
+    case manualDisconnect
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingEscapeReason: FfiConverterRustBuffer {
+    typealias SwiftType = WingEscapeReason
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingEscapeReason {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .superMonitorSwitch
+        
+        case 2: return .panicChord
+        
+        case 3: return .hostTouch
+        
+        case 4: return .watchdogTimeout
+        
+        case 5: return .appBackgroundOrLock
+        
+        case 6: return .socketError
+        
+        case 7: return .remoteLeave
+        
+        case 8: return .manualDisconnect
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: WingEscapeReason, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .superMonitorSwitch:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .panicChord:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .hostTouch:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .watchdogTimeout:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .appBackgroundOrLock:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .socketError:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .remoteLeave:
+            writeInt(&buf, Int32(7))
+        
+        
+        case .manualDisconnect:
+            writeInt(&buf, Int32(8))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingEscapeReason_lift(_ buf: RustBuffer) throws -> WingEscapeReason {
+    return try FfiConverterTypeWingEscapeReason.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingEscapeReason_lower(_ value: WingEscapeReason) -> RustBuffer {
+    return FfiConverterTypeWingEscapeReason.lower(value)
+}
+
+
+
+extension WingEscapeReason: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum WingMonitor {
+    
+    case host
+    case wing
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingMonitor: FfiConverterRustBuffer {
+    typealias SwiftType = WingMonitor
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingMonitor {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .host
+        
+        case 2: return .wing
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: WingMonitor, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .host:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .wing:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingMonitor_lift(_ buf: RustBuffer) throws -> WingMonitor {
+    return try FfiConverterTypeWingMonitor.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingMonitor_lower(_ value: WingMonitor) -> RustBuffer {
+    return FfiConverterTypeWingMonitor.lower(value)
+}
+
+
+
+extension WingMonitor: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum WingMsgType {
+    
+    case hello
+    case ping
+    case pong
+    case enter
+    case leave
+    case pointerRel
+    case pointerAbs
+    case button
+    case scroll
+    case key
+    case modifiers
+    case releaseAll
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingMsgType: FfiConverterRustBuffer {
+    typealias SwiftType = WingMsgType
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingMsgType {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .hello
+        
+        case 2: return .ping
+        
+        case 3: return .pong
+        
+        case 4: return .enter
+        
+        case 5: return .leave
+        
+        case 6: return .pointerRel
+        
+        case 7: return .pointerAbs
+        
+        case 8: return .button
+        
+        case 9: return .scroll
+        
+        case 10: return .key
+        
+        case 11: return .modifiers
+        
+        case 12: return .releaseAll
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: WingMsgType, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .hello:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .ping:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .pong:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .enter:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .leave:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .pointerRel:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .pointerAbs:
+            writeInt(&buf, Int32(7))
+        
+        
+        case .button:
+            writeInt(&buf, Int32(8))
+        
+        
+        case .scroll:
+            writeInt(&buf, Int32(9))
+        
+        
+        case .key:
+            writeInt(&buf, Int32(10))
+        
+        
+        case .modifiers:
+            writeInt(&buf, Int32(11))
+        
+        
+        case .releaseAll:
+            writeInt(&buf, Int32(12))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingMsgType_lift(_ buf: RustBuffer) throws -> WingMsgType {
+    return try FfiConverterTypeWingMsgType.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingMsgType_lower(_ value: WingMsgType) -> RustBuffer {
+    return FfiConverterTypeWingMsgType.lower(value)
+}
+
+
+
+extension WingMsgType: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum WingPanePayload {
+    
+    case web(url: String, scrollX: Double, scrollY: Double, title: String, desktopMode: Bool, shieldsEnabled: Bool
+    )
+    case terminal(mode: WingTerminalMode, host: String?, user: String?, port: UInt16?, attachCmd: String?, cwd: String?, ptyStreamId: String?, title: String
+    )
+    case note(title: String, path: String?, content: String
+    )
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingPanePayload: FfiConverterRustBuffer {
+    typealias SwiftType = WingPanePayload
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingPanePayload {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .web(url: try FfiConverterString.read(from: &buf), scrollX: try FfiConverterDouble.read(from: &buf), scrollY: try FfiConverterDouble.read(from: &buf), title: try FfiConverterString.read(from: &buf), desktopMode: try FfiConverterBool.read(from: &buf), shieldsEnabled: try FfiConverterBool.read(from: &buf)
+        )
+        
+        case 2: return .terminal(mode: try FfiConverterTypeWingTerminalMode.read(from: &buf), host: try FfiConverterOptionString.read(from: &buf), user: try FfiConverterOptionString.read(from: &buf), port: try FfiConverterOptionUInt16.read(from: &buf), attachCmd: try FfiConverterOptionString.read(from: &buf), cwd: try FfiConverterOptionString.read(from: &buf), ptyStreamId: try FfiConverterOptionString.read(from: &buf), title: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 3: return .note(title: try FfiConverterString.read(from: &buf), path: try FfiConverterOptionString.read(from: &buf), content: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: WingPanePayload, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .web(url,scrollX,scrollY,title,desktopMode,shieldsEnabled):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(url, into: &buf)
+            FfiConverterDouble.write(scrollX, into: &buf)
+            FfiConverterDouble.write(scrollY, into: &buf)
+            FfiConverterString.write(title, into: &buf)
+            FfiConverterBool.write(desktopMode, into: &buf)
+            FfiConverterBool.write(shieldsEnabled, into: &buf)
+            
+        
+        case let .terminal(mode,host,user,port,attachCmd,cwd,ptyStreamId,title):
+            writeInt(&buf, Int32(2))
+            FfiConverterTypeWingTerminalMode.write(mode, into: &buf)
+            FfiConverterOptionString.write(host, into: &buf)
+            FfiConverterOptionString.write(user, into: &buf)
+            FfiConverterOptionUInt16.write(port, into: &buf)
+            FfiConverterOptionString.write(attachCmd, into: &buf)
+            FfiConverterOptionString.write(cwd, into: &buf)
+            FfiConverterOptionString.write(ptyStreamId, into: &buf)
+            FfiConverterString.write(title, into: &buf)
+            
+        
+        case let .note(title,path,content):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(title, into: &buf)
+            FfiConverterOptionString.write(path, into: &buf)
+            FfiConverterString.write(content, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingPanePayload_lift(_ buf: RustBuffer) throws -> WingPanePayload {
+    return try FfiConverterTypeWingPanePayload.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingPanePayload_lower(_ value: WingPanePayload) -> RustBuffer {
+    return FfiConverterTypeWingPanePayload.lower(value)
+}
+
+
+
+extension WingPanePayload: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum WingPtyFrameKind {
+    
+    case stdin
+    case stdout
+    case resize
+    case close
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingPtyFrameKind: FfiConverterRustBuffer {
+    typealias SwiftType = WingPtyFrameKind
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingPtyFrameKind {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .stdin
+        
+        case 2: return .stdout
+        
+        case 3: return .resize
+        
+        case 4: return .close
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: WingPtyFrameKind, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .stdin:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .stdout:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .resize:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .close:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingPtyFrameKind_lift(_ buf: RustBuffer) throws -> WingPtyFrameKind {
+    return try FfiConverterTypeWingPtyFrameKind.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingPtyFrameKind_lower(_ value: WingPtyFrameKind) -> RustBuffer {
+    return FfiConverterTypeWingPtyFrameKind.lower(value)
+}
+
+
+
+extension WingPtyFrameKind: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum WingSessionState {
+    
+    case idle
+    case discovering
+    case pairing
+    case connected
+    case activeOnHost
+    case activeOnWing
+    case disconnected
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingSessionState: FfiConverterRustBuffer {
+    typealias SwiftType = WingSessionState
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingSessionState {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .idle
+        
+        case 2: return .discovering
+        
+        case 3: return .pairing
+        
+        case 4: return .connected
+        
+        case 5: return .activeOnHost
+        
+        case 6: return .activeOnWing
+        
+        case 7: return .disconnected
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: WingSessionState, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .idle:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .discovering:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .pairing:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .connected:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .activeOnHost:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .activeOnWing:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .disconnected:
+            writeInt(&buf, Int32(7))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingSessionState_lift(_ buf: RustBuffer) throws -> WingSessionState {
+    return try FfiConverterTypeWingSessionState.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingSessionState_lower(_ value: WingSessionState) -> RustBuffer {
+    return FfiConverterTypeWingSessionState.lower(value)
+}
+
+
+
+extension WingSessionState: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum WingTerminalMode {
+    
+    case sshAttach
+    case ptyProxy
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingTerminalMode: FfiConverterRustBuffer {
+    typealias SwiftType = WingTerminalMode
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingTerminalMode {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .sshAttach
+        
+        case 2: return .ptyProxy
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: WingTerminalMode, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .sshAttach:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .ptyProxy:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingTerminalMode_lift(_ buf: RustBuffer) throws -> WingTerminalMode {
+    return try FfiConverterTypeWingTerminalMode.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingTerminalMode_lower(_ value: WingTerminalMode) -> RustBuffer {
+    return FfiConverterTypeWingTerminalMode.lower(value)
+}
+
+
+
+extension WingTerminalMode: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum WingTransportKind {
+    
+    case usbTether
+    case localHotspot
+    case sharedLan
+    case tailscale
+    case other
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWingTransportKind: FfiConverterRustBuffer {
+    typealias SwiftType = WingTransportKind
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WingTransportKind {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .usbTether
+        
+        case 2: return .localHotspot
+        
+        case 3: return .sharedLan
+        
+        case 4: return .tailscale
+        
+        case 5: return .other
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: WingTransportKind, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .usbTether:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .localHotspot:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .sharedLan:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .tailscale:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .other:
+            writeInt(&buf, Int32(5))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingTransportKind_lift(_ buf: RustBuffer) throws -> WingTransportKind {
+    return try FfiConverterTypeWingTransportKind.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWingTransportKind_lower(_ value: WingTransportKind) -> RustBuffer {
+    return FfiConverterTypeWingTransportKind.lower(value)
+}
+
+
+
+extension WingTransportKind: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum WmCorner {
+    
+    case topLeft
+    case topRight
+    case bottomLeft
+    case bottomRight
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWmCorner: FfiConverterRustBuffer {
+    typealias SwiftType = WmCorner
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WmCorner {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .topLeft
+        
+        case 2: return .topRight
+        
+        case 3: return .bottomLeft
+        
+        case 4: return .bottomRight
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: WmCorner, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .topLeft:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .topRight:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .bottomLeft:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .bottomRight:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWmCorner_lift(_ buf: RustBuffer) throws -> WmCorner {
+    return try FfiConverterTypeWmCorner.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWmCorner_lower(_ value: WmCorner) -> RustBuffer {
+    return FfiConverterTypeWmCorner.lower(value)
+}
+
+
+
+extension WmCorner: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 public enum WmDirection {
     
     case left
@@ -5386,6 +9676,91 @@ public func FfiConverterTypeWmDirection_lower(_ value: WmDirection) -> RustBuffe
 
 
 extension WmDirection: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum WmDropZone {
+    
+    case swap
+    case splitLeft
+    case splitRight
+    case splitTop
+    case splitBottom
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWmDropZone: FfiConverterRustBuffer {
+    typealias SwiftType = WmDropZone
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WmDropZone {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .swap
+        
+        case 2: return .splitLeft
+        
+        case 3: return .splitRight
+        
+        case 4: return .splitTop
+        
+        case 5: return .splitBottom
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: WmDropZone, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .swap:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .splitLeft:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .splitRight:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .splitTop:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .splitBottom:
+            writeInt(&buf, Int32(5))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWmDropZone_lift(_ buf: RustBuffer) throws -> WmDropZone {
+    return try FfiConverterTypeWmDropZone.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWmDropZone_lower(_ value: WmDropZone) -> RustBuffer {
+    return FfiConverterTypeWmDropZone.lower(value)
+}
+
+
+
+extension WmDropZone: Equatable, Hashable {}
 
 
 
@@ -5465,9 +9840,9 @@ public enum ZstdError {
 
     
     
-    case Io(message: String
+    case Io(detail: String
     )
-    case Decode(message: String
+    case Decode(detail: String
     )
 }
 
@@ -5486,10 +9861,10 @@ public struct FfiConverterTypeZstdError: FfiConverterRustBuffer {
 
         
         case 1: return .Io(
-            message: try FfiConverterString.read(from: &buf)
+            detail: try FfiConverterString.read(from: &buf)
             )
         case 2: return .Decode(
-            message: try FfiConverterString.read(from: &buf)
+            detail: try FfiConverterString.read(from: &buf)
             )
 
          default: throw UniffiInternalError.unexpectedEnumCase
@@ -5503,14 +9878,14 @@ public struct FfiConverterTypeZstdError: FfiConverterRustBuffer {
 
         
         
-        case let .Io(message):
+        case let .Io(detail):
             writeInt(&buf, Int32(1))
-            FfiConverterString.write(message, into: &buf)
+            FfiConverterString.write(detail, into: &buf)
             
         
-        case let .Decode(message):
+        case let .Decode(detail):
             writeInt(&buf, Int32(2))
-            FfiConverterString.write(message, into: &buf)
+            FfiConverterString.write(detail, into: &buf)
             
         }
     }
@@ -5522,6 +9897,30 @@ extension ZstdError: Equatable, Hashable {}
 extension ZstdError: Foundation.LocalizedError {
     public var errorDescription: String? {
         String(reflecting: self)
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionUInt16: FfiConverterRustBuffer {
+    typealias SwiftType = UInt16?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterUInt16.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterUInt16.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
     }
 }
 
@@ -5544,6 +9943,30 @@ fileprivate struct FfiConverterOptionUInt32: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterUInt32.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionDouble: FfiConverterRustBuffer {
+    typealias SwiftType = Double?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterDouble.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterDouble.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -5600,6 +10023,54 @@ fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeWingReplayWindow: FfiConverterRustBuffer {
+    typealias SwiftType = WingReplayWindow?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeWingReplayWindow.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeWingReplayWindow.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeNormalizedSshHost: FfiConverterRustBuffer {
+    typealias SwiftType = NormalizedSshHost?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeNormalizedSshHost.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeNormalizedSshHost.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypePluginWebAppSpec: FfiConverterRustBuffer {
     typealias SwiftType = PluginWebAppSpec?
 
@@ -5648,6 +10119,78 @@ fileprivate struct FfiConverterOptionTypePluginWidgetSpec: FfiConverterRustBuffe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeWingEdgeCrossing: FfiConverterRustBuffer {
+    typealias SwiftType = WingEdgeCrossing?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeWingEdgeCrossing.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeWingEdgeCrossing.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeWingLanKeys: FfiConverterRustBuffer {
+    typealias SwiftType = WingLanKeys?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeWingLanKeys.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeWingLanKeys.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeWmDropPreview: FfiConverterRustBuffer {
+    typealias SwiftType = WmDropPreview?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeWmDropPreview.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeWmDropPreview.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeWmRect: FfiConverterRustBuffer {
     typealias SwiftType = WmRect?
 
@@ -5664,6 +10207,78 @@ fileprivate struct FfiConverterOptionTypeWmRect: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeWmRect.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeWingEdge: FfiConverterRustBuffer {
+    typealias SwiftType = WingEdge?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeWingEdge.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeWingEdge.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeWingEscapeReason: FfiConverterRustBuffer {
+    typealias SwiftType = WingEscapeReason?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeWingEscapeReason.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeWingEscapeReason.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeWmCorner: FfiConverterRustBuffer {
+    typealias SwiftType = WmCorner?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeWmCorner.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeWmCorner.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -5690,6 +10305,55 @@ fileprivate struct FfiConverterOptionSequenceString: FfiConverterRustBuffer {
         case 1: return try FfiConverterSequenceString.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionDictionaryStringString: FfiConverterRustBuffer {
+    typealias SwiftType = [String: String]?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterDictionaryStringString.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterDictionaryStringString.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceUInt16: FfiConverterRustBuffer {
+    typealias SwiftType = [UInt16]
+
+    public static func write(_ value: [UInt16], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterUInt16.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [UInt16] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [UInt16]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterUInt16.read(from: &buf))
+        }
+        return seq
     }
 }
 
@@ -5838,6 +10502,31 @@ fileprivate struct FfiConverterSequenceTypeLockShakeKeyframe: FfiConverterRustBu
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeLockShakeKeyframe.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeNormalizedSshHost: FfiConverterRustBuffer {
+    typealias SwiftType = [NormalizedSshHost]
+
+    public static func write(_ value: [NormalizedSshHost], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeNormalizedSshHost.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [NormalizedSshHost] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [NormalizedSshHost]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeNormalizedSshHost.read(from: &buf))
         }
         return seq
     }
@@ -6021,6 +10710,31 @@ fileprivate struct FfiConverterSequenceTypeSettingsTabSpec: FfiConverterRustBuff
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeSshHostSpec: FfiConverterRustBuffer {
+    typealias SwiftType = [SshHostSpec]
+
+    public static func write(_ value: [SshHostSpec], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeSshHostSpec.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [SshHostSpec] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [SshHostSpec]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeSshHostSpec.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeThemeSummary: FfiConverterRustBuffer {
     typealias SwiftType = [ThemeSummary]
 
@@ -6038,6 +10752,56 @@ fileprivate struct FfiConverterSequenceTypeThemeSummary: FfiConverterRustBuffer 
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeThemeSummary.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeWingInterfaceCandidate: FfiConverterRustBuffer {
+    typealias SwiftType = [WingInterfaceCandidate]
+
+    public static func write(_ value: [WingInterfaceCandidate], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeWingInterfaceCandidate.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [WingInterfaceCandidate] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [WingInterfaceCandidate]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeWingInterfaceCandidate.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeWmDividerInfo: FfiConverterRustBuffer {
+    typealias SwiftType = [WmDividerInfo]
+
+    public static func write(_ value: [WmDividerInfo], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeWmDividerInfo.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [WmDividerInfo] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [WmDividerInfo]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeWmDividerInfo.read(from: &buf))
         }
         return seq
     }
@@ -6115,6 +10879,32 @@ fileprivate struct FfiConverterSequenceTypeWmWorkspaceSnapshot: FfiConverterRust
             seq.append(try FfiConverterTypeWmWorkspaceSnapshot.read(from: &buf))
         }
         return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterDictionaryStringString: FfiConverterRustBuffer {
+    public static func write(_ value: [String: String], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for (key, value) in value {
+            FfiConverterString.write(key, into: &buf)
+            FfiConverterString.write(value, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [String: String] {
+        let len: Int32 = try readInt(&buf)
+        var dict = [String: String]()
+        dict.reserveCapacity(Int(len))
+        for _ in 0..<len {
+            let key = try FfiConverterString.read(from: &buf)
+            let value = try FfiConverterString.read(from: &buf)
+            dict[key] = value
+        }
+        return dict
     }
 }
 /**
@@ -6316,6 +11106,28 @@ public func installedPluginSlugsFromConfig(configJson: String)throws  -> [String
 })
 }
 /**
+ * Validates a bare-word command name against `^[A-Za-z0-9_.-]+$` (max 64 chars, no leading `-`).
+ */
+public func isValidRemoteCommandName(command: String) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_is_valid_remote_command_name(
+        FfiConverterString.lower(command),$0
+    )
+})
+}
+/**
+ * Losslessly merges a `# BEGIN/END OPAD MANAGED HOSTS` block into an existing `~/.ssh/config`,
+ * preserving all custom user stanzas outside the markers.
+ */
+public func mergeManagedSshConfig(existing: String, managed: String) -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_merge_managed_ssh_config(
+        FfiConverterString.lower(existing),
+        FfiConverterString.lower(managed),$0
+    )
+})
+}
+/**
  * Lossless merge into an existing `shell.json`, preserving all unknown top-level and nested
  * Omarchy 4.6 keys (`plugins`, `bar.layout`, `idle`, etc.). Starts a `version: 1` object if empty.
  */
@@ -6324,6 +11136,21 @@ public func mergeShellJson(existingJson: String, updates: ShellJsonSettings)thro
     uniffi_opad_core_fn_func_merge_shell_json(
         FfiConverterString.lower(existingJson),
         FfiConverterTypeShellJsonSettings.lower(updates),$0
+    )
+})
+}
+/**
+ * Derives deterministic, collision-free short lowercase SSH aliases for every valid saved host.
+ *
+ * Examples:
+ * - `"Workstation"` -> primary `"workstation"`
+ * - `"Dev Box"` -> primary `"devbox"`, secondary `"dev-box"`
+ * - Duplicate `"Dev Box"` -> `"devbox-2"`, `"dev-box-2"`
+ */
+public func normalizeHostAliases(hosts: [SshHostSpec]) -> [NormalizedSshHost] {
+    return try!  FfiConverterSequenceTypeNormalizedSshHost.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_normalize_host_aliases(
+        FfiConverterSequenceTypeSshHostSpec.lower(hosts),$0
     )
 })
 }
@@ -6380,6 +11207,16 @@ public func parseThemeSummary(slug: String, colorsToml: String)throws  -> ThemeS
 })
 }
 /**
+ * POSIX single-quote escaping (`'` -> `'\''`).
+ */
+public func posixShellQuote(arg: String) -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_posix_shell_quote(
+        FfiConverterString.lower(arg),$0
+    )
+})
+}
+/**
  * Pure, lossless remove helper: removes a plugin from `omarchy-pad.json` without clobbering
  * unrelated user settings, and indicates if a user theme directory should be removed.
  */
@@ -6391,6 +11228,56 @@ public func removePluginFromConfig(configJson: String, slug: String, kind: Plugi
         FfiConverterTypePluginKind.lower(kind),
         FfiConverterOptionString.lower(widgetName),
         FfiConverterOptionString.lower(webAppName),$0
+    )
+})
+}
+/**
+ * Renders the POSIX/bash shell profile (`/etc/profile.d/opad-hosts.sh` on iPad TinyEMU,
+ * `$HOME/.opad-hosts.sh` on Android proot) providing:
+ * - `OPAD_DEFAULT_HOST`
+ * - `hosts` (and `alias ssh-help=hosts`) with `--plain` tabular view & interactive TTY picker
+ * - `run-on [alias] <cmd> [args...]`
+ * - Dynamic bare-word shell functions for every configured remote command + `~/.config/opad/remote-commands`
+ */
+public func renderHostsShellProfile(hosts: [SshHostSpec], remoteCommands: [String]) -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_render_hosts_shell_profile(
+        FfiConverterSequenceTypeSshHostSpec.lower(hosts),
+        FfiConverterSequenceString.lower(remoteCommands),$0
+    )
+})
+}
+/**
+ * Renders the non-secret managed `# BEGIN/END OPAD MANAGED HOSTS` block for `~/.ssh/config`.
+ * Strictly rejects newlines or control characters in any host field to prevent SSH config injection.
+ */
+public func renderManagedSshConfig(hosts: [SshHostSpec])throws  -> String {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeSshHostError.lift) {
+    uniffi_opad_core_fn_func_render_managed_ssh_config(
+        FfiConverterSequenceTypeSshHostSpec.lower(hosts),$0
+    )
+})
+}
+/**
+ * Returns the host explicitly marked `is_default == true`, else falls back to the first saved host.
+ */
+public func resolveDefaultHost(hosts: [SshHostSpec]) -> NormalizedSshHost? {
+    return try!  FfiConverterOptionTypeNormalizedSshHost.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_resolve_default_host(
+        FfiConverterSequenceTypeSshHostSpec.lower(hosts),$0
+    )
+})
+}
+/**
+ * Resolves a bare-word remote TUI command `<command> [alias] [args...]` to its target host
+ * and POSIX-safe `ssh -t` invocation.
+ */
+public func resolveRemoteCommand(command: String, args: [String], hosts: [SshHostSpec])throws  -> RemoteCommandResolution {
+    return try  FfiConverterTypeRemoteCommandResolution.lift(try rustCallWithError(FfiConverterTypeSshHostError.lift) {
+    uniffi_opad_core_fn_func_resolve_remote_command(
+        FfiConverterString.lower(command),
+        FfiConverterSequenceString.lower(args),
+        FfiConverterSequenceTypeSshHostSpec.lower(hosts),$0
     )
 })
 }
@@ -6561,6 +11448,271 @@ public func validatePluginSlug(slug: String)throws  -> String {
     )
 })
 }
+public func wingBase64Decode(raw: String)throws  -> Data {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeWingError.lift) {
+    uniffi_opad_core_fn_func_wing_base64_decode(
+        FfiConverterString.lower(raw),$0
+    )
+})
+}
+public func wingBase64Encode(data: Data) -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_base64_encode(
+        FfiConverterData.lower(data),$0
+    )
+})
+}
+/**
+ * Instant 0 ms-friction edge-crossing check from Host (Monitor 1) into Wing (Monitor 2).
+ * Zero dwell, zero resistance barrier.
+ */
+public func wingCheckEdgeCrossing(layout: WingDeskLayout, hostX: Double, hostY: Double, dx: Double, dy: Double) -> WingEdgeCrossing? {
+    return try!  FfiConverterOptionTypeWingEdgeCrossing.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_check_edge_crossing(
+        FfiConverterTypeWingDeskLayout.lower(layout),
+        FfiConverterDouble.lower(hostX),
+        FfiConverterDouble.lower(hostY),
+        FfiConverterDouble.lower(dx),
+        FfiConverterDouble.lower(dy),$0
+    )
+})
+}
+/**
+ * Evaluates whether a peer connecting on `(transport, peer_ip)` qualifies for zero-ceremony
+ * auto-pairing (no QR scan or 6-digit PIN required):
+ * - Physical USB-C tether (`UsbTether` or Android RNDIS `192.168.42.*`)
+ * - WireGuard-authenticated Tailscale CGNAT (`100.64.0.0/10`, verified strictly from peer IP)
+ * - Previously paired peer on any transport (`already_paired == true`)
+ * Never trusts an untrusted LAN/Hotspot first-time peer even if it claims `Tailscale`.
+ */
+public func wingClassifyAutoTrust(transport: WingTransportKind, peerIp: String, alreadyPaired: Bool) -> WingAutoTrustPolicy {
+    return try!  FfiConverterTypeWingAutoTrustPolicy.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_classify_auto_trust(
+        FfiConverterTypeWingTransportKind.lower(transport),
+        FfiConverterString.lower(peerIp),
+        FfiConverterBool.lower(alreadyPaired),$0
+    )
+})
+}
+public func wingClassifyInterface(ifaceName: String, ip: String) -> WingTransportKind {
+    return try!  FfiConverterTypeWingTransportKind.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_classify_interface(
+        FfiConverterString.lower(ifaceName),
+        FfiConverterString.lower(ip),$0
+    )
+})
+}
+public func wingDecodeControlJson(raw: String)throws  -> WingControlEnvelope {
+    return try  FfiConverterTypeWingControlEnvelope.lift(try rustCallWithError(FfiConverterTypeWingError.lift) {
+    uniffi_opad_core_fn_func_wing_decode_control_json(
+        FfiConverterString.lower(raw),$0
+    )
+})
+}
+public func wingDecodeDiscoveryBeacon(raw: Data)throws  -> WingDiscoveryBeacon {
+    return try  FfiConverterTypeWingDiscoveryBeacon.lift(try rustCallWithError(FfiConverterTypeWingError.lift) {
+    uniffi_opad_core_fn_func_wing_decode_discovery_beacon(
+        FfiConverterData.lower(raw),$0
+    )
+})
+}
+public func wingDecodePacket(raw: Data, lanKeys: WingLanKeys?, requireEncrypted: Bool, replayWindow: WingReplayWindow?)throws  -> WingDecodedPacket {
+    return try  FfiConverterTypeWingDecodedPacket.lift(try rustCallWithError(FfiConverterTypeWingError.lift) {
+    uniffi_opad_core_fn_func_wing_decode_packet(
+        FfiConverterData.lower(raw),
+        FfiConverterOptionTypeWingLanKeys.lower(lanKeys),
+        FfiConverterBool.lower(requireEncrypted),
+        FfiConverterOptionTypeWingReplayWindow.lower(replayWindow),$0
+    )
+})
+}
+public func wingDecodePairingUri(uri: String)throws  -> WingPairingPayload {
+    return try  FfiConverterTypeWingPairingPayload.lift(try rustCallWithError(FfiConverterTypeWingError.lift) {
+    uniffi_opad_core_fn_func_wing_decode_pairing_uri(
+        FfiConverterString.lower(uri),$0
+    )
+})
+}
+public func wingDefaultReleaseChord() -> [UInt16] {
+    return try!  FfiConverterSequenceUInt16.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_default_release_chord($0
+    )
+})
+}
+/**
+ * Derives separate 32-byte encryption and MAC keys using the exact Open Garden HKDF-SHA256 construction.
+ */
+public func wingDeriveLanKeys(secret: String)throws  -> WingLanKeys {
+    return try  FfiConverterTypeWingLanKeys.lift(try rustCallWithError(FfiConverterTypeWingError.lift) {
+    uniffi_opad_core_fn_func_wing_derive_lan_keys(
+        FfiConverterString.lower(secret),$0
+    )
+})
+}
+public func wingEncodeControlJson(envelope: WingControlEnvelope)throws  -> String {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWingError.lift) {
+    uniffi_opad_core_fn_func_wing_encode_control_json(
+        FfiConverterTypeWingControlEnvelope.lower(envelope),$0
+    )
+})
+}
+public func wingEncodeDiscoveryBeacon(beacon: WingDiscoveryBeacon)throws  -> Data {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeWingError.lift) {
+    uniffi_opad_core_fn_func_wing_encode_discovery_beacon(
+        FfiConverterTypeWingDiscoveryBeacon.lower(beacon),$0
+    )
+})
+}
+public func wingEncodePacket(event: WingControlEvent, lanKeys: WingLanKeys?, epoch: UInt32)throws  -> Data {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeWingError.lift) {
+    uniffi_opad_core_fn_func_wing_encode_packet(
+        FfiConverterTypeWingControlEvent.lower(event),
+        FfiConverterOptionTypeWingLanKeys.lower(lanKeys),
+        FfiConverterUInt32.lower(epoch),$0
+    )
+})
+}
+public func wingEncodePairingUri(payload: WingPairingPayload)throws  -> String {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeWingError.lift) {
+    uniffi_opad_core_fn_func_wing_encode_pairing_uri(
+        FfiConverterTypeWingPairingPayload.lower(payload),$0
+    )
+})
+}
+public func wingEvdevButtonCode(name: String) -> UInt16? {
+    return try!  FfiConverterOptionUInt16.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_evdev_button_code(
+        FfiConverterString.lower(name),$0
+    )
+})
+}
+public func wingEvdevFromName(name: String) -> UInt16? {
+    return try!  FfiConverterOptionUInt16.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_evdev_from_name(
+        FfiConverterString.lower(name),$0
+    )
+})
+}
+public func wingEvdevToMacKeycode(keycode: UInt16) -> UInt16? {
+    return try!  FfiConverterOptionUInt16.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_evdev_to_mac_keycode(
+        FfiConverterUInt16.lower(keycode),$0
+    )
+})
+}
+public func wingEvdevToName(keycode: UInt16) -> String? {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_evdev_to_name(
+        FfiConverterUInt16.lower(keycode),$0
+    )
+})
+}
+/**
+ * Returns true when the emergency recall chord (`Ctrl+Alt+Shift+Esc`, left or right modifiers) is held.
+ */
+public func wingIsReleaseChordPressed(pressedEvdevCodes: [UInt16]) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_is_release_chord_pressed(
+        FfiConverterSequenceUInt16.lower(pressedEvdevCodes),$0
+    )
+})
+}
+public func wingIsTailscaleIpv4(ip: String) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_is_tailscale_ipv4(
+        FfiConverterString.lower(ip),$0
+    )
+})
+}
+public func wingMacToEvdevKeycode(macKeycode: UInt16) -> UInt16? {
+    return try!  FfiConverterOptionUInt16.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_mac_to_evdev_keycode(
+        FfiConverterUInt16.lower(macKeycode),$0
+    )
+})
+}
+public func wingOppositeEdge(edge: WingEdge) -> WingEdge {
+    return try!  FfiConverterTypeWingEdge.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_opposite_edge(
+        FfiConverterTypeWingEdge.lower(edge),$0
+    )
+})
+}
+public func wingPairingConfirmCode(secret: String) -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_pairing_confirm_code(
+        FfiConverterString.lower(secret),$0
+    )
+})
+}
+public func wingProtocolDefaults() -> WingProtocolDefaults {
+    return try!  FfiConverterTypeWingProtocolDefaults.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_protocol_defaults($0
+    )
+})
+}
+/**
+ * Filters loopback/invalid IPs, deduplicates, and ranks target peer addresses in
+ * LAN-first connection order: USB-C > Hotspot > LAN > Tailscale (100.64.0.0/10) > Other.
+ */
+public func wingRankConnectAddresses(ips: [String]) -> [String] {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_rank_connect_addresses(
+        FfiConverterSequenceString.lower(ips),$0
+    )
+})
+}
+public func wingRankInterfaces(candidates: [WingInterfaceCandidate]) -> [WingInterfaceCandidate] {
+    return try!  FfiConverterSequenceTypeWingInterfaceCandidate.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_rank_interfaces(
+        FfiConverterSequenceTypeWingInterfaceCandidate.lower(candidates),$0
+    )
+})
+}
+/**
+ * Normalizes a raw linear pointer delta `(dx, dy)` by `(wing_scale / host_scale)`
+ * and applies a smooth, strictly monotonic velocity curve (precise sub-linear tracking
+ * at low speeds, brisk bounded acceleration on fast flicks). Always finite and jump-free.
+ */
+public func wingScalePointerDelta(dx: Double, dy: Double, hostScale: Double, wingScale: Double, dtMs: Double) -> WingCursorPoint {
+    return try!  FfiConverterTypeWingCursorPoint.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_scale_pointer_delta(
+        FfiConverterDouble.lower(dx),
+        FfiConverterDouble.lower(dy),
+        FfiConverterDouble.lower(hostScale),
+        FfiConverterDouble.lower(wingScale),
+        FfiConverterDouble.lower(dtMs),$0
+    )
+})
+}
+public func wingSha256Hex(data: Data) -> String {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_sha256_hex(
+        FfiConverterData.lower(data),$0
+    )
+})
+}
+public func wingShouldAutoPair(transport: WingTransportKind, peerIp: String, alreadyPaired: Bool) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_should_auto_pair(
+        FfiConverterTypeWingTransportKind.lower(transport),
+        FfiConverterString.lower(peerIp),
+        FfiConverterBool.lower(alreadyPaired),$0
+    )
+})
+}
+/**
+ * Returns true when the UDP heartbeat watchdog has elapsed (default 400 ms).
+ */
+public func wingShouldAutoRelease(nowMs: UInt64, lastPongMs: UInt64, timeoutMs: UInt64) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_opad_core_fn_func_wing_should_auto_release(
+        FfiConverterUInt64.lower(nowMs),
+        FfiConverterUInt64.lower(lastPongMs),
+        FfiConverterUInt64.lower(timeoutMs),$0
+    )
+})
+}
 
 private enum InitializationResult {
     case ok
@@ -6637,7 +11789,16 @@ private var initializationResult: InitializationResult = {
     if (uniffi_opad_core_checksum_func_installed_plugin_slugs_from_config() != 39741) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_opad_core_checksum_func_is_valid_remote_command_name() != 9158) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_merge_managed_ssh_config() != 41699) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_opad_core_checksum_func_merge_shell_json() != 13209) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_normalize_host_aliases() != 23083) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_opad_core_checksum_func_parse_plugin_catalog() != 59244) {
@@ -6655,7 +11816,22 @@ private var initializationResult: InitializationResult = {
     if (uniffi_opad_core_checksum_func_parse_theme_summary() != 25311) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_opad_core_checksum_func_posix_shell_quote() != 46690) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_opad_core_checksum_func_remove_plugin_from_config() != 61264) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_render_hosts_shell_profile() != 56173) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_render_managed_ssh_config() != 60657) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_resolve_default_host() != 14640) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_resolve_remote_command() != 366) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_opad_core_checksum_func_sort_theme_catalog() != 12562) {
@@ -6706,16 +11882,181 @@ private var initializationResult: InitializationResult = {
     if (uniffi_opad_core_checksum_func_validate_plugin_slug() != 55066) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_opad_core_checksum_func_wing_base64_decode() != 2008) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_base64_encode() != 25509) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_check_edge_crossing() != 41353) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_classify_auto_trust() != 20187) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_classify_interface() != 2866) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_decode_control_json() != 37037) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_decode_discovery_beacon() != 31501) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_decode_packet() != 50291) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_decode_pairing_uri() != 17692) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_default_release_chord() != 61350) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_derive_lan_keys() != 53415) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_encode_control_json() != 32885) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_encode_discovery_beacon() != 9694) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_encode_packet() != 26320) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_encode_pairing_uri() != 29911) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_evdev_button_code() != 26695) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_evdev_from_name() != 31852) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_evdev_to_mac_keycode() != 25088) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_evdev_to_name() != 38220) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_is_release_chord_pressed() != 42411) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_is_tailscale_ipv4() != 13566) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_mac_to_evdev_keycode() != 20085) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_opposite_edge() != 34110) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_pairing_confirm_code() != 55915) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_protocol_defaults() != 14760) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_rank_connect_addresses() != 18255) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_rank_interfaces() != 34055) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_scale_pointer_delta() != 50542) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_sha256_hex() != 30160) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_should_auto_pair() != 26671) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_func_wing_should_auto_release() != 11015) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingcursortracker_current_normalized_position() != 16676) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingcursortracker_current_position() != 56898) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingcursortracker_enter_wing() != 41222) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingcursortracker_set_normalized_position() != 51234) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingcursortracker_step_remote_cursor() != 22577) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingcursortracker_step_remote_cursor_normalized() != 42843) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingcursortracker_update_layout() != 14223) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingreplaywindow_check_and_record() != 46831) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingreplaywindow_reset() != 22515) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingsessionfsm_active_monitor() != 3279) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingsessionfsm_begin_pairing() != 39912) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingsessionfsm_on_connected() != 27663) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingsessionfsm_on_disconnected() != 12672) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingsessionfsm_on_enter_wing() != 62718) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingsessionfsm_on_escape() != 48540) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingsessionfsm_on_pong() != 11084) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingsessionfsm_on_watchdog_tick() != 1604) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingsessionfsm_start_discovery() != 26359) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wingsessionfsm_state() != 6854) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_opad_core_checksum_method_wmengine_active_workspace() != 18117) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_begin_corner_resize() != 43268) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_close_all_tiles() != 26843) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_opad_core_checksum_method_wmengine_close_focused() != 15158) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_opad_core_checksum_method_wmengine_close_tile() != 44587) {
+    if (uniffi_opad_core_checksum_method_wmengine_close_tile() != 8160) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_commit_tile_drop() != 19884) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_cycle_focus() != 21411) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_opad_core_checksum_method_wmengine_cycle_layout() != 36766) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_end_corner_resize() != 6302) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_opad_core_checksum_method_wmengine_focus_direction() != 48076) {
@@ -6727,13 +12068,28 @@ private var initializationResult: InitializationResult = {
     if (uniffi_opad_core_checksum_method_wmengine_layout_placements() != 337) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_opad_core_checksum_method_wmengine_move_direction_structural() != 27116) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_opad_core_checksum_method_wmengine_move_floating() != 49664) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_opad_core_checksum_method_wmengine_move_focused_to_workspace() != 64997) {
+    if (uniffi_opad_core_checksum_method_wmengine_move_focused_to_scratchpad() != 40847) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_move_focused_to_workspace() != 28014) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_opad_core_checksum_method_wmengine_open_tile() != 32791) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_preview_tile_drop() != 58133) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_previous_workspace() != 50429) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_reorder_scrolling_tile() != 60619) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_opad_core_checksum_method_wmengine_resize_floating() != 47502) {
@@ -6742,10 +12098,31 @@ private var initializationResult: InitializationResult = {
     if (uniffi_opad_core_checksum_method_wmengine_resize_focused() != 11622) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_opad_core_checksum_method_wmengine_resize_focused_pixels() != 8223) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_restore_focused_width() != 16245) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_opad_core_checksum_method_wmengine_restore_minimized() != 21174) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_opad_core_checksum_method_wmengine_save_focused_width() != 39151) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_scratchpad_count() != 27124) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_scratchpad_visible() != 16288) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_set_divider_ratio() != 9008) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_opad_core_checksum_method_wmengine_set_layout() != 60620) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_set_tile_gap() != 41834) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_opad_core_checksum_method_wmengine_snapshot() != 38281) {
@@ -6754,13 +12131,28 @@ private var initializationResult: InitializationResult = {
     if (uniffi_opad_core_checksum_method_wmengine_swap_direction() != 55158) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_opad_core_checksum_method_wmengine_switch_to_former_workspace() != 6549) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_opad_core_checksum_method_wmengine_switch_workspace() != 17480) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_switch_workspace_relative() != 14225) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_tiled_dividers() != 22811) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_opad_core_checksum_method_wmengine_toggle_fullscreen() != 57591) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_opad_core_checksum_method_wmengine_toggle_minimize() != 43942) {
+    if (uniffi_opad_core_checksum_method_wmengine_toggle_gaps_disabled() != 54639) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_toggle_maximized() != 35491) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_toggle_minimize() != 31675) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_opad_core_checksum_method_wmengine_toggle_monocle() != 34711) {
@@ -6769,7 +12161,13 @@ private var initializationResult: InitializationResult = {
     if (uniffi_opad_core_checksum_method_wmengine_toggle_pin() != 1617) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_opad_core_checksum_method_wmengine_toggle_popout() != 54647) {
+    if (uniffi_opad_core_checksum_method_wmengine_toggle_popout() != 42003) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_toggle_scratchpad() != 19195) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_method_wmengine_toggle_single_square_aspect() != 39158) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_opad_core_checksum_method_wmengine_toggle_split() != 403) {
@@ -6778,7 +12176,19 @@ private var initializationResult: InitializationResult = {
     if (uniffi_opad_core_checksum_method_wmengine_unminimize_last() != 3211) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_opad_core_checksum_method_wmengine_update_corner_resize() != 18298) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_opad_core_checksum_method_wmengine_workspace_preview_input() != 39673) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_constructor_wingcursortracker_new() != 5909) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_constructor_wingreplaywindow_new() != 38379) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_opad_core_checksum_constructor_wingsessionfsm_new() != 8802) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_opad_core_checksum_constructor_wmengine_new() != 47950) {

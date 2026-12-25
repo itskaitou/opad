@@ -17,6 +17,9 @@ interface ControlApiDelegate {
     fun openModal(name: String): Boolean
     fun sendTextToTerminal(text: String): Boolean
     fun recentLogJson(): String
+    fun wingStatusJson(): String = "{\"ok\":true,\"role\":\"wing\",\"connected\":false,\"state\":\"idle\"}"
+    fun wingConnectPeerJson(body: String): String = "{\"ok\":false,\"error\":\"wing controller unavailable\"}"
+    fun wingDisconnectJson(): String = "{\"ok\":true,\"disconnected\":true}"
 }
 
 /**
@@ -134,6 +137,19 @@ class ControlApiServer(
                 delegate.sendTextToTerminal(text)
                 onLog("POST /keys (${text.length} chars)")
                 RawHttpResponse.jsonOk("sent")
+            }
+            m == "GET" && req.path == "/v1/wing/status" -> {
+                RawHttpResponse(200, "application/json; charset=utf-8", delegate.wingStatusJson())
+            }
+            m == "POST" && req.path == "/v1/wing/connect-peer" -> {
+                val json = delegate.wingConnectPeerJson(req.body)
+                val status = if (json.contains("\"ok\":false")) 400 else 200
+                onLog("POST /v1/wing/connect-peer -> $status")
+                RawHttpResponse(status, "application/json; charset=utf-8", json)
+            }
+            m == "POST" && req.path == "/v1/wing/disconnect" -> {
+                onLog("POST /v1/wing/disconnect")
+                RawHttpResponse(200, "application/json; charset=utf-8", delegate.wingDisconnectJson())
             }
             else -> RawHttpResponse.jsonError(404, "unknown route ${req.path}")
         }

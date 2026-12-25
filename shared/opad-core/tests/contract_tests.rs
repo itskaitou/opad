@@ -198,10 +198,10 @@ fn contract_close_tile_by_id_across_any_workspace() {
 #[test]
 fn contract_rejects_out_of_range_workspace_switch() {
     let wm = WmEngine::new();
-    assert!(wm.switch_workspace(8));
-    assert_eq!(wm.active_workspace(), 8);
-    assert!(!wm.switch_workspace(9));
-    assert_eq!(wm.active_workspace(), 8);
+    assert!(wm.switch_workspace(9));
+    assert_eq!(wm.active_workspace(), 9);
+    assert!(!wm.switch_workspace(10));
+    assert_eq!(wm.active_workspace(), 9);
 }
 
 #[test]

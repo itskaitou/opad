@@ -1,0 +1,32 @@
+# Midnight Pistachio — Omarchy Dark Theme
+mode = "dark"
+
+accent = "#B8E6C1"
+selection = "#2A4536"
+muted = "#82968A"
+
+background = "#111815"
+dark_background = "#0D1310"
+darker_background = "#090E0C"
+lighter_background = "#1C2822"
+
+foreground = "#EFECE3"
+dark_foreground = "#82968A"
+light_foreground = "#C6CCBE"
+bright_foreground = "#FBF8EF"
+
+red = "#EC8A7C"
+yellow = "#E8CB85"
+orange = "#EBA56E"
+green = "#A3D9A5"
+cyan = "#8AD4BE"
+blue = "#93BEDA"
+magenta = "#D9A8CB"
+brown = "#9A7654"
+
+bright_red = "#F5AEA3"
+bright_yellow = "#F3E0AE"
+bright_green = "#CBE4CE"
+bright_cyan = "#B5E6D6"
+bright_blue = "#BAD7EA"
+bright_magenta = "#E8C8DF"

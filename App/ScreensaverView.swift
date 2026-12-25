@@ -6,10 +6,14 @@ import UIKit
     @Published private(set) var isActive = false
     /// When the saver came on: the reveal effect plays from here.
     @Published private(set) var activatedAt: Date?
+    private(set) var activeSeed: UInt64 = 0
+    private(set) var activeEffect: ScreensaverEffect = .beams
+    private(set) var activeStartedAtMs: UInt64 = 0
     private var model: ScreensaverState
     var state: ScreensaverState { model }
     var isSuppressed: (() -> Bool)?
     var onWake: (() -> Void)?
+    var onStateChange: ((_ active: Bool, _ effect: ScreensaverEffect, _ seed: UInt64, _ startedAtMs: UInt64) -> Void)?
     private var ticker: Task<Void, Never>?
     private let defaults: UserDefaults
 
@@ -104,7 +108,20 @@ import UIKit
             // Batch B r5 P2: so are a selection's grabber dots; they come back when the saver goes.
             if isActive { EditMenus.dismissAll(); EditMenus.hideSelections(for: .saver) } else { EditMenus.restoreSelections(for: .saver) }
             WaybarPower.shared.covered(.saver, isActive)
-            activatedAt = model.isActive ? Date() : nil
+            let now = Date()
+            let nowMs = UInt64(max(0.0, now.timeIntervalSince1970 * 1000.0))
+            if model.isActive {
+                activatedAt = now
+                let seed = UInt64(bitPattern: Int64(now.timeIntervalSinceReferenceDate * 1000))
+                let effect = ScreensaverTimeline.bag(0, seed: seed).first ?? .beams
+                activeSeed = seed
+                activeEffect = effect
+                activeStartedAtMs = nowMs
+                onStateChange?(true, effect, seed, nowMs)
+            } else {
+                activatedAt = nil
+                onStateChange?(false, activeEffect, activeSeed, nowMs)
+            }
         }
     }
 }

@@ -84,38 +84,85 @@ enum AppIconImages {
     }
 }
 
-/// Draws an `AppIcon` in a `size` box: the upstream PNG in full colour (no template tint, as upstream), a Nerd Font
-/// glyph in the current foreground, or a square initial-letter tile.
+private struct OmarchyIconPaletteKey: EnvironmentKey {
+    static let defaultValue: OmarchyIconPalette? = nil
+}
+
+private struct OmarchyIconSetKey: EnvironmentKey {
+    static let defaultValue: OmarchyIconSet = .papercraft
+}
+
+extension EnvironmentValues {
+    var omarchyIconPalette: OmarchyIconPalette? {
+        get { self[OmarchyIconPaletteKey.self] }
+        set { self[OmarchyIconPaletteKey.self] = newValue }
+    }
+
+    var omarchyIconSet: OmarchyIconSet {
+        get { self[OmarchyIconSetKey.self] }
+        set { self[OmarchyIconSetKey.self] = newValue }
+    }
+}
+
+/// Draws an `AppIcon` in a `size` box: Omarchy 4.6 theme-colored Papercraft/Arcade SVG when enabled,
+/// else the classic upstream PNG in full colour, a Nerd Font glyph in the current foreground, or a
+/// square initial-letter tile.
 struct AppIconView: View {
     let icon: AppIcon
     let size: CGFloat
     var ink: UIColor = .black
-    /// Draws a monogram in the theme's own colours (a quiet accent tile) instead of a solid foreground block.
+    /// Draws a monogram in the theme's own colours (a quiet accent tile) instead of a solid foreground block,
+    /// and supplies the theme's `OmarchyIconPalette` when rendered outside `ShellView` (e.g. tests).
     var themed: Theme? = nil
+    /// Optional app display name for matching custom web/GUI apps against all 182 Omarchy 4.6 icons.
+    var appName: String? = nil
+    /// False for non-app shell chrome (menu categories, notifications) so only app icons use Papercraft/Arcade.
+    var isAppIcon: Bool = true
     @Environment(\.displayScale) private var scale
+    @Environment(\.omarchyIconPalette) private var envIconPalette
+    @Environment(\.omarchyIconSet) private var envIconSet
     /// Each side's share of the box an image icon leaves clear: its ink's long side is 84% of the box, beside glyphs'
     /// and monograms' 80% (a filled colour tile reads a touch smaller than an outline of the same size).
     static let imageInset: CGFloat = 0.08
     /// The long side of an image icon's ink in a `size` box.
     static func imageInk(_ size: CGFloat) -> CGFloat { size * (1 - imageInset * 2) }
 
+    private var activeIconPalette: OmarchyIconPalette? { themed?.iconPalette ?? envIconPalette }
+
+    private var themedImage: UIImage? {
+        guard isAppIcon, envIconSet != .original, let pal = activeIconPalette,
+              let tpl = OmarchyIconCatalog.templateName(for: icon, appName: appName, isAppIcon: isAppIcon, set: envIconSet) else {
+            return nil
+        }
+        return OmarchyThemedIcons.image(name: tpl, set: envIconSet, palette: pal, side: AppIconView.imageInk(size), scale: scale)
+    }
+
     var body: some View {
         Group {
-            switch icon {
-            case .image(let name):
-                picture(name, revision: 0)
-            case .file(let path, let revision):
-                UserIconPicture(path: path, revision: revision, side: AppIconView.imageInk(size), scale: scale, size: size, ink: ink)
-            case .glyph(let glyph):
-                if let shape = GlyphInkShape(glyph) {
-                    // Nerd Font icons ink past their advance width and sit off-centre in the line box, so the outline
-                    // itself is drawn: measured ink fitted and centred, never clipped.
-                    shape.fill(.foreground).frame(width: size * 0.8, height: size * 0.8)
-                } else {
-                    NerdIcon(glyph, size: size)
+            if let svgImage = themedImage {
+                Image(uiImage: svgImage)
+                    .resizable()
+                    .interpolation(envIconSet == .arcade ? .none : .high)
+                    .antialiased(envIconSet != .arcade)
+                    .scaledToFit()
+                    .frame(width: AppIconView.imageInk(size), height: AppIconView.imageInk(size))
+            } else {
+                switch icon {
+                case .image(let name):
+                    picture(name, revision: 0)
+                case .file(let path, let revision):
+                    UserIconPicture(path: path, revision: revision, side: AppIconView.imageInk(size), scale: scale, size: size, ink: ink)
+                case .glyph(let glyph):
+                    if let shape = GlyphInkShape(glyph) {
+                        // Nerd Font icons ink past their advance width and sit off-centre in the line box, so the outline
+                        // itself is drawn: measured ink fitted and centred, never clipped.
+                        shape.fill(.foreground).frame(width: size * 0.8, height: size * 0.8)
+                    } else {
+                        NerdIcon(glyph, size: size)
+                    }
+                case .monogram(let letter):
+                    MonogramTile(letter: letter, size: size, ink: ink, themed: themed)
                 }
-            case .monogram(let letter):
-                MonogramTile(letter: letter, size: size, ink: ink, themed: themed)
             }
         }
         .frame(width: size, height: size)

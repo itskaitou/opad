@@ -4,6 +4,7 @@ import PencilKit
 
 struct TileView: View {
     @ObservedObject var wm: WindowManager
+    @ObservedObject private var wingState: WingShellState
     let tile: Tile
     let focused: Bool
     var contentOpacity: Double = 1
@@ -11,6 +12,18 @@ struct TileView: View {
     /// R22g N-P0: the tile is on screen (its placement is visible); a hidden or off-screen terminal stops drawing Metal.
     var shown = true
     var zOrder: Double = 0
+    private var monitorDimmed: Bool { wingState.monitorDimmed }
+
+    init(wm: WindowManager, tile: Tile, focused: Bool, contentOpacity: Double = 1, header: Bool, shown: Bool = true, zOrder: Double = 0) {
+        self.wm = wm
+        _wingState = ObservedObject(wrappedValue: wm.wingHost.shellState)
+        self.tile = tile
+        self.focused = focused
+        self.contentOpacity = contentOpacity
+        self.header = header
+        self.shown = shown
+        self.zOrder = zOrder
+    }
     @StateObject private var surfaces = TileSurfaces()
     @State private var urlText = ""
     @State private var consoleOpen = false
@@ -41,9 +54,9 @@ struct TileView: View {
     private var current: Bool { wm.currentTile?.id == tile.id }
     /// Opt+F on the focused window: no border, no corner radius, so nothing of the chrome shows against the display corners.
     private var trueFullscreen: Bool { wm.desk.current.isFullscreen && current && wm.desk.scratchpad?.visible != true }
-    /// Real Omarchy: a regular browser keeps its address bar; a pinned web app is chromeless (`chromium --app`) and only
-    /// shows the bar while Cmd+L is editing.
-    private var permanentBar: Bool { tile.kind == .web && tile.webApp != true }
+    /// Real Omarchy: a regular browser keeps its address bar while tiled, but true fullscreen (`Opt+F`) and pinned
+    /// web apps (`chromium --app`) stay 100% chromeless and only show the bar while Cmd+L is editing.
+    private var permanentBar: Bool { tile.kind == .web && tile.webApp != true && !trueFullscreen }
     /// The title bar carries Back/Forward/Address only for chromeless web apps; a regular browser's own bar has them.
     static func headerShowsNavigation(kind: TileKind, permanentBar: Bool) -> Bool { kind == .web && !permanentBar }
     private var label: String {
@@ -65,7 +78,7 @@ struct TileView: View {
     }
     var body: some View {
         VStack(spacing: 0) {
-            if header { titleBar }
+            if header { TileHeaderObserverView(contextStore: wm.tileContextStore) { titleBar } }
             switch tile.kind {
             case .terminal: TerminalTile(wm:wm,tile:tile,shown:shown)
             case .web:
@@ -78,7 +91,7 @@ struct TileView: View {
                             .padding(.horizontal, trueFullscreen ? 0 : ShellGeometry.borderWidth)
                             .padding(.bottom, trueFullscreen || consoleOpen ? 0 : ShellGeometry.borderWidth)
                             .padding(.top, trueFullscreen || permanentBar || header ? 0 : ShellGeometry.borderWidth)
-                            .overlay(alignment:.top) { BrowserProgressLine(chrome:surfaces.chrome,theme:theme).padding(.top,permanentBar ? 0 : ShellGeometry.borderWidth) }
+                            .overlay(alignment:.top) { BrowserProgressLine(chrome:surfaces.chrome,theme:theme).padding(.top, permanentBar || trueFullscreen ? 0 : ShellGeometry.borderWidth) }
                             .overlay(alignment:.bottomLeading) { BrowserHoverPill(chrome:surfaces.chrome,theme:theme) }
                             .overlay(alignment:.bottomTrailing) { BrowserBlockedPopupPill(chrome:surfaces.chrome,theme:theme) }
                             .overlay(alignment:.top) { if !permanentBar && urlEditing && current { addressBar.padding(4) } }
@@ -125,6 +138,7 @@ struct TileView: View {
         }
         .onDisappear {
             wm.setContext(nil,for:tile.id)
+            wm.fileDrag.clear(source: tile.id)
             if let token = surfaces.responderToken { wm.tileResponders.unregister(tile.id, token: token); surfaces.responderToken = nil }
         }
         .onChange(of: ChromeRefocus.target(last: lastChrome, addressOpen: urlEditing, findOpen: findOpen, filterOpen: consoleOpen),
@@ -140,11 +154,17 @@ struct TileView: View {
         .opacity(contentOpacity)
         .overlay {
             // True fullscreen (Hyprland SUPER+F) has no border, no gap and square corners: flush with the display.
+            let borderStyle: AnyShapeStyle = {
+                guard focused else { return AnyShapeStyle(Color(theme.windowBorderInactive)) }
+                if monitorDimmed { return AnyShapeStyle(Color(theme.borderActive).opacity(0.32)) }
+                return theme.windowBorderActive
+            }()
             RoundedRectangle(cornerRadius: trueFullscreen ? 0 : theme.radius)
-                .strokeBorder(focused ? theme.windowBorderActive : AnyShapeStyle(Color(theme.windowBorderInactive)),lineWidth: trueFullscreen ? 0 : ShellGeometry.borderWidth)
-                .animation(StockMotion.border, value: focused)
+                .strokeBorder(borderStyle, lineWidth: trueFullscreen ? 0 : ShellGeometry.borderWidth)
+                .animation(StockMotion.border, value: focused && !monitorDimmed)
                 .allowsHitTesting(false)
         }
+        .overlay { FileDropHighlight(controller: wm.fileDrag, tile: tile, theme: theme, radius: trueFullscreen ? 0 : theme.radius) }
         // R24f f-N1: a focus switch away keeps a half-typed address (and its caret); coming back puts the keyboard there.
         .onChange(of: current) { if !current { shieldsOpen = false } }
         // The field shows the page in front: popup overlays included, and same-document navigations at once (R19 P1-1/2).
@@ -205,10 +225,12 @@ struct TileView: View {
         .background {
             PointerEntry(
                 tileID: tile.id,
-                active: PointerPreferences.effectiveFollowFocus(wm.config.pointer) && wm.panel == nil &&
+                active: PointerPreferences.effectiveFollowFocus(wm.config.pointer) && wm.panel == nil && !wm.liftoffShown &&
                         wm.desk.scratchpad?.visible != true && workspaceIndex == wm.desk.active &&
                         (!wm.desk.current.monocle || current),
                 zOrder: zOrder,
+                kind: tile.kind,
+                shown: shown && (wm.desk.scratchpad?.visible != true || wm.desk.scratchpad?.tile.id == tile.id),
                 isFocused: { wm.currentTile?.id == tile.id }
             ) {
                 if !wm.dividerDragging { focus() }
@@ -357,7 +379,7 @@ struct TileView: View {
             if tile.kind == .gameStream {
                 Text(wm.gameStream.hostLabel(for: tile)).foregroundStyle(Color(theme.fgMuted)).lineLimit(1)
             }
-            if focused { Circle().fill(Color(theme.accent)).frame(width:6,height:6) }
+            if focused { Circle().fill(Color(theme.accent).opacity(monitorDimmed ? 0.35 : 1.0)).frame(width:6,height:6) }
             Button("×") { focus(); wm.run("close") }.frame(width:24,height:24).accessibilityLabel("Close " + label).accessibilityValue(focused ? "Focused" : "").accessibilityIdentifier(wm.desk.scratchpad?.tile.id == tile.id ? "scratchpad-close-\(tile.kind.rawValue)" : "workspace-\(workspaceIndex ?? -1)-close-\(tile.kind.rawValue)")
         }.buttonStyle(TileChromeButton(hover:theme.borderInactive)).hoverEffectDisabled(true).focusEffectDisabled(true)
             .padding(.leading,7).frame(height:22).background(Color(theme.surface)).font(StockAppearance.font(size:11,weight:.regular))
@@ -386,7 +408,7 @@ struct TileView: View {
                 }.keyboardShortcut(.return, modifiers:[])
             }.frame(maxWidth:.infinity,maxHeight:.infinity)
         } else {
-        BrowserTile(surfaces:surfaces,address:wm.remote.address(for:tile),preset:preset,tileID:tile.id,ephemeral:tile.isIncognito,dataStoreIdentifier:wm.agentDataStoreID(for:tile.id),palette:theme,focus:focus,newTile:{ url in
+        BrowserTile(surfaces:surfaces,address:wm.remote.address(for:tile),preset:preset,tileID:tile.id,ephemeral:tile.isIncognito,dataStoreIdentifier:wm.agentDataStoreID(for:tile.id),webApp:isWebAppTile,shown:shown,palette:theme,focus:focus,newTile:{ url in
             // Hidden workspaces stay mounted; a background popup belongs to its originating tile.
             if let i = workspaceIndex { wm.desk.active = i }
             else if wm.desk.scratchpad?.tile.id != tile.id { return }
@@ -397,6 +419,7 @@ struct TileView: View {
         },urlHandlers:wm.config.urlHandlers ?? [],onFailure:{ if tile.tunnelSource != nil { tunnelFailed = true } },onURL:{ url in
             title = surfaces.web?.title.flatMap { $0.isEmpty ? nil : $0 } ?? URL(string:url)?.host ?? "Browser"
             wm.setContext(TileContext(title:title, host:TileContext.domain(url) ?? "web"),for:tile.id)
+            wm.reconcileGamingQuietMode()
             guard tile.tunnelSource == nil, PrivateBrowsing.recordsAddress(tile) else { return }
             if url.hasPrefix("http"), url != tile.address, wm.desk.scratchpad?.tile.id == tile.id {
                 wm.desk.scratchpad?.tile.address = url
@@ -418,7 +441,17 @@ struct TileView: View {
             !WorkspaceGestureController.optionHeld(flags, rightOptionHeld: wm.rightOptionHeld)
         },notify:{ title, kind in wm.notifications.post(title: title, kind: kind) },
         onWebNotification:{ message, host in wm.deliverWebNotification(message, host: host, tile: tile) },
-        onWebFilePick:{ req, reply in wm.webFilePicker.present(req, reply: reply) },
+        onWebFilePick:{ req, source, reply in
+            guard let web = source.web else { reply(["action": "cancel"]); return }
+            let delivery = req.txId.map { WebFilePicker.WebDelivery.capturedInput(txId: $0) } ?? .composer
+            wm.webFilePicker.present(req, to: .web(web, frame: source.frame, delivery), reply: reply)
+        },
+        onWebFileCopy:{ body, origin in
+            wm.receiveFileCopy(body, scheme: origin.`protocol`, host: origin.host, port: origin.port)
+        },
+        onWebFileDrag:{ body, origin, page in
+            wm.receiveFileDrag(body, scheme: origin.`protocol`, host: origin.host, port: origin.port, from: tile.id, page: page)
+        },
         documents:wm.documents).onAppear {
             if wm.editAddressID == tile.id {
                 DispatchQueue.main.async {
@@ -435,6 +468,10 @@ struct TileView: View {
     private var preset: WebPreset? {
         guard let address = tile.address else { return nil }
         return WebPresetMatch.preset(for: address, in: wm.config.webApps ?? [])
+    }
+    /// A tile opened as a web app, or a browser tile showing one of the user's (or the stock) web apps.
+    private var isWebAppTile: Bool {
+        tile.webApp == true || tile.address.flatMap { WebPresetMatch.preset(for: $0, in: wm.availableWebApps) } != nil
     }
     private var sketchUnderlay: UIImage? {
         CaptureAnnotate.loadUnderlay(for: tile, in: wm.documents)
@@ -568,7 +605,8 @@ struct TileView: View {
         })
     }
     private func claimWebKeyboard() {
-        guard tile.kind == .web else { return }
+        // The attach sheet's own page or filter field is being typed in.
+        guard tile.kind == .web, wm.webFilePicker.session == nil else { return }
         let id = tile.id, wm = wm, surfaces = surfaces
         let target = ChromeRefocus.target(last: lastChrome, addressOpen: urlEditing, findOpen: findOpen, filterOpen: consoleOpen)
         // R24f f-P0-2: the user was typing in the page with Find/Filter still open: the page takes it back, as with
@@ -687,6 +725,7 @@ struct TileView: View {
     }
     private func pasteImageIntoBrowser() {
         guard let web = surfaces.browserContainer?.activeWebView ?? surfaces.web else { return }
+        if wm.pasteFileClipboard() { return }
         let board = AppPasteboard.board
         guard let image = WebPasteBridge.extractImage(from: board) else {
             wm.notifications.post(title: "Could not read clipboard image", kind: .warning)
@@ -746,17 +785,40 @@ struct TileView: View {
     }
 }
 
+/// Wraps a tile's optional titleBar so `TileContextStore` updates only redraw tiles whose headers are visible.
+private struct TileHeaderObserverView<Content: View>: View {
+    @ObservedObject var contextStore: TileContextStore
+    let content: () -> Content
+    var body: some View {
+        let _ = contextStore.contexts
+        content()
+    }
+}
+
 struct TerminalTile: View {
     @ObservedObject var wm: WindowManager
     var tile: Tile
     var shown = true
     @StateObject private var session: TerminalSession
+    @State private var hasLocalBundleCache: Bool = true
 
     init(wm: WindowManager, tile: Tile, shown: Bool = true) {
         self.wm = wm
         self.tile = tile
         self.shown = shown
         _session = StateObject(wrappedValue: wm.displays?.terminal(for: tile.id) ?? TerminalSession())
+    }
+
+    private func refreshLocalBundleCache() {
+        let profile: String
+        if tile.kind == .codex {
+            profile = OnDeviceLinux.defaultProfile
+        } else if OnDeviceLinux.isLocalLinuxAddress(tile.address) {
+            profile = OnDeviceLinux.profileName(for: tile.address)
+        } else {
+            return
+        }
+        hasLocalBundleCache = OnDeviceLinuxImageManager(documents: wm.documents).hasInstalledOrStagedBundle(profile: profile)
     }
 
     private func publishTitle() {
@@ -817,7 +879,7 @@ struct TerminalTile: View {
             .overlay {
                 if tile.kind == .codex {
                     let profile = OnDeviceLinux.defaultProfile
-                    if !session.codexTUIActive && !OnDeviceLinuxImageManager(documents: wm.documents).hasInstalledOrStagedBundle(profile: profile) {
+                    if !session.codexTUIActive && !hasLocalBundleCache {
                         OnDeviceLinuxInlinePrompt(wm: wm, linux: wm.onDeviceLinux, profile: profile) {
                             session.startStandaloneCodexTUI(
                                 controller: wm.onDeviceLinux,
@@ -829,13 +891,15 @@ struct TerminalTile: View {
                     }
                 } else if OnDeviceLinux.isLocalLinuxAddress(tile.address) {
                     let profile = OnDeviceLinux.profileName(for: tile.address)
-                    if !session.isLocalLinux && !OnDeviceLinuxImageManager(documents: wm.documents).hasInstalledOrStagedBundle(profile: profile) {
+                    if !session.isLocalLinux && !hasLocalBundleCache {
                         OnDeviceLinuxInlinePrompt(wm: wm, linux: wm.onDeviceLinux, profile: profile) {
                             session.connectLocalLinux(profile: profile, controller: wm.onDeviceLinux, documents: wm.documents, hosts: wm.config.hosts ?? [])
                         }
                     }
                 }
             }
+            .onAppear { refreshLocalBundleCache() }
+            .onChange(of: wm.onDeviceLinux.state) { refreshLocalBundleCache() }
             if session.codexTUIActive && session.codexLivePaneRows > 0 {
                 CodexPinnedLiveSurface(session: session, theme: wm.theme, shown: shown)
                     .frame(height: session.codexLivePaneHeight())
@@ -896,6 +960,10 @@ struct TerminalTile: View {
             }
             session.onUploadComplete = { [weak manager] path in
                 manager?.notifications.post(title: "Uploaded to terminal", body: path, kind: .confirmation)
+            }
+            session.filePaste = { [weak manager] in
+                guard let manager, manager.currentTile?.id == sourceID else { return false }
+                return manager.pasteFileClipboard()
             }
             session.openLink = { [weak manager] raw in Task { await manager?.remote.open(raw, from: sourceID) } }
             session.disconnected = { [weak manager] in manager?.remote.detach(sourceID) }
@@ -1106,6 +1174,9 @@ private struct PointerEntry: UIViewRepresentable {
     let tileID: UUID
     let active: Bool
     let zOrder: Double
+    let kind: TileKind
+    /// On screen and not behind the scratchpad.
+    let shown: Bool
     let isFocused: () -> Bool
     let entered: () -> Void
 
@@ -1116,6 +1187,8 @@ private struct PointerEntry: UIViewRepresentable {
         view.tileID = tileID
         view.active = active
         view.zOrder = zOrder
+        view.kind = kind
+        view.shown = shown
         view.isTileFocused = isFocused
         view.entered = entered
         return view
@@ -1125,6 +1198,8 @@ private struct PointerEntry: UIViewRepresentable {
         view.tileID = tileID
         view.active = active
         view.zOrder = zOrder
+        view.kind = kind
+        view.shown = shown
         view.isTileFocused = isFocused
         view.entered = entered
     }
@@ -1133,6 +1208,8 @@ private struct PointerEntry: UIViewRepresentable {
         var tileID = UUID()
         var active = false
         var zOrder: Double = 0
+        var kind = TileKind.web
+        var shown = false
         var isTileFocused: (() -> Bool)?
         var entered: (() -> Void)?
 
@@ -1193,6 +1270,21 @@ private final class TilePointerObserver: UIHoverGestureRecognizer, UIGestureReco
         }
         if let targetID = PointerFocusPolicy.evaluate(candidates: candidates, at: windowPoint, state: &policyState) {
             markerByID[targetID]?.entered?()
+        }
+    }
+}
+
+/// The tiles on screen as they are drawn now, whatever lays them out (tiled, floating, scrolling, compact, scratchpad).
+@MainActor enum TileRegions {
+    static func visible(in window: UIWindow) -> [FileDragModel.Region] {
+        guard let observer = TilePointerObserver.existing(in: window) else { return [] }
+        return observer.regions.allObjects.filter { $0.shown && $0.window === window }.map { marker in
+            var frame = marker.convert(marker.bounds, to: nil)
+            if marker.zOrder > 0 {  // a floating window's titlebar is the window's too
+                frame.origin.y -= FloatingLayout.titlebarHeight
+                frame.size.height += FloatingLayout.titlebarHeight
+            }
+            return .init(id: marker.tileID, frame: frame, kind: marker.kind, z: marker.zOrder)
         }
     }
 }

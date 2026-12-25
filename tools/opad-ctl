@@ -8,6 +8,7 @@ this peer (control.allowMeshReadOnly for read routes, control.allowMeshDrive for
 
   opad-ctl what [--tiles]                 compact orientation (workspace, focus, panel, theme, lock, optional tiles)
   opad-ctl fingerprint                    live-seat zero-interference fingerprint (workspace, focus, panel, saver, pasteboard count)
+  opad-ctl gestures [on|off]              gesture recorder (off by default): event types and numbers only, never keys or content
   opad-ctl bg [--session NAME] CMD ...    hidden multi-session background agent spaces (sessions|open|tiles|batch|web|term|read|screenshot|clip|clean)
   opad-ctl capabilities                   machine-readable routes, settings, actions, and keys
   opad-ctl state                          the shell as JSON (workspaces, windows, hosts, apps, bar, dock)
@@ -63,6 +64,7 @@ import os
 import shlex
 import socket
 import sys
+import time
 import urllib.parse
 
 DEFAULT_URL = "http://127.0.0.1:8491"
@@ -550,6 +552,8 @@ def build_parser():
     s.add_argument("--tiles", action="store_true", help="include active workspace tiles and workspace counts")
     s.add_argument("--workspace", "--ws", dest="workspace", type=int, help="inspect a specific workspace 1..9 without switching")
     sub.add_parser("fingerprint")
+    g = sub.add_parser("gestures", help="gesture recorder: read its lines, or turn it on or off")
+    g.add_argument("state", nargs="?", choices=["on", "off"])
 
     # Hidden Multi-Session Background Agent Spaces (P2.1)
     bg = sub.add_parser("bg", help="drive hidden multi-session background agent workspaces")
@@ -594,10 +598,14 @@ def build_parser():
     bgtr.add_argument("--session", dest="sub_session", default=None); bgtr.add_argument("--id")
     bgr = bgsub.add_parser("read")
     bgr.add_argument("id", nargs="?"); bgr.add_argument("--session", dest="sub_session", default=None)
-    bgs = bgsub.add_parser("screenshot")
+    bgs = bgsub.add_parser("screenshot", aliases=["shot"])
     bgs.add_argument("-o", "--output", default="opad-bg-screen.png")
     bgs.add_argument("--session", dest="sub_session", default=None)
-    bgs.add_argument("--format", choices=["png", "jpeg"]); bgs.add_argument("--max-width", type=int)
+    bgs.add_argument("--format", choices=["png", "jpeg", "auto"])
+    bgs.add_argument("--max-width", type=int)
+    bgs.add_argument("--max-dim", dest="max_dim", type=int)
+    bgs.add_argument("--quality", type=float)
+    bgs.add_argument("--force", action="store_true")
     bgs.add_argument("--som", action="store_true"); bgs.add_argument("--grid", nargs="?", const=200, type=int, default=None)
     bgs.add_argument("--etag")
     bgc = bgsub.add_parser("clip")
@@ -611,6 +619,20 @@ def build_parser():
     sub.add_parser("state")
     s = sub.add_parser("settings")
     s.add_argument("pairs", nargs="*", metavar="KEY=VAL", help="optional KEY=VAL settings to patch")
+    kb = sub.add_parser("keybind", help="list, set, unset, unbind, or reset live OPad keybindings")
+    kbsub = kb.add_subparsers(dest="kb_cmd")
+    kbsub.add_parser("list", help="list active and custom keybindings")
+    kbs = kbsub.add_parser("set", help="bind a chord to any action (e.g. rightOpt+m volume-mute)")
+    kbs.add_argument("chord", help="chord string (e.g. rightOpt+m, rightOpt+[, opt+shift+g)")
+    kbs.add_argument("kb_action", metavar="ACTION", help="action name or ssh:/open:/panel:/macro: spec")
+    kbs.add_argument("--repeat", dest="kb_repeat", action="store_true", default=None, help="enable repeat while held")
+    kbs.add_argument("--no-repeat", dest="kb_repeat", action="store_false", help="disable repeat while held")
+    kbu = kbsub.add_parser("unset", help="remove a custom chord override (restores default)")
+    kbu.add_argument("chord")
+    kbx = kbsub.add_parser("unbind", help="explicitly disable a stock chord")
+    kbx.add_argument("chord")
+    kbr = kbsub.add_parser("reset", help="reset all custom keybindings (or one action)")
+    kbr.add_argument("kb_action", nargs="?", default=None, metavar="ACTION")
     sub.add_parser("themes")
     s = sub.add_parser("theme")
     s.add_argument("name", help="theme id, slug, or display name")
@@ -618,20 +640,39 @@ def build_parser():
     s.add_argument("target", nargs="?", default="next", help="'next' (default) or non-negative wallpaper index")
     s = sub.add_parser("action")
     s.add_argument("name", help="allowlisted Control API action name")
+    s.add_argument("--monitor", choices=["host", "wing"], default=None)
 
     # Screen & content
-    s = sub.add_parser("screenshot")
+    s = sub.add_parser("screenshot", aliases=["shot"])
     s.add_argument("-o", "--output", default="opad-screen.png")
     s.add_argument("--workspace", "--ws", dest="workspace", type=int)
-    s.add_argument("--format", choices=["png", "jpeg"])
+    s.add_argument("--format", choices=["png", "jpeg", "auto"])
     s.add_argument("--max-width", type=int)
+    s.add_argument("--max-dim", dest="max_dim", type=int, help="proportionally cap longest edge (e.g. 768)")
+    s.add_argument("--quality", type=float, help="JPEG quality 0.1..1.0")
+    s.add_argument("--force", action="store_true", help="bypass dirty-gen 304 fast path")
     s.add_argument("--som", action="store_true", help="draw numbered Set-of-Marks badges and emit ref legend")
     s.add_argument("--grid", nargs="?", const=200, type=int, default=None, help="overlay pixel ruler grid (default step 200)")
     s.add_argument("--etag", help="send If-None-Match ETag; exits 0 with no write on 304 Not Modified")
     s = sub.add_parser("content"); s.add_argument("id", nargs="?")
 
+    # Events & Fast Steer
+    ev = sub.add_parser("events", help="stream SSE push events from GET /v1/events")
+    ev.add_argument("--scope", default="all", help="event scope: all | live | wing | bg:<session>")
+    ev.add_argument("--last-event-id", dest="last_event_id", default=None)
+    ev.add_argument("--limit", type=int, default=0, help="stop after N events (0 = stream continuously)")
+
+    st = sub.add_parser("steer", help="execute Tier-0/Tier-1 fast command via POST /v1/steer")
+    st.add_argument("command", help="natural short command (e.g. 'workspace 3', 'scroll down', 'throw to wing')")
+    st.add_argument("--monitor", choices=["host", "wing"], default=None)
+    st.add_argument("--session", default=None, help="target hidden bg session (e.g. bg:agent or agent)")
+    st.add_argument("--live", action="store_true", help="opt-in live co-pilot run (subject to physical input preemption)")
+    st.add_argument("--hud", action="store_true", help="show click-through live Co-Pilot HUD overlay")
+    st.add_argument("--run-id", dest="run_id", default=None)
+    st.add_argument("--expected-frame-epoch", dest="expected_frame_epoch", type=int, default=None)
+
     # Workspaces & Tiles
-    s = sub.add_parser("workspace", aliases=["ws"]); s.add_argument("n", type=int)
+    s = sub.add_parser("workspace", aliases=["ws"]); s.add_argument("n", type=int); s.add_argument("--monitor", choices=["host", "wing"], default=None)
     s = sub.add_parser("open")
     s.add_argument("kind", choices=list(OPEN_KIND_ALIASES.keys()))
     s.add_argument("target", nargs="?", default=None, help="optional positional URL/path/name")
@@ -641,9 +682,10 @@ def build_parser():
     s.add_argument("--app", choices=["steam", "heroic", "desktop", "test-pattern"], help="gameStream app preset")
     s.add_argument("--slug", help="gameVibes game slug")
     s.add_argument("--workspace", "--ws", dest="workspace", type=int)
+    s.add_argument("--monitor", choices=["host", "wing"], default=None)
     s.add_argument("--wait-ready", dest="wait_ready", type=int, help="await tile ready on-device (ms, 0..10000)")
-    s = sub.add_parser("focus"); s.add_argument("id")
-    s = sub.add_parser("close"); s.add_argument("id", nargs="?"); s.add_argument("--workspace", "--ws", dest="workspace", type=int)
+    s = sub.add_parser("focus"); s.add_argument("id"); s.add_argument("--monitor", choices=["host", "wing"], default=None)
+    s = sub.add_parser("close"); s.add_argument("id", nargs="?"); s.add_argument("--workspace", "--ws", dest="workspace", type=int); s.add_argument("--monitor", choices=["host", "wing"], default=None)
     s = sub.add_parser("float"); s.add_argument("id", nargs="?")
     g = s.add_mutually_exclusive_group(); g.add_argument("--on", action="store_true"); g.add_argument("--off", action="store_true")
     s = sub.add_parser("move")
@@ -727,6 +769,41 @@ def build_parser():
     rf = s.add_mutually_exclusive_group()
     rf.add_argument("--restore-focus", dest="restore_focus", action="store_true", default=None)
     rf.add_argument("--no-restore-focus", dest="restore_focus", action="store_false")
+
+    w = sub.add_parser("wing", help="manage OPad Wing dual-monitor pairing and connection")
+    wsub = w.add_subparsers(dest="wing_cmd", required=True)
+    wsub.add_parser("status", help="query /v1/wing/status on iPad or Fold")
+    wsh = wsub.add_parser("start-host", help="start Wing host on iPad and return pairUri")
+    wsh.add_argument("--side", choices=["left", "right"], help="which side Wing sits on")
+    wsh.add_argument("--vertical-align", type=float, dest="vertical_align", help="vertical alignment (-1.0..1.0)")
+    wsh.add_argument("--rotate-secret", action="store_true", dest="rotate_secret", help="rotate ephemeral Wing secret")
+    wcn = wsub.add_parser("connect", help="connect Fold Wing to an iPad host via /v1/wing/connect-peer")
+    wcn.add_argument("--pair-uri", dest="pair_uri", help="opad-wing://v1?... URI from iPad start-host")
+    wcn.add_argument("--host", help="iPad host IP")
+    wcn.add_argument("--tcp-port", type=int, dest="tcp_port", help="Wing TCP port (default 8493)")
+    wcn.add_argument("--udp-port", type=int, dest="udp_port", help="Wing UDP port (default 8492)")
+    wcn.add_argument("--secret", help="optional shared secret")
+    wcn.add_argument("--side", choices=["left", "right"], help="which side Wing sits on")
+    wcn.add_argument("--vertical-align", type=float, dest="vertical_align", help="vertical alignment (-1.0..1.0)")
+    wcn.add_argument("--auto-pair", action="store_true", dest="auto_pair", help="use zero-ceremony AutoPairRequest")
+    wsub.add_parser("disconnect", help="disconnect Wing session cleanly")
+    wact = wsub.add_parser("action", help="execute cross-monitor Wing action via POST /v1/wing/action")
+    wact.add_argument("op", help="focus-wing | focus-host | workspace | throw-to-wing | throw-to-host | open-url | open-terminal | close | key | scroll")
+    wact.add_argument("--workspace", "--ws", dest="workspace", type=int, default=None)
+    wact.add_argument("--url", default=None)
+    wact.add_argument("--evdev", type=int, default=None)
+    wact.add_argument("--modifiers", type=int, default=0)
+    wact.add_argument("--dx", type=float, default=0.0)
+    wact.add_argument("--dy", type=float, default=0.0)
+    wpair = wsub.add_parser("pair", help="orchestrate zero-touch pairing between iPad host and Fold Wing")
+    wpair.add_argument("--ipad", required=True, help="iPad Control API URL (e.g. http://100.64.0.10:8491)")
+    wpair.add_argument("--ipad-token", dest="ipad_token", default="", help="iPad Control API bearer token")
+    wpair.add_argument("--fold", required=True, help="Fold Control API URL (e.g. http://127.0.0.1:8491)")
+    wpair.add_argument("--fold-token", dest="fold_token", default="", help="Fold Control API bearer token")
+    wpair.add_argument("--side", choices=["left", "right"], default="right", help="which side Wing sits on")
+    wpair.add_argument("--vertical-align", type=float, dest="vertical_align", help="vertical alignment (-1.0..1.0)")
+    wpair.add_argument("--rotate-secret", action="store_true", dest="rotate_secret", help="rotate Wing secret before pairing")
+    wpair.add_argument("--timeout", type=float, default=5.0, help="seconds to wait for connected=true (default 5)")
 
     s = sub.add_parser("route")
     rsub = s.add_subparsers(dest="route_cmd", required=True)
@@ -863,6 +940,10 @@ def dispatch(args, parser=None, client=None):
         if args.workspace is not None:
             query["workspace"] = args.workspace
         return show(*request(args, "GET", "/v1/what", query=query or None, client=client), args=args, kind="what")
+    if c == "gestures":
+        if args.state:
+            return show(*request(args, "POST", "/v1/settings", {"gestureLog": args.state == "on"}, client=client), args=args)
+        return show(*request(args, "GET", "/v1/gestures", client=client), args=args)
     if c == "fingerprint":
         return show(*request(args, "GET", "/v1/fingerprint", client=client), args=args, kind="fingerprint")
     if c == "bg":
@@ -915,12 +996,15 @@ def dispatch(args, parser=None, client=None):
                 return show(*request(args, "POST", "/v1/bg/terminal/input", {"session": session, "id": args.id, "reconnect": True}, client=client), args=args, kind="term")
         if bc == "read":
             return show(*request(args, "GET", "/v1/bg/content", query={"session": session, "id": args.id}, client=client), args=args)
-        if bc == "screenshot":
+        if bc in ("screenshot", "shot"):
             extra_headers = {"If-None-Match": args.etag} if args.etag else None
             status, body, headers = request_full(
                 args, "GET", "/v1/bg/screen", raw=True, extra_headers=extra_headers, client=client,
                 query={
                     "session": session, "format": args.format, "max_width": args.max_width,
+                    "max_dim": getattr(args, "max_dim", None),
+                    "quality": getattr(args, "quality", None),
+                    "force": 1 if getattr(args, "force", False) else None,
                     "som": 1 if args.som else None, "grid": args.grid,
                 },
             )
@@ -1001,6 +1085,24 @@ def dispatch(args, parser=None, client=None):
             sys.stderr.write("opad-ctl: %s\n" % err)
             return 2
         return show(*request(args, "POST", "/v1/settings", body, client=client), args=args)
+    if c == "keybind":
+        subcmd = getattr(args, "kb_cmd", None) or "list"
+        if subcmd == "list":
+            return show(*request(args, "GET", "/v1/keybindings", client=client), args=args)
+        if subcmd == "set":
+            body = {"op": "set", "chord": args.chord, "action": args.kb_action}
+            if args.kb_repeat is not None:
+                body["repeat"] = args.kb_repeat
+            return show(*request(args, "POST", "/v1/keybindings", body, client=client), args=args)
+        if subcmd == "unset":
+            return show(*request(args, "POST", "/v1/keybindings", {"op": "unset", "chord": args.chord}, client=client), args=args)
+        if subcmd == "unbind":
+            return show(*request(args, "POST", "/v1/keybindings", {"op": "unbind", "chord": args.chord}, client=client), args=args)
+        if subcmd == "reset":
+            body = {"op": "reset"}
+            if args.kb_action:
+                body["action"] = args.kb_action
+            return show(*request(args, "POST", "/v1/keybindings", body, client=client), args=args)
     if c == "themes":
         return show(*request(args, "GET", "/v1/themes", client=client), args=args)
     if c == "theme":
@@ -1018,8 +1120,46 @@ def dispatch(args, parser=None, client=None):
             return 2
         return show(*request(args, "POST", "/v1/settings", {"wallpaperIndex": idx}, client=client), args=args)
     if c == "action":
-        return show(*request(args, "POST", "/v1/action", {"action": args.name}, client=client), args=args)
-    if c == "screenshot":
+        body = {"action": args.name}
+        if getattr(args, "monitor", None):
+            body["monitor"] = args.monitor
+        return show(*request(args, "POST", "/v1/action", body, client=client), args=args)
+    if c == "events":
+        import urllib.request
+        base = resolve_host(args)
+        tok = resolve_token(args)
+        q = urllib.parse.urlencode({"scope": args.scope})
+        req = urllib.request.Request(f"{base}/v1/events?{q}", method="GET")
+        if tok:
+            req.add_header("Authorization", f"Bearer {tok}")
+        if args.last_event_id:
+            req.add_header("Last-Event-ID", str(args.last_event_id))
+        seen = 0
+        try:
+            with urllib.request.urlopen(req, timeout=None) as resp:
+                for raw_line in resp:
+                    line = raw_line.decode("utf-8", errors="replace").rstrip("\r\n")
+                    if line:
+                        print(line, flush=True)
+                        if line.startswith("data:"):
+                            seen += 1
+                            if args.limit and seen >= args.limit:
+                                break
+        except KeyboardInterrupt:
+            pass
+        return 0
+    if c == "steer":
+        body = {"command": args.command, "live": bool(args.live), "hud": bool(args.hud)}
+        if args.monitor:
+            body["monitor"] = args.monitor
+        if args.session:
+            body["session"] = args.session
+        if args.run_id:
+            body["runId"] = args.run_id
+        if args.expected_frame_epoch is not None:
+            body["expectedFrameEpoch"] = args.expected_frame_epoch
+        return show(*request(args, "POST", "/v1/steer", body, client=client), args=args)
+    if c in ("screenshot", "shot"):
         extra_headers = {"If-None-Match": args.etag} if args.etag else None
         status, body, headers = request_full(
             args, "GET", "/v1/screenshot", raw=True, extra_headers=extra_headers, client=client,
@@ -1027,6 +1167,9 @@ def dispatch(args, parser=None, client=None):
                 "workspace": args.workspace,
                 "format": args.format,
                 "max_width": args.max_width,
+                "max_dim": getattr(args, "max_dim", None),
+                "quality": getattr(args, "quality", None),
+                "force": 1 if getattr(args, "force", False) else None,
                 "som": 1 if args.som else None,
                 "grid": args.grid,
             },
@@ -1070,7 +1213,10 @@ def dispatch(args, parser=None, client=None):
     if c == "content":
         return show(*request(args, "GET", "/v1/tile/content", query={"id": args.id}, client=client), args=args)
     if c in ("workspace", "ws"):
-        return show(*request(args, "POST", "/v1/workspace", {"workspace": args.n}, client=client), args=args)
+        body = {"workspace": args.n}
+        if getattr(args, "monitor", None):
+            body["monitor"] = args.monitor
+        return show(*request(args, "POST", "/v1/workspace", body, client=client), args=args)
     if c == "open":
         kind = OPEN_KIND_ALIASES[args.kind]
         url = args.url
@@ -1083,15 +1229,25 @@ def dispatch(args, parser=None, client=None):
                 path = args.target
             elif not name:
                 name = args.target
-        return show(*request(args, "POST", "/v1/tile/open", {
+        body = {
             "kind": kind, "url": url, "private": True if args.private else None, "name": name,
             "host": args.host_name, "path": path, "app": args.app, "slug": args.slug,
             "workspace": args.workspace, "waitReadyMs": args.wait_ready,
-            "focus": True if args.focus else None}, client=client), args=args)
+            "focus": True if args.focus else None,
+        }
+        if getattr(args, "monitor", None):
+            body["monitor"] = args.monitor
+        return show(*request(args, "POST", "/v1/tile/open", body, client=client), args=args)
     if c == "focus":
-        return show(*request(args, "POST", "/v1/tile/focus", {"id": args.id}, client=client), args=args)
+        body = {"id": args.id}
+        if getattr(args, "monitor", None):
+            body["monitor"] = args.monitor
+        return show(*request(args, "POST", "/v1/tile/focus", body, client=client), args=args)
     if c == "close":
-        return show(*request(args, "POST", "/v1/tile/close", {"id": args.id, "workspace": args.workspace}, client=client), args=args)
+        body = {"id": args.id, "workspace": args.workspace}
+        if getattr(args, "monitor", None):
+            body["monitor"] = args.monitor
+        return show(*request(args, "POST", "/v1/tile/close", body, client=client), args=args)
     if c == "float":
         body = {"id": args.id}
         if args.on or args.off:
@@ -1286,6 +1442,92 @@ def dispatch(args, parser=None, client=None):
                 cfg.pop("token", None)
             save_json_file(path, cfg, mode=0o600)
             return show(200, {"ok": True, "host": cfg.get("host") or DEFAULT_URL, "hasToken": bool(cfg.get("token")), "path": path}, args=args)
+    if c == "wing":
+        if args.wing_cmd == "status":
+            return show(*request(args, "GET", "/v1/wing/status", client=client), args=args)
+        if args.wing_cmd == "start-host":
+            body = {}
+            if args.side:
+                body["side"] = args.side
+            if args.vertical_align is not None:
+                body["verticalAlign"] = args.vertical_align
+            if args.rotate_secret:
+                body["rotateSecret"] = True
+            return show(*request(args, "POST", "/v1/wing/start-host", body, client=client), args=args)
+        if args.wing_cmd == "connect":
+            body = {}
+            if args.pair_uri:
+                body["pairUri"] = args.pair_uri
+            if args.host:
+                body["host"] = args.host
+            if args.tcp_port:
+                body["tcpPort"] = args.tcp_port
+            if args.udp_port:
+                body["udpPort"] = args.udp_port
+            if args.secret:
+                body["secret"] = args.secret
+            if args.side:
+                body["side"] = args.side
+            if args.vertical_align is not None:
+                body["verticalAlign"] = args.vertical_align
+            if args.auto_pair:
+                body["autoPair"] = True
+            return show(*request(args, "POST", "/v1/wing/connect-peer", body, client=client), args=args)
+        if args.wing_cmd == "disconnect":
+            return show(*request(args, "POST", "/v1/wing/disconnect", {}, client=client), args=args)
+        if args.wing_cmd == "action":
+            body = {"op": args.op, "modifiers": args.modifiers, "dx": args.dx, "dy": args.dy}
+            if args.workspace is not None:
+                body["workspace"] = args.workspace
+            if args.url:
+                body["url"] = args.url
+            if args.evdev is not None:
+                body["evdev"] = args.evdev
+            return show(*request(args, "POST", "/v1/wing/action", body, client=client), args=args)
+        if args.wing_cmd == "pair":
+            ipad_args = argparse.Namespace(host=args.ipad, token=args.ipad_token, timeout=getattr(args, "timeout", 5.0), json_out=getattr(args, "json_out", False), compact=getattr(args, "compact", False))
+            fold_args = argparse.Namespace(host=args.fold, token=args.fold_token, timeout=getattr(args, "timeout", 5.0), json_out=getattr(args, "json_out", False), compact=getattr(args, "compact", False))
+            start_body = {"side": args.side}
+            if args.vertical_align is not None:
+                start_body["verticalAlign"] = args.vertical_align
+            if args.rotate_secret:
+                start_body["rotateSecret"] = True
+            st_i, res_i = request(ipad_args, "POST", "/v1/wing/start-host", start_body)
+            if st_i >= 300 or not isinstance(res_i, dict) or not res_i.get("pairUri"):
+                return show(st_i or 502, {"ok": False, "stage": "ipad_start_host", "reply": res_i}, args=args)
+            pair_uri = res_i["pairUri"]
+            conn_body = {"pairUri": pair_uri, "side": args.side}
+            if args.vertical_align is not None:
+                conn_body["verticalAlign"] = args.vertical_align
+            st_f, res_f = request(fold_args, "POST", "/v1/wing/connect-peer", conn_body)
+            if st_f >= 300:
+                return show(st_f or 502, {"ok": False, "stage": "fold_connect_peer", "reply": res_f}, args=args)
+            deadline = time.monotonic() + max(0.5, float(args.timeout))
+            last_fold = {}
+            last_ipad = {}
+            while time.monotonic() <= deadline:
+                _, last_fold = request(fold_args, "GET", "/v1/wing/status")
+                _, last_ipad = request(ipad_args, "GET", "/v1/wing/status")
+                if isinstance(last_fold, dict) and last_fold.get("connected"):
+                    rtt = last_fold.get("rttMs") if last_fold.get("rttMs") is not None else (last_ipad.get("rttMs") if isinstance(last_ipad, dict) else None)
+                    transport = last_fold.get("transport") or (last_ipad.get("transport") if isinstance(last_ipad, dict) else "unknown")
+                    out = {
+                        "ok": True,
+                        "connected": True,
+                        "side": args.side,
+                        "transport": transport,
+                        "rttMs": rtt,
+                        "hostName": last_fold.get("hostName"),
+                        "peerName": last_ipad.get("peerName") if isinstance(last_ipad, dict) else None,
+                    }
+                    if getattr(args, "json_out", False):
+                        print(json.dumps(out, indent=2))
+                    else:
+                        rtt_str = f"{rtt:.1f} ms" if isinstance(rtt, (int, float)) else "measuring"
+                        print(f"OPad Wing paired: connected ({transport}, RTT {rtt_str}, side={args.side})")
+                    return 0
+                time.sleep(0.25)
+            return show(504, {"ok": False, "error": "timed out waiting for Wing connected=true", "fold": last_fold, "ipad": last_ipad}, args=args)
     if c == "reload-config":
         return show(*request(args, "POST", "/v1/config/reload", {}, client=client), args=args)
     if c == "toast":

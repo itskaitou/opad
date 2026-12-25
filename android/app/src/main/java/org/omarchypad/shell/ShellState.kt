@@ -27,8 +27,12 @@ import uniffi.opad_core.DockVisibilityMode
 import uniffi.opad_core.PluginKind
 import uniffi.opad_core.PluginManifest
 import uniffi.opad_core.ShellJsonSettings
+import uniffi.opad_core.WmCorner
 import uniffi.opad_core.WmDesktopSnapshot
 import uniffi.opad_core.WmDirection
+import uniffi.opad_core.WmDividerInfo
+import uniffi.opad_core.WmDropPreview
+import uniffi.opad_core.WmDropZone
 import uniffi.opad_core.WmEngine
 import uniffi.opad_core.WmLayoutMode
 import uniffi.opad_core.WmRect
@@ -56,6 +60,125 @@ import uniffi.opad_core.validatePluginSlug
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+
+enum class CloseFocusedOutcome {
+    CLOSE_BAR_PANEL,
+    DISMISS_MODAL,
+    CLOSE_WM_TILE,
+}
+
+/**
+ * Pure priority policy for `Super+W` (`ShellAction.CloseFocused`):
+ * 1. Close `activeBarPanel` if open
+ * 2. Else dismiss `activeModal` if open
+ * 3. Only when no panel or modal is open, close the focused WM tile.
+ */
+object ShellCloseFocusedPolicy {
+    fun decide(activeBarPanel: BarPanelKind?, activeModal: ShellModal): CloseFocusedOutcome = when {
+        activeBarPanel != null -> CloseFocusedOutcome.CLOSE_BAR_PANEL
+        activeModal != ShellModal.NONE -> CloseFocusedOutcome.DISMISS_MODAL
+        else -> CloseFocusedOutcome.CLOSE_WM_TILE
+    }
+}
+
+/**
+ * Pure idle-timer policy ensuring the primary host owns the unified idle clock
+ * while this device is connected/reconnecting in Wing mode.
+ */
+object ScreensaverIdlePolicy {
+    fun isIndependentIdleSuppressed(
+        displayMode: org.omarchypad.shell.wing.DisplayMode?,
+        keepWorkspaceVisible: Boolean,
+    ): Boolean = displayMode == org.omarchypad.shell.wing.DisplayMode.WING && keepWorkspaceVisible
+
+    fun shouldTriggerLocalIdle(
+        displayMode: org.omarchypad.shell.wing.DisplayMode?,
+        keepWorkspaceVisible: Boolean,
+        idleSeconds: Int,
+        activeModal: ShellModal,
+        lastActivityWallMs: Long,
+        nowMs: Long,
+    ): Boolean {
+        if (isIndependentIdleSuppressed(displayMode, keepWorkspaceVisible)) return false
+        if (idleSeconds <= 0) return false
+        if (activeModal == ShellModal.SCREENSAVER || activeModal == ShellModal.LOCK_SCREEN) return false
+        return nowMs - lastActivityWallMs >= idleSeconds * 1000L
+    }
+}
+
+/**
+ * Pure `appearance_sync` mappers (hex color parsing, palette merging, bar style, wallpaper selection).
+ */
+object AppearanceSyncMapper {
+    fun parseHexRgb(raw: String?): UInt? {
+        if (raw.isNullOrBlank()) return null
+        val clean = raw.trim().removePrefix("#").removePrefix("0x").removePrefix("0X")
+        val rgbHex = when (clean.length) {
+            6 -> clean
+            8 -> clean.substring(2)
+            else -> return null
+        }
+        return rgbHex.toUIntOrNull(16)
+    }
+
+    fun mergePalette(
+        base: uniffi.opad_core.ThemePalette?,
+        hexMap: Map<String, String>,
+        isDark: Boolean,
+    ): uniffi.opad_core.ThemePalette {
+        fun pick(vararg keys: String, fallback: UInt): UInt {
+            for (k in keys) {
+                parseHexRgb(hexMap[k])?.let { return it }
+            }
+            return fallback
+        }
+        val bg = pick("bg", "background", fallback = base?.bg ?: 0x1A1B26u)
+        val surface = pick("surface", "bg_surface", "card", fallback = base?.surface ?: 0x24283Bu)
+        val fg = pick("fg", "foreground", fallback = base?.fg ?: 0xC0CAF5u)
+        val fgMuted = pick("fg_muted", "fgMuted", "muted_fg", fallback = base?.fgMuted ?: 0x565F89u)
+        val accent = pick("accent", "primary", fallback = base?.accent ?: 0x7AA2F7u)
+        val muted = pick("muted", "border", fallback = base?.muted ?: 0x414868u)
+        val selectionBg = pick("selection_bg", "selectionBg", "selection_background", fallback = base?.selectionBg ?: 0x33467Cu)
+        val selectionFg = pick("selection_fg", "selectionFg", "selection_foreground", fallback = base?.selectionFg ?: fg)
+        val cursor = pick("cursor", fallback = base?.cursor ?: accent)
+        val baseAnsi = base?.ansi ?: List(16) { fg }
+        val ansi = List(16) { idx ->
+            pick("color$idx", "ansi$idx", "ansi_$idx", fallback = baseAnsi.getOrElse(idx) { fg })
+        }
+        return uniffi.opad_core.ThemePalette(
+            bg = bg,
+            surface = surface,
+            fg = fg,
+            fgMuted = fgMuted,
+            accent = accent,
+            muted = muted,
+            selectionBg = selectionBg,
+            selectionFg = selectionFg,
+            cursor = cursor,
+            ansi = ansi,
+            isDark = isDark,
+        )
+    }
+
+    fun parseBarStyle(barStyle: String): BarBackgroundMode = when (barStyle.trim().lowercase()) {
+        "solid", "opaque" -> BarBackgroundMode.OPAQUE
+        "glass", "glassy", "translucent" -> BarBackgroundMode.GLASSY
+        "none", "transparent", "clear", "mist" -> BarBackgroundMode.NONE
+        else -> barParseBackground(barStyle)
+    }
+
+    fun resolveWallpaperIndex(candidates: List<String>, wallpaperId: String): Int? {
+        if (candidates.isEmpty() || wallpaperId.isBlank()) return null
+        val exactIdx = candidates.indexOfFirst {
+            it.equals(wallpaperId, ignoreCase = true) ||
+                it.substringBeforeLast('.').equals(wallpaperId, ignoreCase = true)
+        }
+        if (exactIdx >= 0) return exactIdx
+        val numeric = wallpaperId.trim().toIntOrNull()
+        if (numeric != null) return Math.floorMod(numeric, candidates.size)
+        return 0
+    }
+}
 
 enum class ShellModal {
     NONE,
@@ -125,6 +248,51 @@ class ShellState(
         private set
     var placements by mutableStateOf<List<WmTilePlacement>>(emptyList())
         private set
+    var dividers by mutableStateOf<List<WmDividerInfo>>(emptyList())
+        private set
+
+    data class PointerDragGhost(val tileId: String, val rect: WmRect)
+
+    private sealed class ActivePointerDrag {
+        abstract val tileId: String
+        abstract val startX: Double
+        abstract val startY: Double
+
+        data class FloatingMove(
+            override val tileId: String,
+            override val startX: Double,
+            override val startY: Double,
+            var lastX: Double,
+            var lastY: Double,
+        ) : ActivePointerDrag()
+
+        data class CornerResize(
+            override val tileId: String,
+            val corner: WmCorner,
+            override val startX: Double,
+            override val startY: Double,
+        ) : ActivePointerDrag()
+
+        data class TiledMove(
+            override val tileId: String,
+            val startRect: WmRect,
+            override val startX: Double,
+            override val startY: Double,
+            var lastX: Double,
+            var lastY: Double,
+            val isScrolling: Boolean,
+        ) : ActivePointerDrag()
+    }
+
+    var pointerDragGhost by mutableStateOf<PointerDragGhost?>(null)
+        private set
+    var tileDropPreview by mutableStateOf<WmDropPreview?>(null)
+        private set
+    var isPointerDragging by mutableStateOf(false)
+        private set
+    var wingDragEdgeHighlight by mutableStateOf(false)
+        private set
+    private var activePointerDrag: ActivePointerDrag? = null
 
     var barPosition by mutableStateOf(BarPositionMode.TOP)
         private set
@@ -204,6 +372,13 @@ class ShellState(
         private set
     var screensaverStillEffect by mutableStateOf<ScreensaverEffect?>(null)
     var screensaverStillTimeSec by mutableStateOf<Double?>(null)
+    var screensaverSyncedEffect by mutableStateOf<ScreensaverEffect?>(null)
+        private set
+    var screensaverSyncedSeed by mutableStateOf<Long?>(null)
+        private set
+    var screensaverSyncedStartedAtMs by mutableLongStateOf(0L)
+        private set
+    var onLocalScreensaverWake: (() -> Unit)? = null
     private var screensaverStartedWallMs: Long = 0L
     private var lastActivityWallMs: Long = System.currentTimeMillis()
     private val wallpaperIndexByTheme = mutableMapOf<String, Int>()
@@ -246,6 +421,8 @@ class ShellState(
     val terminalControllers = mutableMapOf<String, TerminalController>()
     var savedHosts by mutableStateOf<List<SshTarget>>(emptyList())
         private set
+    var remoteCommands by mutableStateOf<List<String>>(emptyList())
+        private set
     var rootfsInstallState by mutableStateOf<RootfsInstallState>(
         if (proot.isArchRootfsInstalled()) RootfsInstallState.Ready else RootfsInstallState.Idle,
     )
@@ -253,6 +430,12 @@ class ShellState(
     private var archInstallJob: Job? = null
 
     val browserUrls = mutableMapOf<String, String>()
+    val pendingWebScroll = mutableMapOf<String, Pair<Int, Int>>()
+    val webScrollOffsets = mutableMapOf<String, Pair<Double, Double>>()
+    val webViewRefs = mutableMapOf<String, android.webkit.WebView>()
+    val webDesktopMode = mutableMapOf<String, Boolean>()
+    var wingModeOverlayBar by mutableStateOf(false)
+    var wingController: org.omarchypad.shell.wing.WingController? = null
     val noteFiles = mutableMapOf<String, File>()
 
     init {
@@ -307,6 +490,184 @@ class ShellState(
     fun refreshWmState() {
         desktop = engine.snapshot()
         placements = engine.layoutPlacements(stageArea)
+        dividers = engine.tiledDividers(stageArea)
+    }
+
+    fun setDividerRatio(splitId: String, ratio: Double) {
+        if (engine.setDividerRatio(splitId, ratio, stageArea)) {
+            refreshWmState()
+        }
+    }
+
+    fun beginCornerResize(tileId: String, cursorX: Double, cursorY: Double): WmCorner? =
+        engine.beginCornerResize(tileId, cursorX, cursorY, stageArea)
+
+    fun updateCornerResize(tileId: String, corner: WmCorner, dx: Double, dy: Double) {
+        if (engine.updateCornerResize(tileId, corner, dx, dy, stageArea)) {
+            refreshWmState()
+        }
+    }
+
+    fun endCornerResize() {
+        engine.endCornerResize()
+    }
+
+    fun beginPointerDrag(xDp: Double, yDp: Double, secondaryOrShift: Boolean): Boolean {
+        val visible = placements.filter { !it.hidden && !it.minimized }.sortedBy { it.zIndex }
+        val hit = visible.lastOrNull { p ->
+            val topY = if (p.floatingChrome) (p.rect.y - 30.0).coerceAtLeast(0.0) else p.rect.y
+            val bottomY = p.rect.y + p.rect.h
+            xDp >= p.rect.x && xDp <= p.rect.x + p.rect.w && yDp >= topY && yDp <= bottomY
+        } ?: return false
+        focusTile(hit.id)
+        isPointerDragging = true
+        if (secondaryOrShift) {
+            val corner = engine.beginCornerResize(hit.id, xDp, yDp, stageArea)
+            if (corner != null) {
+                activePointerDrag = ActivePointerDrag.CornerResize(hit.id, corner, xDp, yDp)
+                return true
+            }
+            isPointerDragging = false
+            return false
+        }
+        if (hit.floatingChrome) {
+            activePointerDrag = ActivePointerDrag.FloatingMove(hit.id, xDp, yDp, xDp, yDp)
+            return true
+        }
+        val scrolling = activeWorkspace.layoutMode == WmLayoutMode.SCROLLING
+        activePointerDrag = ActivePointerDrag.TiledMove(hit.id, hit.rect, xDp, yDp, xDp, yDp, scrolling)
+        pointerDragGhost = PointerDragGhost(hit.id, hit.rect)
+        return true
+    }
+
+    fun beginExternalTileDrag(tileId: String, xDp: Double, yDp: Double): Boolean {
+        refreshWmState()
+        val p = placements.firstOrNull { it.id == tileId } ?: return false
+        focusTile(tileId)
+        val ghostRect = WmRect(
+            x = (xDp - p.rect.w / 2.0).coerceIn(stageArea.x, (stageArea.x + stageArea.w - p.rect.w).coerceAtLeast(stageArea.x)),
+            y = (yDp - p.rect.h / 2.0).coerceIn(stageArea.y, (stageArea.y + stageArea.h - p.rect.h).coerceAtLeast(stageArea.y)),
+            w = p.rect.w,
+            h = p.rect.h,
+        )
+        isPointerDragging = true
+        activePointerDrag = ActivePointerDrag.TiledMove(
+            tileId = tileId,
+            startRect = ghostRect,
+            startX = xDp,
+            startY = yDp,
+            lastX = xDp,
+            lastY = yDp,
+            isScrolling = activeWorkspace.layoutMode == WmLayoutMode.SCROLLING,
+        )
+        pointerDragGhost = PointerDragGhost(tileId, ghostRect)
+        tileDropPreview = engine.previewTileDrop(tileId, xDp, yDp, stageArea)
+        return true
+    }
+
+    fun updatePointerDrag(xDp: Double, yDp: Double) {
+        val drag = activePointerDrag ?: return
+        when (drag) {
+            is ActivePointerDrag.FloatingMove -> {
+                val dx = xDp - drag.lastX
+                val dy = yDp - drag.lastY
+                drag.lastX = xDp
+                drag.lastY = yDp
+                if (dx != 0.0 || dy != 0.0) {
+                    engine.moveFloating(drag.tileId, dx, dy, stageArea)
+                    refreshWmState()
+                }
+            }
+            is ActivePointerDrag.CornerResize -> {
+                val dx = xDp - drag.startX
+                val dy = yDp - drag.startY
+                if (engine.updateCornerResize(drag.tileId, drag.corner, dx, dy, stageArea)) {
+                    refreshWmState()
+                }
+            }
+            is ActivePointerDrag.TiledMove -> {
+                drag.lastX = xDp
+                drag.lastY = yDp
+                val dx = xDp - drag.startX
+                val dy = yDp - drag.startY
+                pointerDragGhost = PointerDragGhost(
+                    tileId = drag.tileId,
+                    rect = WmRect(
+                        x = drag.startRect.x + dx,
+                        y = drag.startRect.y + dy,
+                        w = drag.startRect.w,
+                        h = drag.startRect.h,
+                    ),
+                )
+                val wing = wingController
+                if (wing != null && wing.isConnected) {
+                    val crossedHostEdge = when (wing.arrangement) {
+                        uniffi.opad_core.WingArrangement.WING_ON_RIGHT -> xDp <= stageArea.x + 6.0
+                        uniffi.opad_core.WingArrangement.WING_ON_LEFT -> xDp >= stageArea.x + stageArea.w - 6.0
+                    }
+                    if (crossedHostEdge) {
+                        val normY = ((yDp - stageArea.y) / stageArea.h.coerceAtLeast(1.0)).coerceIn(0.05, 0.95)
+                        val tileId = drag.tileId
+                        activePointerDrag = null
+                        pointerDragGhost = null
+                        tileDropPreview = null
+                        wingDragEdgeHighlight = false
+                        isPointerDragging = false
+                        focusTile(tileId)
+                        wing.throwFocusedPaneToHost(startDrag = true, dropNormY = normY)
+                        wing.recallCursorToHostAfterThrow()
+                        return
+                    }
+                    val edgeThreshold = 24.0
+                    val nearHostEdge = when (wing.arrangement) {
+                        uniffi.opad_core.WingArrangement.WING_ON_RIGHT -> xDp <= stageArea.x + edgeThreshold
+                        uniffi.opad_core.WingArrangement.WING_ON_LEFT -> xDp >= stageArea.x + stageArea.w - edgeThreshold
+                    }
+                    wingDragEdgeHighlight = nearHostEdge
+                } else {
+                    wingDragEdgeHighlight = false
+                }
+                tileDropPreview = if (wingDragEdgeHighlight) {
+                    null
+                } else {
+                    engine.previewTileDrop(drag.tileId, xDp, yDp, stageArea)
+                }
+            }
+        }
+    }
+
+    fun endPointerDrag(cancelled: Boolean) {
+        val drag = activePointerDrag ?: return
+        val throwBack = wingDragEdgeHighlight && !cancelled
+        activePointerDrag = null
+        pointerDragGhost = null
+        tileDropPreview = null
+        wingDragEdgeHighlight = false
+        isPointerDragging = false
+        when (drag) {
+            is ActivePointerDrag.CornerResize -> {
+                engine.endCornerResize()
+                refreshWmState()
+            }
+            is ActivePointerDrag.FloatingMove -> {
+                refreshWmState()
+            }
+            is ActivePointerDrag.TiledMove -> {
+                if (cancelled) {
+                    refreshWmState()
+                    return
+                }
+                if (throwBack) {
+                    val normY = ((drag.lastY - stageArea.y) / stageArea.h.coerceAtLeast(1.0)).coerceIn(0.0, 1.0)
+                    focusTile(drag.tileId)
+                    wingController?.throwFocusedPaneToHost(startDrag = false, dropNormY = normY)
+                    return
+                }
+                if (engine.commitTileDrop(drag.tileId, drag.lastX, drag.lastY, stageArea)) {
+                    refreshWmState()
+                }
+            }
+        }
     }
 
     fun workspaceSlots(): List<BarWorkspaceSlot> {
@@ -453,6 +814,8 @@ class ShellState(
         engine.closeTile(tileId, stageArea)
         terminalControllers.remove(tileId)?.close()
         browserUrls.remove(tileId)
+        webScrollOffsets.remove(tileId)
+        webViewRefs.remove(tileId)
         noteFiles.remove(tileId)
         refreshWmState()
     }
@@ -578,6 +941,28 @@ class ShellState(
 
     fun performAction(action: ShellAction) {
         when (action) {
+            ShellAction.OpenOmarchyMenu,
+            ShellAction.OpenAppGrid,
+            ShellAction.OpenSettings,
+            ShellAction.OpenThemeSwitcher,
+            ShellAction.OpenPluginStore,
+            ShellAction.OpenKeybindings,
+            ShellAction.OpenTerminal,
+            ShellAction.OpenBrowser,
+            ShellAction.OpenFiles,
+            ShellAction.OpenNotes,
+            ShellAction.OpenGameVibes,
+            ShellAction.OpenCalculator,
+            ShellAction.OpenSketch,
+            ShellAction.OpenClipboard,
+            ShellAction.OpenEmojiPicker,
+            ShellAction.ToggleQuakeConsole,
+            ShellAction.ToggleScratchpad -> {
+                wingController?.liveWorkspaceActive = true
+            }
+            else -> Unit
+        }
+        when (action) {
             ShellAction.OpenOmarchyMenu -> toggleModal(ShellModal.OMARCHY_MENU)
             ShellAction.OpenAppGrid -> toggleModal(ShellModal.APP_GRID)
             ShellAction.OpenLockScreen -> {
@@ -631,8 +1016,7 @@ class ShellState(
             ShellAction.MinimizeFocused -> {
                 if (engine.toggleMinimize()) {
                     refreshWmState()
-                } else {
-                    postNotification("Minimize", "Available in Floating layout (Super + L)", "󰖰")
+                    showOsd("󰖰", "Minimized")
                 }
             }
             ShellAction.UnminimizeLast -> {
@@ -640,9 +1024,38 @@ class ShellState(
                 refreshWmState()
             }
             ShellAction.CloseFocused -> {
-                engine.closeFocused(stageArea)?.let { id ->
+                when (ShellCloseFocusedPolicy.decide(activeBarPanel, activeModal)) {
+                    CloseFocusedOutcome.CLOSE_BAR_PANEL -> {
+                        activeBarPanel = null
+                        return
+                    }
+                    CloseFocusedOutcome.DISMISS_MODAL -> {
+                        if (activeModal == ShellModal.SCREENSAVER) {
+                            wakeScreensaver(fromKey = true)
+                        } else {
+                            activeModal = ShellModal.NONE
+                        }
+                        return
+                    }
+                    CloseFocusedOutcome.CLOSE_WM_TILE -> {
+                        engine.closeFocused(stageArea)?.let { id ->
+                            terminalControllers.remove(id)?.close()
+                            browserUrls.remove(id)
+                            webScrollOffsets.remove(id)
+                            webViewRefs.remove(id)
+                            noteFiles.remove(id)
+                        }
+                        refreshWmState()
+                    }
+                }
+            }
+            ShellAction.CloseAllTiles -> {
+                val closed = engine.closeAllTiles()
+                for (id in closed) {
                     terminalControllers.remove(id)?.close()
                     browserUrls.remove(id)
+                    webScrollOffsets.remove(id)
+                    webViewRefs.remove(id)
                     noteFiles.remove(id)
                 }
                 refreshWmState()
@@ -655,12 +1068,67 @@ class ShellState(
                 engine.toggleMonocle()
                 refreshWmState()
             }
+            ShellAction.ToggleMaximized -> {
+                if (engine.toggleMaximized(null, stageArea)) {
+                    refreshWmState()
+                } else {
+                    engine.toggleMonocle()
+                    refreshWmState()
+                }
+            }
+            ShellAction.ToggleScratchpad -> {
+                engine.toggleScratchpad(stageArea)
+                refreshWmState()
+            }
+            ShellAction.ToggleQuakeConsole -> {
+                if (engine.scratchpadCount() == 0u && !engine.scratchpadVisible()) {
+                    openTile("terminal", "Quake Terminal")
+                    engine.moveFocusedToScratchpad(stageArea)
+                }
+                engine.toggleScratchpad(stageArea)
+                refreshWmState()
+            }
+            ShellAction.MoveToScratchpad -> {
+                if (engine.moveFocusedToScratchpad(stageArea)) {
+                    refreshWmState()
+                    showOsd("󰖲", "Sent to Scratchpad")
+                }
+            }
+            ShellAction.SaveFocusedWidth -> {
+                if (engine.saveFocusedWidth(stageArea) != null) {
+                    showOsd("󰖲", "Width saved")
+                }
+            }
+            ShellAction.RestoreFocusedWidth -> {
+                if (engine.restoreFocusedWidth(stageArea)) {
+                    refreshWmState()
+                    showOsd("󰖲", "Width restored")
+                }
+            }
             is ShellAction.SwitchWorkspace -> switchWorkspace(action.index)
+            is ShellAction.SwitchWorkspaceRelative -> {
+                engine.switchWorkspaceRelative(action.delta)
+                refreshWmState()
+            }
+            ShellAction.SwitchToFormerWorkspace -> {
+                engine.switchToFormerWorkspace()
+                refreshWmState()
+            }
             is ShellAction.MoveToWorkspace -> {
-                if (engine.moveFocusedToWorkspace(action.index.toUInt(), stageArea)) {
+                if (engine.moveFocusedToWorkspace(action.index.toUInt(), true, stageArea)) {
                     refreshWmState()
                     postNotification("Moved Window", "Sent to Workspace ${action.index + 1}", "󰁔")
                 }
+            }
+            is ShellAction.MoveToWorkspaceSilent -> {
+                if (engine.moveFocusedToWorkspace(action.index.toUInt(), false, stageArea)) {
+                    refreshWmState()
+                    postNotification("Moved Window", "Silently sent to Workspace ${action.index + 1}", "󰁔")
+                }
+            }
+            is ShellAction.CycleFocus -> {
+                engine.cycleFocus(action.forward)
+                refreshWmState()
             }
             is ShellAction.FocusDirection -> {
                 engine.focusDirection(action.direction, stageArea)
@@ -673,6 +1141,15 @@ class ShellState(
             is ShellAction.ResizeDirection -> {
                 engine.resizeFocused(action.direction, 0.08, stageArea)
                 refreshWmState()
+            }
+            is ShellAction.ResizeFineDirection -> {
+                engine.resizeFocused(action.direction, 0.01, stageArea)
+                refreshWmState()
+            }
+            is ShellAction.ResizePixels -> {
+                if (engine.resizeFocusedPixels(action.dx, action.dy, stageArea)) {
+                    refreshWmState()
+                }
             }
             ShellAction.DismissOverlay -> {
                 activeModal = ShellModal.NONE
@@ -713,6 +1190,9 @@ class ShellState(
 
     fun startScreensaver(stillEffect: ScreensaverEffect? = null, stillTimeSec: Double? = null) {
         dismissWorkspacePreview()
+        screensaverSyncedEffect = null
+        screensaverSyncedSeed = null
+        screensaverSyncedStartedAtMs = 0L
         screensaverStillEffect = stillEffect
         screensaverStillTimeSec = stillTimeSec
         screensaverStartNanos = System.nanoTime()
@@ -720,18 +1200,57 @@ class ShellState(
         activeModal = ShellModal.SCREENSAVER
     }
 
+    /**
+     * Applies lockstep `screensaver_sync` from the Wing host without echoing back.
+     */
+    fun applyRemoteScreensaverSync(
+        active: Boolean,
+        effectName: String,
+        seed: Long,
+        startedAtMs: Long,
+    ) {
+        if (active) {
+            dismissWorkspacePreview()
+            activeBarPanel = null
+            screensaverStillEffect = null
+            screensaverStillTimeSec = null
+            screensaverSyncedEffect = ScreensaverEffect.fromWireName(effectName)
+            screensaverSyncedSeed = seed
+            screensaverSyncedStartedAtMs = startedAtMs
+            screensaverStartNanos = if (seed != 0L) seed else System.nanoTime()
+            screensaverStartedWallMs = if (startedAtMs > 0L) startedAtMs else System.currentTimeMillis()
+            activeModal = ShellModal.SCREENSAVER
+        } else {
+            lastActivityWallMs = System.currentTimeMillis()
+            screensaverSyncedEffect = null
+            screensaverSyncedSeed = null
+            screensaverSyncedStartedAtMs = 0L
+            screensaverStillEffect = null
+            screensaverStillTimeSec = null
+            if (activeModal == ShellModal.SCREENSAVER) {
+                activeModal = ShellModal.NONE
+            }
+        }
+    }
+
     fun wakeScreensaver(fromKey: Boolean = false): Boolean {
         if (activeModal != ShellModal.SCREENSAVER) return false
         val now = System.currentTimeMillis()
-        // Match Core/ScreensaverModel.swift startGrace (500 ms) so Return opening Trigger->Screensaver never wakes it.
-        if (fromKey && now - screensaverStartedWallMs < 500L) {
+        val isSyncedFromHost = screensaverSyncedSeed != null
+        // Match Core/ScreensaverModel.swift startGrace (500 ms) for locally triggered screensaver only;
+        // remotely synced screensaver wakes immediately on any touch or keypress and notifies host.
+        if (!isSyncedFromHost && fromKey && now - screensaverStartedWallMs < 500L) {
             lastActivityWallMs = now
             return false
         }
         lastActivityWallMs = now
         screensaverStillEffect = null
         screensaverStillTimeSec = null
+        screensaverSyncedEffect = null
+        screensaverSyncedSeed = null
+        screensaverSyncedStartedAtMs = 0L
         activeModal = ShellModal.NONE
+        onLocalScreensaverWake?.invoke()
         return true
     }
 
@@ -739,11 +1258,102 @@ class ShellState(
         lastActivityWallMs = System.currentTimeMillis()
     }
 
+    /**
+     * True while running as a connected/reconnecting Wing secondary display:
+     * the primary host owns the unified idle clock so both monitors sleep & wake together.
+     */
+    fun isIndependentIdleSuppressed(): Boolean {
+        val wing = wingController ?: return false
+        return ScreensaverIdlePolicy.isIndependentIdleSuppressed(
+            displayMode = wing.displayMode,
+            keepWorkspaceVisible = wing.keepWorkspaceVisible,
+        )
+    }
+
     fun checkScreensaverIdleTick(nowMs: Long = System.currentTimeMillis()) {
-        if (screensaverIdleSeconds <= 0) return
-        if (activeModal == ShellModal.SCREENSAVER || activeModal == ShellModal.LOCK_SCREEN) return
-        if (nowMs - lastActivityWallMs >= screensaverIdleSeconds * 1000L) {
+        val wing = wingController
+        if (ScreensaverIdlePolicy.shouldTriggerLocalIdle(
+                displayMode = wing?.displayMode,
+                keepWorkspaceVisible = wing?.keepWorkspaceVisible == true,
+                idleSeconds = screensaverIdleSeconds,
+                activeModal = activeModal,
+                lastActivityWallMs = lastActivityWallMs,
+                nowMs = nowMs,
+            )
+        ) {
             startScreensaver()
+        }
+    }
+
+    /**
+     * Applies full host `appearance_sync` (theme, palette hex overrides, wallpaper, bar style,
+     * animations setting, and lock state) so the secondary display mirrors the primary OS 1:1.
+     */
+    fun applyAppearanceSync(
+        themeSlug: String,
+        themeName: String,
+        isDark: Boolean,
+        paletteHex: Map<String, String> = emptyMap(),
+        wallpaperId: String? = null,
+        barStyle: String? = null,
+        animationsEnabled: Boolean? = null,
+        locked: Boolean? = null,
+    ) {
+        val normalizedSlug = themeSlug.removePrefix("stock:").trim()
+        val matched = if (normalizedSlug.isNotEmpty() || themeName.isNotBlank()) {
+            themes.firstOrNull {
+                (normalizedSlug.isNotEmpty() && (it.slug.equals(normalizedSlug, ignoreCase = true) || it.id.equals(themeSlug, ignoreCase = true))) ||
+                    (themeName.isNotBlank() && it.name.equals(themeName, ignoreCase = true))
+            }
+        } else {
+            null
+        }
+        if (matched != null) {
+            selectTheme(matched.id, animate = false)
+        }
+        if (paletteHex.isNotEmpty()) {
+            val baseTheme = matched ?: currentTheme
+            val basePalette = baseTheme?.palette
+            val merged = AppearanceSyncMapper.mergePalette(basePalette, paletteHex, isDark)
+            val resolvedSlug = normalizedSlug.ifEmpty { baseTheme?.slug ?: "synced" }
+            val resolvedName = themeName.ifBlank { baseTheme?.name ?: resolvedSlug }
+            val syncedTheme = LoadedTheme(
+                id = matched?.id ?: "synced:$resolvedSlug",
+                slug = resolvedSlug,
+                name = resolvedName,
+                palette = merged,
+                isUserInstalled = matched?.isUserInstalled ?: false,
+            )
+            previousTheme = currentTheme
+            currentTheme = syncedTheme
+            terminalControllers.values.forEach { it.applyTheme(merged) }
+        }
+        if (!wallpaperId.isNullOrBlank()) {
+            val slug = currentTheme?.slug ?: normalizedSlug
+            if (slug.isNotBlank()) {
+                val candidates = assets.listWallpapers(slug)
+                val chosenIdx = AppearanceSyncMapper.resolveWallpaperIndex(candidates, wallpaperId)
+                if (chosenIdx != null) {
+                    wallpaperIndexByTheme[slug] = chosenIdx
+                    previousWallpaper = currentWallpaper
+                    currentWallpaper = assets.loadWallpaper(slug, chosenIdx)
+                }
+            }
+        }
+        if (!barStyle.isNullOrBlank()) {
+            updateBarBackground(AppearanceSyncMapper.parseBarStyle(barStyle))
+        }
+        if (animationsEnabled != null) {
+            this.animationsEnabled = animationsEnabled
+        }
+        if (locked != null) {
+            if (locked) {
+                dismissWorkspacePreview()
+                activeBarPanel = null
+                activeModal = ShellModal.LOCK_SCREEN
+            } else if (activeModal == ShellModal.LOCK_SCREEN) {
+                unlockScreen()
+            }
         }
     }
 
@@ -1039,6 +1649,7 @@ class ShellState(
                 rootfsInstallState = state
                 onExtraCallback?.invoke(state)
                 if (state == RootfsInstallState.Ready) {
+                    proot.syncSshHostFiles(savedHosts, effectiveRemoteCommands())
                     postNotification("Arch Linux Ready", "Local proot Arch ARM64 installed", "󰣇")
                 }
             }
@@ -1052,34 +1663,88 @@ class ShellState(
     }
 
     fun loadSavedHostsFromConfig() {
+        val prefCommands = SshHostsBridge.parseRemoteCommandsCsv(prefs.getString("remote_commands_csv", "") ?: "")
         if (!configFile.isFile) {
             savedHosts = emptyList()
+            remoteCommands = prefCommands
+            proot.syncSshHostFiles(savedHosts, effectiveRemoteCommands())
             return
         }
         runCatching {
             val root = org.json.JSONObject(configFile.readText())
-            val arr = root.optJSONArray("hosts") ?: return@runCatching
             val parsed = mutableListOf<SshTarget>()
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                val hostname = obj.optString("hostname").trim()
-                val username = obj.optString("username").trim()
-                if (hostname.isEmpty() || username.isEmpty()) continue
-                val port = obj.optInt("port", 22).coerceIn(1, 65535)
-                val name = obj.optString("name").trim().ifEmpty { "$username@$hostname" }
-                val attach = obj.optString("attachCommand").trim().ifEmpty { null }
-                parsed += SshTarget(username = username, hostname = hostname, port = port, name = name, attachCommand = attach)
+            val arr = root.optJSONArray("hosts")
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val hostname = obj.optString("hostname").trim()
+                    val username = obj.optString("username").trim()
+                    if (hostname.isEmpty() || username.isEmpty()) continue
+                    val port = obj.optInt("port", 22).coerceIn(1, 65535)
+                    val name = obj.optString("name").trim().ifEmpty { "$username@$hostname" }
+                    val attach = obj.optString("attachCommand").trim().ifEmpty { null }
+                    val isDefault = obj.optBoolean("isDefault", false)
+                    parsed += SshTarget(
+                        username = username,
+                        hostname = hostname,
+                        port = port,
+                        name = name,
+                        attachCommand = attach,
+                        isDefault = isDefault,
+                    )
+                }
             }
             savedHosts = parsed
+
+            val jsonCommands = mutableListOf<String>()
+            val cmdArr = root.optJSONArray("remoteCommands")
+            if (cmdArr != null) {
+                for (i in 0 until cmdArr.length()) {
+                    val token = cmdArr.optString(i).trim()
+                    if (token.isNotEmpty()) jsonCommands += token
+                }
+            }
+            remoteCommands = SshHostsBridge.mergeRemoteCommands(jsonCommands, prefCommands)
+            proot.syncSshHostFiles(savedHosts, effectiveRemoteCommands())
         }
+    }
+
+    fun effectiveRemoteCommands(): List<String> =
+        SshHostsBridge.mergeRemoteCommands(remoteCommands, proot.readProotRemoteCommands())
+
+    fun setDefaultSshHost(hostId: String) {
+        if (savedHosts.none { it.id == hostId }) return
+        val updated = savedHosts.map { it.copy(isDefault = it.id == hostId) }
+        savedHosts = updated
+        persistHostsToConfig(updated, remoteCommands)
+        proot.syncSshHostFiles(updated, effectiveRemoteCommands())
+        val chosen = updated.firstOrNull { it.id == hostId }
+        if (chosen != null) {
+            showOsd("★", "Default SSH · ${chosen.name}")
+        }
+    }
+
+    fun updateRemoteCommands(commands: List<String>) {
+        val cleaned = SshHostsBridge.mergeRemoteCommands(commands)
+        remoteCommands = cleaned
+        prefs.edit().putString("remote_commands_csv", cleaned.joinToString(",")).apply()
+        persistHostsToConfig(savedHosts, cleaned)
+        proot.syncSshHostFiles(savedHosts, effectiveRemoteCommands())
+        showOsd("❯", if (cleaned.isEmpty()) "Remote commands cleared" else "Commands · ${cleaned.joinToString(", ")}")
     }
 
     fun saveSshHost(target: SshTarget, password: String? = null, privateKeyPem: String? = null) {
         if (!password.isNullOrEmpty()) credentials.savePassword(target.id, password)
         if (!privateKeyPem.isNullOrBlank()) credentials.savePrivateKey(target.id, privateKeyPem)
-        val updated = savedHosts.filterNot { it.id == target.id } + target
+        val existingDefault = savedHosts.firstOrNull { it.id == target.id }?.isDefault == true
+        val effectiveTarget = if (target.isDefault || existingDefault) target.copy(isDefault = true) else target
+        val others = savedHosts.filterNot { it.id == target.id }.map {
+            if (effectiveTarget.isDefault) it.copy(isDefault = false) else it
+        }
+        val updated = others + effectiveTarget
         savedHosts = updated
-        persistHostsToConfig(updated)
+        persistHostsToConfig(updated, remoteCommands)
+        proot.syncSshHostFiles(updated, effectiveRemoteCommands())
         postNotification("Saved SSH Host", target.name, "󰣀")
     }
 
@@ -1087,10 +1752,11 @@ class ShellState(
         credentials.remove(hostId)
         val updated = savedHosts.filterNot { it.id == hostId }
         savedHosts = updated
-        persistHostsToConfig(updated)
+        persistHostsToConfig(updated, remoteCommands)
+        proot.syncSshHostFiles(updated, effectiveRemoteCommands())
     }
 
-    private fun persistHostsToConfig(hosts: List<SshTarget>) {
+    private fun persistHostsToConfig(hosts: List<SshTarget>, commands: List<String> = remoteCommands) {
         runCatching {
             val root = if (configFile.isFile) {
                 runCatching { org.json.JSONObject(configFile.readText()) }.getOrDefault(org.json.JSONObject())
@@ -1105,9 +1771,15 @@ class ShellState(
                 obj.put("username", h.username)
                 if (h.port != 22) obj.put("port", h.port)
                 if (!h.attachCommand.isNullOrBlank()) obj.put("attachCommand", h.attachCommand)
+                if (h.isDefault) obj.put("isDefault", true)
                 arr.put(obj)
             }
             root.put("hosts", arr)
+            val cmdArr = org.json.JSONArray()
+            for (cmd in commands) {
+                cmdArr.put(cmd)
+            }
+            root.put("remoteCommands", cmdArr)
             configFile.writeText(root.toString(2))
         }
     }
@@ -1317,6 +1989,18 @@ class ShellState(
                 }
                 return "{\"ok\":true,\"entries\":[$escaped]}"
             }
+
+            override fun wingStatusJson(): String =
+                wingController?.wingStatusJson()
+                    ?: "{\"ok\":true,\"role\":\"wing\",\"connected\":false,\"state\":\"idle\"}"
+
+            override fun wingConnectPeerJson(body: String): String =
+                wingController?.connectFromControlApi(body)
+                    ?: "{\"ok\":false,\"error\":\"wing controller unavailable\"}"
+
+            override fun wingDisconnectJson(): String =
+                wingController?.disconnectFromControlApi()
+                    ?: "{\"ok\":true,\"disconnected\":true}"
         }
         val srv = ControlApiServer(
             delegate = delegate,

@@ -42,6 +42,7 @@ enum class TerminalMode(val label: String) {
     ANDROID_SH("sh"),
     SSH_CONNECTING("ssh…"),
     SSH_CONNECTED("ssh"),
+    WING_PTY_PROXY("wing-pty"),
 }
 
 /**
@@ -72,14 +73,41 @@ class TerminalController(
     @Volatile private var cols = 80
     @Volatile private var rows = 24
     @Volatile private var sshSession: SshSession? = null
+    @Volatile var activeSshTarget: SshTarget? = null
+        private set
     @Volatile private var localProcess: LocalProcessSession? = null
+    @Volatile private var wingPtyStreamId: String? = null
+    val activeWingPtyStreamId: String? get() = wingPtyStreamId
+    @Volatile private var wingPtyStdinSender: ((ByteArray) -> Unit)? = null
+    @Volatile private var wingPtyResizeSender: ((Int, Int) -> Unit)? = null
+
+    /**
+     * Resolves the SSH target profile for bidirectional Wing pane-throw fidelity:
+     * prefers active SSH session target, then explicit tile address/alias, then default saved host if in SSH mode.
+     */
+    fun resolveSshTargetForThrow(): SshTarget? {
+        activeSshTarget?.let { return it }
+        if (!initialHostAddress.isNullOrBlank()) {
+            val saved = SshHostsBridge.resolveHostAlias(initialHostAddress, shell.savedHosts)
+                ?: shell.savedHosts.firstOrNull {
+                    it.id == initialHostAddress || it.name.equals(initialHostAddress, ignoreCase = true)
+                }
+            if (saved != null) return saved
+            SshTargetParser.parse(initialHostAddress)?.let { return it }
+        }
+        if (mode == TerminalMode.SSH_CONNECTED || mode == TerminalMode.SSH_CONNECTING) {
+            return SshHostsBridge.resolveDefaultTarget(shell.savedHosts)
+        }
+        return null
+    }
     private var readerJob: Job? = null
     private var started = false
 
-    // DemoShell & inline password prompt state
+    // DemoShell & inline password / interactive host picker state
     private val lineBuffer = StringBuilder()
     private var pendingPasswordTarget: SshTarget? = null
     private val passwordBuffer = StringBuilder()
+    private var pendingHostPicker: List<SshTarget>? = null
 
     fun attachWebView(view: WebView) {
         webView = view
@@ -125,6 +153,35 @@ class TerminalController(
         cols = newCols.coerceIn(10, 400)
         rows = newRows.coerceIn(4, 200)
         sshSession?.resize(cols, rows)
+        if (mode == TerminalMode.WING_PTY_PROXY) {
+            wingPtyResizeSender?.invoke(cols, rows)
+        }
+    }
+
+    /**
+     * Attaches this terminal tile directly to an offline Wing TCP PTY proxy stream
+     * (e.g., iPad TinyEMU `opad-pty-mux`), rendering crisp 120 Hz vector text in xterm.js.
+     */
+    fun attachWingPtyProxy(
+        streamId: String,
+        label: String,
+        onStdin: (ByteArray) -> Unit,
+        onResize: (Int, Int) -> Unit,
+    ) {
+        teardownBackend()
+        started = true
+        wingPtyStreamId = streamId
+        wingPtyStdinSender = onStdin
+        wingPtyResizeSender = onResize
+        mode = TerminalMode.WING_PTY_PROXY
+        statusLabel = label.ifBlank { "Wing PTY" }
+        writeAnsi("\u001b[1;34m[wing-pty]\u001b[0m \u001b[90mAttached to $statusLabel ($streamId)\u001b[0m\r\n")
+        onResize(cols, rows)
+    }
+
+    fun feedWingPtyOutput(bytes: ByteArray) {
+        if (bytes.isEmpty()) return
+        emitBytes(bytes)
     }
 
     fun pasteFromClipboard() {
@@ -138,9 +195,10 @@ class TerminalController(
     private fun startDefaultBackend() {
         // Explicit host address requested?
         if (!initialHostAddress.isNullOrBlank()) {
-            val saved = shell.savedHosts.firstOrNull {
-                it.id == initialHostAddress || it.name.equals(initialHostAddress, ignoreCase = true)
-            }
+            val saved = SshHostsBridge.resolveHostAlias(initialHostAddress, shell.savedHosts)
+                ?: shell.savedHosts.firstOrNull {
+                    it.id == initialHostAddress || it.name.equals(initialHostAddress, ignoreCase = true)
+                }
             val parsed = saved ?: SshTargetParser.parse(initialHostAddress)
             if (parsed != null) {
                 connectSsh(parsed)
@@ -152,8 +210,8 @@ class TerminalController(
             startProotArch()
             return
         }
-        // 2. Saved SSH host configured -> connect straight to it!
-        val defaultHost = shell.savedHosts.firstOrNull()
+        // 2. Saved SSH host configured -> connect straight to default host!
+        val defaultHost = SshHostsBridge.resolveDefaultTarget(shell.savedHosts)
         if (defaultHost != null) {
             connectSsh(defaultHost)
             return
@@ -179,7 +237,12 @@ class TerminalController(
         statusLabel = "Terminal · arch-proot"
         writeAnsi("\u001b[1;32m[proot]\u001b[0m Starting local Arch Linux ARM (aarch64)...\r\n")
         try {
-            val proc = shell.proot.startArchSession(cols, rows)
+            val proc = shell.proot.startArchSession(
+                cols = cols,
+                rows = rows,
+                hosts = shell.savedHosts,
+                remoteCommands = shell.effectiveRemoteCommands(),
+            )
             localProcess = proc
             startStreamReader(proc.inputStream) {
                 writeAnsi("\r\n\u001b[33m[proot exited]\u001b[0m Returning to OPad shell.\r\n")
@@ -211,6 +274,7 @@ class TerminalController(
 
     fun connectSsh(target: SshTarget, explicitPassword: String? = null) {
         teardownBackend()
+        activeSshTarget = target
         val storedPassword = explicitPassword ?: shell.credentials.readPassword(target.id)
         val storedKey = shell.credentials.readPrivateKey(target.id)
         if (storedPassword == null && storedKey == null) {
@@ -283,6 +347,7 @@ class TerminalController(
         mode = TerminalMode.DEMO_SHELL
         statusLabel = "Terminal"
         pendingPasswordTarget = null
+        pendingHostPicker = null
         lineBuffer.clear()
         if (showWelcome) {
             writeAnsi("\u001b[1;34mOPad · Omarchy 4.6\u001b[0m \u001b[90m(opad-core ${uniffi.opad_core.coreVersion()} · xterm.js)\u001b[0m\r\n")
@@ -316,6 +381,10 @@ class TerminalController(
                 scope.launch(Dispatchers.IO) { localProcess?.write(effective) }
                 return
             }
+            TerminalMode.WING_PTY_PROXY -> {
+                wingPtyStdinSender?.invoke(effective)
+                return
+            }
             TerminalMode.DEMO_SHELL -> handleDemoShellBytes(effective)
         }
     }
@@ -323,6 +392,55 @@ class TerminalController(
     private fun handleDemoShellBytes(bytes: ByteArray) {
         val text = String(bytes, Charsets.UTF_8)
         for (ch in text) {
+            val hostPicker = pendingHostPicker
+            if (hostPicker != null) {
+                when (ch) {
+                    '\u001b', '\u0003', 'q', 'Q' -> {
+                        pendingHostPicker = null
+                        lineBuffer.clear()
+                        writeAnsi("\r\n")
+                        writePrompt()
+                    }
+                    '\r', '\n' -> {
+                        val choice = lineBuffer.toString().trim().toIntOrNull()
+                        lineBuffer.clear()
+                        pendingHostPicker = null
+                        writeAnsi("\r\n")
+                        if (choice != null && choice in 1..hostPicker.size) {
+                            connectSsh(hostPicker[choice - 1])
+                        } else {
+                            writePrompt()
+                        }
+                    }
+                    in '1'..'9' -> {
+                        if (lineBuffer.isEmpty() && hostPicker.size <= 9) {
+                            val idx = ch - '1'
+                            pendingHostPicker = null
+                            writeAnsi("$ch\r\n")
+                            if (idx in hostPicker.indices) {
+                                connectSsh(hostPicker[idx])
+                            } else {
+                                writePrompt()
+                            }
+                        } else {
+                            lineBuffer.append(ch)
+                            writeAnsi(ch.toString())
+                        }
+                    }
+                    '\u007f', '\b' -> {
+                        if (lineBuffer.isNotEmpty()) {
+                            lineBuffer.deleteCharAt(lineBuffer.length - 1)
+                            writeAnsi("\b \b")
+                        }
+                    }
+                    else -> if (ch.isDigit()) {
+                        lineBuffer.append(ch)
+                        writeAnsi(ch.toString())
+                    }
+                }
+                continue
+            }
+
             val pwTarget = pendingPasswordTarget
             if (pwTarget != null) {
                 when (ch) {
@@ -394,13 +512,17 @@ class TerminalController(
             }
             "help", "?" -> {
                 writeAnsi("  \u001b[1march\u001b[0m | \u001b[1minstall-linux\u001b[0m  Local Arch Linux ARM (proot)\r\n")
-                writeAnsi("  \u001b[1mssh user@host[:port]\u001b[0m   Live SSH2 PTY session\r\n")
+                writeAnsi("  \u001b[1mssh <alias|user@host>\u001b[0m Live SSH2 PTY session\r\n")
+                writeAnsi("  \u001b[1mhosts [--plain|--ui]\u001b[0m  List & connect saved SSH hosts (alias: ssh-help)\r\n")
                 writeAnsi("  \u001b[1msh\u001b[0m                     Local Android /system/bin/sh\r\n")
-                writeAnsi("  \u001b[1mhosts\u001b[0m                  Open Hosts & Local Linux setup\r\n")
                 writeAnsi("  \u001b[1mtheme [slug]\u001b[0m           Roll or select Omarchy theme\r\n")
                 writeAnsi("  \u001b[1mlayout\u001b[0m                 Cycle Dwindle / Floating / Scrolling\r\n")
                 writeAnsi("  \u001b[1mplugins\u001b[0m                Open PR-backed Plugin Store\r\n")
                 writeAnsi("  \u001b[1mkeys\u001b[0m | \u001b[1mtour\u001b[0m | \u001b[1mclear\u001b[0m    Cheat sheet / overview / clear\r\n")
+                val cmds = shell.effectiveRemoteCommands()
+                if (cmds.isNotEmpty()) {
+                    writeAnsi("  \u001b[1mQuick remote:\u001b[0m          ${cmds.joinToString(", ")} [alias] [args...]\r\n")
+                }
                 writePrompt()
             }
             "clear" -> {
@@ -417,15 +539,42 @@ class TerminalController(
             }
             "install-linux" -> triggerArchInstall()
             "ssh" -> {
-                val target = SshTargetParser.parse(cmd)
-                if (target == null) {
-                    writeAnsi("\u001b[31mUsage:\u001b[0m ssh [-p port] user@host[:port]\r\n")
-                    writePrompt()
+                val parsedDirect = SshTargetParser.parse(cmd)
+                if (parsedDirect != null) {
+                    connectSsh(parsedDirect)
+                } else if (parts.size >= 2 && !parts[1].startsWith("-")) {
+                    val resolvedAlias = SshHostsBridge.resolveHostAlias(parts[1], shell.savedHosts)
+                    if (resolvedAlias != null) {
+                        val remoteTail = parts.drop(2).joinToString(" ").trim().ifEmpty { null }
+                        connectSsh(if (remoteTail != null) resolvedAlias.copy(attachCommand = remoteTail) else resolvedAlias)
+                    } else {
+                        writeAnsi("\u001b[31mssh:\u001b[0m unknown host alias '${parts[1]}' (run \u001b[1mhosts\u001b[0m or \u001b[1mssh user@host\u001b[0m)\r\n")
+                        writePrompt()
+                    }
                 } else {
-                    connectSsh(target)
+                    writeAnsi("\u001b[31mUsage:\u001b[0m ssh <alias> | ssh [-p port] user@host[:port]\r\n")
+                    writePrompt()
                 }
             }
-            "hosts", "connect" -> {
+            "hosts", "ssh-help" -> {
+                val flags = parts.drop(1)
+                if ("--ui" in flags) {
+                    mainHandler.post { shell.activeModal = ShellModal.HOSTS_AND_LINUX }
+                    writeAnsi("Opened Hosts & Local Linux setup.\r\n")
+                    writePrompt()
+                } else {
+                    val table = SshHostsBridge.formatHostsPlainTable(shell.savedHosts, shell.effectiveRemoteCommands())
+                    writeAnsi(table.replace("\n", "\r\n") + "\r\n")
+                    val plain = "--plain" in flags
+                    if (!plain && shell.savedHosts.isNotEmpty()) {
+                        pendingHostPicker = shell.savedHosts
+                        writeAnsi("\u001b[90mSelect 1-${shell.savedHosts.size} to connect (q/Enter to cancel):\u001b[0m ")
+                    } else {
+                        writePrompt()
+                    }
+                }
+            }
+            "connect" -> {
                 mainHandler.post { shell.activeModal = ShellModal.HOSTS_AND_LINUX }
                 writeAnsi("Opened Hosts & Local Linux setup.\r\n")
                 writePrompt()
@@ -463,8 +612,23 @@ class TerminalController(
                 writePrompt()
             }
             else -> {
-                writeAnsi("\u001b[31mopad:\u001b[0m unknown command '${parts[0]}' (try \u001b[1mhelp\u001b[0m, \u001b[1march\u001b[0m, \u001b[1mssh user@host\u001b[0m, or \u001b[1msh\u001b[0m)\r\n")
-                writePrompt()
+                val configuredRemoteCmds = shell.effectiveRemoteCommands()
+                if (parts[0] in configuredRemoteCmds) {
+                    val (resolution, target) = SshHostsBridge.resolveRemoteCommandForTargets(
+                        command = parts[0],
+                        args = parts.drop(1),
+                        hosts = shell.savedHosts,
+                    )
+                    if (resolution.ok && target != null) {
+                        connectSsh(target)
+                    } else {
+                        writeAnsi("\u001b[33m${resolution.guidance ?: "No SSH host available."}\u001b[0m\r\n")
+                        writePrompt()
+                    }
+                } else {
+                    writeAnsi("\u001b[31mopad:\u001b[0m unknown command '${parts[0]}' (try \u001b[1mhelp\u001b[0m, \u001b[1mhosts\u001b[0m, \u001b[1march\u001b[0m, \u001b[1mssh <alias>\u001b[0m, or \u001b[1msh\u001b[0m)\r\n")
+                    writePrompt()
+                }
             }
         }
     }
@@ -551,6 +715,8 @@ class TerminalController(
         readerJob = null
         sshSession?.close()
         sshSession = null
+        activeSshTarget = null
+        wingPtyStreamId = null
         localProcess?.close()
         localProcess = null
     }

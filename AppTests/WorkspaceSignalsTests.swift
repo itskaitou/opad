@@ -636,7 +636,10 @@ private final class OAuthLoopbackFixture {
         vv = try await web.evaluateJavaScript("visualViewport.scale") as? Double ?? 0
         XCTAssertEqual(vv, 1.25, accuracy: 0.02)
         let ats = Bundle.main.object(forInfoDictionaryKey: "NSAppTransportSecurity") as? [String: Any]
-        XCTAssertEqual(ats?["NSAllowsArbitraryLoadsInWebContent"] as? Bool, true)
+        XCTAssertTrue(
+            (ats?["NSAllowsArbitraryLoads"] as? Bool) == true ||
+            (ats?["NSAllowsArbitraryLoadsInWebContent"] as? Bool) == true
+        )
     }
 
     func testWindowOpenPopupPreservesOpenerPostMessageAndTearsDownOnClose() async throws {

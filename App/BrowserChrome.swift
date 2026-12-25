@@ -74,6 +74,7 @@ enum BrowserPageHooks {
     /// shown `aria-modal` site modal), "select" (a `<select>` menu just opened), or "". Reported on change only.
     static let escapeScript = """
     (() => {
+      \(CloudGamingPWAShim.earlyExitIfCloudGamingJS)
       if (window.__opadEscHook) return; window.__opadEscHook = true;
       let select = false, last = null, timer = 0;
       const shown = (n) => { if (!n.getClientRects().length) return false;
@@ -110,6 +111,7 @@ enum BrowserPageHooks {
     /// slot and that hold no text or media; runs after load and again as late ads settle, then on DOM changes (throttled).
     static let adCollapseScript = """
     (() => {
+      \(CloudGamingPWAShim.earlyExitIfCloudGamingJS)
       if (window.__opadAdCollapse) return; window.__opadAdCollapse = true;
       const name = /(^|[-_\\s])(ad|ads|advert|advertisement|adslot|ad-slot|adunit|ad-unit|leaderboard|sponsored|sponsor)([-_\\s]|$)/i;
       const media = 'img,video,canvas,svg,picture,audio,object,embed,input,button,a[href]';
@@ -163,6 +165,8 @@ enum BrowserPageHooks {
         for (let n = start; n && n.nodeType === 1; n = n.parentElement) {
           if (n.scrollWidth <= n.clientWidth + 1) continue;
           const root = n === document.scrollingElement || n === document.documentElement || n === document.body;
+          // The top page's own scroller is the shell's to judge: it knows its offset and whether it is locked.
+          if (root && window === window.top) continue;
           const o = getComputedStyle(n).overflowX;
           if (!root && o !== 'auto' && o !== 'scroll' && o !== 'overlay') continue;
           const x = Math.abs(n.scrollLeft);
@@ -188,6 +192,7 @@ enum BrowserPageHooks {
     static let keySettleMs = 200
     static let keyScript = """
     (() => {
+      \(CloudGamingPWAShim.earlyExitIfCloudGamingJS)
       if (window.__opadKeyHook) return; window.__opadKeyHook = true;
       const modifiers = ['Alt', 'AltGraph', 'Shift', 'Control', 'Meta', 'CapsLock', 'Fn', 'FnLock', 'Hyper', 'Super',
                          'OS', 'NumLock', 'ScrollLock', 'Symbol', 'SymbolLock'];
@@ -225,6 +230,7 @@ enum BrowserPageHooks {
     /// Pointer hover over a link reports its href for the bottom-left preview pill.
     static let hoverScript = """
     (() => {
+      \(CloudGamingPWAShim.earlyExitIfCloudGamingJS)
       if (window.__opadHoverHook) return; window.__opadHoverHook = true;
       let shown = '';
       const post = (href) => { if (href === shown) return; shown = href;

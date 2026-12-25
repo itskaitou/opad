@@ -4,8 +4,17 @@ import SwiftUI
 /// to them). Position / visibility / pins come from `wm.config.dock`; all rules live in `Core/DockModel.swift`.
 struct DockView: View {
     @ObservedObject var wm: WindowManager
+    @ObservedObject private var reveal: DockRevealState
     let bounds: CGRect
     var stageOrigin: CGPoint = .zero
+
+    init(wm: WindowManager, bounds: CGRect, stageOrigin: CGPoint = .zero) {
+        self.wm = wm
+        self.reveal = wm.dockReveal
+        self.bounds = bounds
+        self.stageOrigin = stageOrigin
+    }
+
     private var theme: Theme { wm.theme }
     @State private var shelfOn = false
     @State private var shelfTask: Task<Void, Never>?
@@ -19,6 +28,8 @@ struct DockView: View {
     @State private var bandHover = false
     @State private var bodyHover = false
     @State private var hideTask: Task<Void, Never>?
+    /// The pointer resting in the hover band before the dock comes out (`DockModel.bandDwellMilliseconds`).
+    @State private var dwellTask: Task<Void, Never>?
     /// Apps-slot drag moves the dock to another edge (`movingDock`); app-slot drag reorders (`dragIndex`/`dropIndex`).
     @State private var movingEdge: DockPosition?
     @State private var dragIndex: Int?
@@ -200,9 +211,17 @@ struct DockView: View {
         let r = DockModel.pointerBand(position: position, frame: frame, in: bounds)
         return HoverOnlyRegion { inside in
             bandHover = inside
-            pointerMoved(inside)
+            dwellTask?.cancel()
+            dwellTask = nil
+            guard inside, !wm.dockRevealed else { pointerMoved(inside); return }
+            // Passing through (reaching for the last lines of a window) leaves the dock alone; the edge strip stays instant.
+            dwellTask = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(DockModel.bandDwellMilliseconds))
+                guard !Task.isCancelled, bandHover else { return }
+                pointerMoved(true)
+            }
         }
-        .onDisappear { bandHover = false }
+        .onDisappear { bandHover = false; dwellTask?.cancel(); dwellTask = nil }
         .frame(width: r.width, height: r.height)
         .position(x: r.midX, y: r.midY)
         .accessibilityHidden(true)
@@ -249,18 +268,24 @@ struct DockView: View {
                 let shift = DockModel.shift(index: offset, dragIndex: dragIndex, dropIndex: dropIndex, offset: dragOffset)
                 let lifted = dragIndex == offset
                 Group {
-                    // A running web app or TUI window shows its own icon: its upstream PNG with its ink the badge's
-                    // 32 pt, or its own glyph (htop, lazygit) on the kind's badge; everything else keeps the kind's badge.
-                    switch appIcon(item) {
-                    case .image(let name)?: DockAppImage(icon: .image(name))
-                    case .file(let path, let revision)?: DockAppImage(icon: .file(path, revision))
-                    case .glyph(let glyph)?: DockIcon(glyph: glyph, badge: theme.ansi(DockGlyph.badgeANSI(kindOf(item))), ink: theme.bg)
-                    case .monogram(let letter)?:
-                        // Batch B r3 P1 (Product Law 3): a configured app with no picture is its initial, as on its titlebar.
-                        MonogramTile(letter: letter, size: CGFloat(DockGlyph.badge / 0.8), ink: theme.bg)
-                            .foregroundStyle(Color(theme.ansi(DockGlyph.badgeANSI(kindOf(item)))))
-                            .frame(width: DockModel.iconSize, height: DockModel.iconSize)
-                    default: DockIcon(glyph: DockGlyph.glyph(kindOf(item)), badge: theme.ansi(DockGlyph.badgeANSI(kindOf(item))), ink: theme.bg)
+                    // Omarchy 4.6 theme-colored Papercraft/Arcade icons cover BOTH pinned launchers and running apps;
+                    // user custom PNGs (.file) always win, and Original mode restores the classic ANSI DockIcon badges.
+                    if let resolved = appIcon(item), case .file(let path, let revision) = resolved {
+                        DockAppImage(icon: .file(path, revision), appName: item.title)
+                    } else if let themedDockIcon = dockThemedIcon(item) {
+                        DockAppImage(icon: themedDockIcon, appName: item.title)
+                    } else {
+                        switch appIcon(item) {
+                        case .image(let name)?: DockAppImage(icon: .image(name), appName: item.title)
+                        case .file(let path, let revision)?: DockAppImage(icon: .file(path, revision), appName: item.title)
+                        case .glyph(let glyph)?: DockIcon(glyph: glyph, badge: theme.ansi(DockGlyph.badgeANSI(kindOf(item))), ink: theme.bg)
+                        case .monogram(let letter)?:
+                            // Batch B r3 P1 (Product Law 3): a configured app with no picture is its initial, as on its titlebar.
+                            MonogramTile(letter: letter, size: CGFloat(DockGlyph.badge / 0.8), ink: theme.bg)
+                                .foregroundStyle(Color(theme.ansi(DockGlyph.badgeANSI(kindOf(item)))))
+                                .frame(width: DockModel.iconSize, height: DockModel.iconSize)
+                        default: DockIcon(glyph: DockGlyph.glyph(kindOf(item)), badge: theme.ansi(DockGlyph.badgeANSI(kindOf(item))), ink: theme.bg)
+                        }
                     }
                 }
                     .scaleEffect(hovered == item.id || lifted ? DockModel.hoverScale : 1, anchor: edgeAnchor)
@@ -552,6 +577,33 @@ struct DockView: View {
         return AppIconResolver.dockIcon(resolved: AppIconResolver.window(tile), name: AppIconResolver.windowName(tile))
     }
 
+    /// Resolves an Omarchy 4.6 theme-colored icon for any pinned or running Dock slot when Papercraft/Arcade is active.
+    private func dockThemedIcon(_ item: DockItem) -> AppIcon? {
+        guard wm.iconSet != .original else { return nil }
+        if let explicit = appIcon(item) {
+            if OmarchyIconCatalog.templateName(for: explicit, appName: item.title, set: wm.iconSet) != nil {
+                return explicit
+            }
+            // Configured web/TUI apps without an Omarchy SVG keep their monogram/glyph fallback.
+            if case .monogram = explicit { return nil }
+        }
+        let kindIcon: AppIcon
+        switch kindOf(item) {
+        case .terminal: kindIcon = .image("appicon-omarchy-terminal")
+        case .web: kindIcon = .image("appicon-omarchy-browser")
+        case .files, .share: kindIcon = AppIconResolver.icon(app: "Files")
+        case .codex: kindIcon = AppIconResolver.icon(app: "Codex")
+        case .notes: kindIcon = AppIconResolver.icon(app: "New notes")
+        case .pencil: kindIcon = AppIconResolver.icon(app: "Sketch")
+        case .calculator: kindIcon = AppIconResolver.icon(app: "Calculator")
+        case .remoteDisplay: kindIcon = AppIconResolver.icon(app: "Remote Desktop (120Hz)")
+        case .gameStream: kindIcon = AppIconResolver.icon(app: "Game Vibes")
+        case .viewer: kindIcon = .image("omaview")
+        case .settings: kindIcon = .image("aether")
+        }
+        return OmarchyIconCatalog.templateName(for: kindIcon, appName: item.title, set: wm.iconSet) != nil ? kindIcon : nil
+    }
+
     private func kindOf(_ item: DockItem) -> TileKind {
         switch item.kind {
         case .launcher(let k, _): return k
@@ -583,11 +635,12 @@ struct DockIcon: View {
     }
 }
 
-/// A running app's upstream PNG in the dock's 36 pt box, its ink the same 32 pt as a badge beside it.
+/// A dock app icon in the 36 pt box, its ink the same 32 pt as a badge beside it.
 struct DockAppImage: View {
     let icon: AppIcon
+    var appName: String? = nil
     var body: some View {
-        AppIconView(icon: icon, size: DockGlyph.badge / (1 - AppIconView.imageInset * 2))
+        AppIconView(icon: icon, size: DockGlyph.badge / (1 - AppIconView.imageInset * 2), appName: appName)
             .frame(width: DockModel.iconSize, height: DockModel.iconSize)
             .accessibilityHidden(true)
     }

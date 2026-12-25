@@ -251,6 +251,146 @@ typedef void (*UniffiForeignFutureCompleteVoid)(uint64_t, UniffiForeignFutureStr
     );
 
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_CLONE_WINGCURSORTRACKER
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_CLONE_WINGCURSORTRACKER
+void*_Nonnull uniffi_opad_core_fn_clone_wingcursortracker(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FREE_WINGCURSORTRACKER
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FREE_WINGCURSORTRACKER
+void uniffi_opad_core_fn_free_wingcursortracker(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_CONSTRUCTOR_WINGCURSORTRACKER_NEW
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_CONSTRUCTOR_WINGCURSORTRACKER_NEW
+void*_Nonnull uniffi_opad_core_fn_constructor_wingcursortracker_new(RustBuffer layout, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGCURSORTRACKER_CURRENT_NORMALIZED_POSITION
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGCURSORTRACKER_CURRENT_NORMALIZED_POSITION
+RustBuffer uniffi_opad_core_fn_method_wingcursortracker_current_normalized_position(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGCURSORTRACKER_CURRENT_POSITION
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGCURSORTRACKER_CURRENT_POSITION
+RustBuffer uniffi_opad_core_fn_method_wingcursortracker_current_position(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGCURSORTRACKER_ENTER_WING
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGCURSORTRACKER_ENTER_WING
+RustBuffer uniffi_opad_core_fn_method_wingcursortracker_enter_wing(void*_Nonnull ptr, double normalized_pos, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGCURSORTRACKER_SET_NORMALIZED_POSITION
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGCURSORTRACKER_SET_NORMALIZED_POSITION
+RustBuffer uniffi_opad_core_fn_method_wingcursortracker_set_normalized_position(void*_Nonnull ptr, double nx, double ny, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGCURSORTRACKER_STEP_REMOTE_CURSOR
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGCURSORTRACKER_STEP_REMOTE_CURSOR
+RustBuffer uniffi_opad_core_fn_method_wingcursortracker_step_remote_cursor(void*_Nonnull ptr, double dx, double dy, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGCURSORTRACKER_STEP_REMOTE_CURSOR_NORMALIZED
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGCURSORTRACKER_STEP_REMOTE_CURSOR_NORMALIZED
+RustBuffer uniffi_opad_core_fn_method_wingcursortracker_step_remote_cursor_normalized(void*_Nonnull ptr, double dx, double dy, double host_scale, double wing_scale, double dt_ms, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGCURSORTRACKER_UPDATE_LAYOUT
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGCURSORTRACKER_UPDATE_LAYOUT
+void uniffi_opad_core_fn_method_wingcursortracker_update_layout(void*_Nonnull ptr, RustBuffer layout, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_CLONE_WINGREPLAYWINDOW
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_CLONE_WINGREPLAYWINDOW
+void*_Nonnull uniffi_opad_core_fn_clone_wingreplaywindow(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FREE_WINGREPLAYWINDOW
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FREE_WINGREPLAYWINDOW
+void uniffi_opad_core_fn_free_wingreplaywindow(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_CONSTRUCTOR_WINGREPLAYWINDOW_NEW
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_CONSTRUCTOR_WINGREPLAYWINDOW_NEW
+void*_Nonnull uniffi_opad_core_fn_constructor_wingreplaywindow_new(uint32_t width, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGREPLAYWINDOW_CHECK_AND_RECORD
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGREPLAYWINDOW_CHECK_AND_RECORD
+int8_t uniffi_opad_core_fn_method_wingreplaywindow_check_and_record(void*_Nonnull ptr, uint32_t seq, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGREPLAYWINDOW_RESET
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGREPLAYWINDOW_RESET
+void uniffi_opad_core_fn_method_wingreplaywindow_reset(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_CLONE_WINGSESSIONFSM
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_CLONE_WINGSESSIONFSM
+void*_Nonnull uniffi_opad_core_fn_clone_wingsessionfsm(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FREE_WINGSESSIONFSM
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FREE_WINGSESSIONFSM
+void uniffi_opad_core_fn_free_wingsessionfsm(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_CONSTRUCTOR_WINGSESSIONFSM_NEW
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_CONSTRUCTOR_WINGSESSIONFSM_NEW
+void*_Nonnull uniffi_opad_core_fn_constructor_wingsessionfsm_new(uint64_t watchdog_timeout_ms, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_ACTIVE_MONITOR
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_ACTIVE_MONITOR
+RustBuffer uniffi_opad_core_fn_method_wingsessionfsm_active_monitor(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_BEGIN_PAIRING
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_BEGIN_PAIRING
+RustBuffer uniffi_opad_core_fn_method_wingsessionfsm_begin_pairing(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_ON_CONNECTED
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_ON_CONNECTED
+RustBuffer uniffi_opad_core_fn_method_wingsessionfsm_on_connected(void*_Nonnull ptr, uint64_t now_ms, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_ON_DISCONNECTED
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_ON_DISCONNECTED
+RustBuffer uniffi_opad_core_fn_method_wingsessionfsm_on_disconnected(void*_Nonnull ptr, RustBuffer reason, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_ON_ENTER_WING
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_ON_ENTER_WING
+RustBuffer uniffi_opad_core_fn_method_wingsessionfsm_on_enter_wing(void*_Nonnull ptr, uint64_t now_ms, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_ON_ESCAPE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_ON_ESCAPE
+RustBuffer uniffi_opad_core_fn_method_wingsessionfsm_on_escape(void*_Nonnull ptr, RustBuffer reason, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_ON_PONG
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_ON_PONG
+void uniffi_opad_core_fn_method_wingsessionfsm_on_pong(void*_Nonnull ptr, uint64_t now_ms, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_ON_WATCHDOG_TICK
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_ON_WATCHDOG_TICK
+RustBuffer uniffi_opad_core_fn_method_wingsessionfsm_on_watchdog_tick(void*_Nonnull ptr, uint64_t now_ms, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_START_DISCOVERY
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_START_DISCOVERY
+RustBuffer uniffi_opad_core_fn_method_wingsessionfsm_start_discovery(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_STATE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WINGSESSIONFSM_STATE
+RustBuffer uniffi_opad_core_fn_method_wingsessionfsm_state(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_CLONE_WMENGINE
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_CLONE_WMENGINE
 void*_Nonnull uniffi_opad_core_fn_clone_wmengine(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
@@ -272,6 +412,16 @@ void*_Nonnull uniffi_opad_core_fn_constructor_wmengine_new(RustCallStatus *_Nonn
 uint32_t uniffi_opad_core_fn_method_wmengine_active_workspace(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_BEGIN_CORNER_RESIZE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_BEGIN_CORNER_RESIZE
+RustBuffer uniffi_opad_core_fn_method_wmengine_begin_corner_resize(void*_Nonnull ptr, RustBuffer tile_id, double cursor_x, double cursor_y, RustBuffer area, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_CLOSE_ALL_TILES
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_CLOSE_ALL_TILES
+RustBuffer uniffi_opad_core_fn_method_wmengine_close_all_tiles(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_CLOSE_FOCUSED
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_CLOSE_FOCUSED
 RustBuffer uniffi_opad_core_fn_method_wmengine_close_focused(void*_Nonnull ptr, RustBuffer area, RustCallStatus *_Nonnull out_status
@@ -279,12 +429,27 @@ RustBuffer uniffi_opad_core_fn_method_wmengine_close_focused(void*_Nonnull ptr, 
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_CLOSE_TILE
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_CLOSE_TILE
-int8_t uniffi_opad_core_fn_method_wmengine_close_tile(void*_Nonnull ptr, RustBuffer tile_id, RustBuffer _area, RustCallStatus *_Nonnull out_status
+int8_t uniffi_opad_core_fn_method_wmengine_close_tile(void*_Nonnull ptr, RustBuffer tile_id, RustBuffer area, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_COMMIT_TILE_DROP
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_COMMIT_TILE_DROP
+int8_t uniffi_opad_core_fn_method_wmengine_commit_tile_drop(void*_Nonnull ptr, RustBuffer dragged_id, double cursor_x, double cursor_y, RustBuffer area, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_CYCLE_FOCUS
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_CYCLE_FOCUS
+RustBuffer uniffi_opad_core_fn_method_wmengine_cycle_focus(void*_Nonnull ptr, int8_t forward, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_CYCLE_LAYOUT
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_CYCLE_LAYOUT
 RustBuffer uniffi_opad_core_fn_method_wmengine_cycle_layout(void*_Nonnull ptr, int8_t backwards, RustBuffer area, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_END_CORNER_RESIZE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_END_CORNER_RESIZE
+void uniffi_opad_core_fn_method_wmengine_end_corner_resize(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_FOCUS_DIRECTION
@@ -302,19 +467,44 @@ int8_t uniffi_opad_core_fn_method_wmengine_focus_tile(void*_Nonnull ptr, RustBuf
 RustBuffer uniffi_opad_core_fn_method_wmengine_layout_placements(void*_Nonnull ptr, RustBuffer area, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_MOVE_DIRECTION_STRUCTURAL
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_MOVE_DIRECTION_STRUCTURAL
+int8_t uniffi_opad_core_fn_method_wmengine_move_direction_structural(void*_Nonnull ptr, RustBuffer direction, RustBuffer area, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_MOVE_FLOATING
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_MOVE_FLOATING
 RustBuffer uniffi_opad_core_fn_method_wmengine_move_floating(void*_Nonnull ptr, RustBuffer tile_id, double dx, double dy, RustBuffer area, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_MOVE_FOCUSED_TO_SCRATCHPAD
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_MOVE_FOCUSED_TO_SCRATCHPAD
+int8_t uniffi_opad_core_fn_method_wmengine_move_focused_to_scratchpad(void*_Nonnull ptr, RustBuffer area, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_MOVE_FOCUSED_TO_WORKSPACE
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_MOVE_FOCUSED_TO_WORKSPACE
-int8_t uniffi_opad_core_fn_method_wmengine_move_focused_to_workspace(void*_Nonnull ptr, uint32_t target_index, RustBuffer area, RustCallStatus *_Nonnull out_status
+int8_t uniffi_opad_core_fn_method_wmengine_move_focused_to_workspace(void*_Nonnull ptr, uint32_t target_index, int8_t follow, RustBuffer area, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_OPEN_TILE
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_OPEN_TILE
 RustBuffer uniffi_opad_core_fn_method_wmengine_open_tile(void*_Nonnull ptr, RustBuffer kind, RustBuffer title, RustBuffer address, RustBuffer area, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_PREVIEW_TILE_DROP
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_PREVIEW_TILE_DROP
+RustBuffer uniffi_opad_core_fn_method_wmengine_preview_tile_drop(void*_Nonnull ptr, RustBuffer dragged_id, double cursor_x, double cursor_y, RustBuffer area, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_PREVIOUS_WORKSPACE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_PREVIOUS_WORKSPACE
+RustBuffer uniffi_opad_core_fn_method_wmengine_previous_workspace(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_REORDER_SCROLLING_TILE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_REORDER_SCROLLING_TILE
+int8_t uniffi_opad_core_fn_method_wmengine_reorder_scrolling_tile(void*_Nonnull ptr, RustBuffer dragged_id, uint32_t target_index, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_RESIZE_FLOATING
@@ -327,14 +517,49 @@ RustBuffer uniffi_opad_core_fn_method_wmengine_resize_floating(void*_Nonnull ptr
 int8_t uniffi_opad_core_fn_method_wmengine_resize_focused(void*_Nonnull ptr, RustBuffer direction, double delta, RustBuffer area, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_RESIZE_FOCUSED_PIXELS
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_RESIZE_FOCUSED_PIXELS
+int8_t uniffi_opad_core_fn_method_wmengine_resize_focused_pixels(void*_Nonnull ptr, double dx, double dy, RustBuffer area, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_RESTORE_FOCUSED_WIDTH
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_RESTORE_FOCUSED_WIDTH
+int8_t uniffi_opad_core_fn_method_wmengine_restore_focused_width(void*_Nonnull ptr, RustBuffer area, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_RESTORE_MINIMIZED
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_RESTORE_MINIMIZED
 int8_t uniffi_opad_core_fn_method_wmengine_restore_minimized(void*_Nonnull ptr, RustBuffer tile_id, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SAVE_FOCUSED_WIDTH
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SAVE_FOCUSED_WIDTH
+RustBuffer uniffi_opad_core_fn_method_wmengine_save_focused_width(void*_Nonnull ptr, RustBuffer area, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SCRATCHPAD_COUNT
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SCRATCHPAD_COUNT
+uint32_t uniffi_opad_core_fn_method_wmengine_scratchpad_count(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SCRATCHPAD_VISIBLE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SCRATCHPAD_VISIBLE
+int8_t uniffi_opad_core_fn_method_wmengine_scratchpad_visible(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SET_DIVIDER_RATIO
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SET_DIVIDER_RATIO
+int8_t uniffi_opad_core_fn_method_wmengine_set_divider_ratio(void*_Nonnull ptr, RustBuffer split_id, double ratio, RustBuffer area, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SET_LAYOUT
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SET_LAYOUT
 RustBuffer uniffi_opad_core_fn_method_wmengine_set_layout(void*_Nonnull ptr, RustBuffer mode, RustBuffer area, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SET_TILE_GAP
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SET_TILE_GAP
+void uniffi_opad_core_fn_method_wmengine_set_tile_gap(void*_Nonnull ptr, double gap_pt, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SNAPSHOT
@@ -347,14 +572,39 @@ RustBuffer uniffi_opad_core_fn_method_wmengine_snapshot(void*_Nonnull ptr, RustC
 int8_t uniffi_opad_core_fn_method_wmengine_swap_direction(void*_Nonnull ptr, RustBuffer direction, RustBuffer area, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SWITCH_TO_FORMER_WORKSPACE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SWITCH_TO_FORMER_WORKSPACE
+uint32_t uniffi_opad_core_fn_method_wmengine_switch_to_former_workspace(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SWITCH_WORKSPACE
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SWITCH_WORKSPACE
 int8_t uniffi_opad_core_fn_method_wmengine_switch_workspace(void*_Nonnull ptr, uint32_t index, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SWITCH_WORKSPACE_RELATIVE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_SWITCH_WORKSPACE_RELATIVE
+uint32_t uniffi_opad_core_fn_method_wmengine_switch_workspace_relative(void*_Nonnull ptr, int32_t delta, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_TILED_DIVIDERS
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_TILED_DIVIDERS
+RustBuffer uniffi_opad_core_fn_method_wmengine_tiled_dividers(void*_Nonnull ptr, RustBuffer area, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_TOGGLE_FULLSCREEN
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_TOGGLE_FULLSCREEN
 int8_t uniffi_opad_core_fn_method_wmengine_toggle_fullscreen(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_TOGGLE_GAPS_DISABLED
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_TOGGLE_GAPS_DISABLED
+int8_t uniffi_opad_core_fn_method_wmengine_toggle_gaps_disabled(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_TOGGLE_MAXIMIZED
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_TOGGLE_MAXIMIZED
+int8_t uniffi_opad_core_fn_method_wmengine_toggle_maximized(void*_Nonnull ptr, RustBuffer tile_id, RustBuffer area, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_TOGGLE_MINIMIZE
@@ -377,6 +627,16 @@ int8_t uniffi_opad_core_fn_method_wmengine_toggle_pin(void*_Nonnull ptr, RustBuf
 int8_t uniffi_opad_core_fn_method_wmengine_toggle_popout(void*_Nonnull ptr, RustBuffer area, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_TOGGLE_SCRATCHPAD
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_TOGGLE_SCRATCHPAD
+int8_t uniffi_opad_core_fn_method_wmengine_toggle_scratchpad(void*_Nonnull ptr, RustBuffer _area, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_TOGGLE_SINGLE_SQUARE_ASPECT
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_TOGGLE_SINGLE_SQUARE_ASPECT
+int8_t uniffi_opad_core_fn_method_wmengine_toggle_single_square_aspect(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_TOGGLE_SPLIT
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_TOGGLE_SPLIT
 int8_t uniffi_opad_core_fn_method_wmengine_toggle_split(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
@@ -385,6 +645,11 @@ int8_t uniffi_opad_core_fn_method_wmengine_toggle_split(void*_Nonnull ptr, RustC
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_UNMINIMIZE_LAST
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_UNMINIMIZE_LAST
 RustBuffer uniffi_opad_core_fn_method_wmengine_unminimize_last(void*_Nonnull ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_UPDATE_CORNER_RESIZE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_UPDATE_CORNER_RESIZE
+int8_t uniffi_opad_core_fn_method_wmengine_update_corner_resize(void*_Nonnull ptr, RustBuffer tile_id, RustBuffer corner, double dx, double dy, RustBuffer area, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_METHOD_WMENGINE_WORKSPACE_PREVIEW_INPUT
@@ -496,9 +761,24 @@ RustBuffer uniffi_opad_core_fn_func_install_plugin_manifest_into_config(RustBuff
 RustBuffer uniffi_opad_core_fn_func_installed_plugin_slugs_from_config(RustBuffer config_json, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_IS_VALID_REMOTE_COMMAND_NAME
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_IS_VALID_REMOTE_COMMAND_NAME
+int8_t uniffi_opad_core_fn_func_is_valid_remote_command_name(RustBuffer command, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_MERGE_MANAGED_SSH_CONFIG
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_MERGE_MANAGED_SSH_CONFIG
+RustBuffer uniffi_opad_core_fn_func_merge_managed_ssh_config(RustBuffer existing, RustBuffer managed, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_MERGE_SHELL_JSON
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_MERGE_SHELL_JSON
 RustBuffer uniffi_opad_core_fn_func_merge_shell_json(RustBuffer existing_json, RustBuffer updates, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_NORMALIZE_HOST_ALIASES
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_NORMALIZE_HOST_ALIASES
+RustBuffer uniffi_opad_core_fn_func_normalize_host_aliases(RustBuffer hosts, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_PARSE_PLUGIN_CATALOG
@@ -526,9 +806,34 @@ RustBuffer uniffi_opad_core_fn_func_parse_theme_palette(RustBuffer colors_toml, 
 RustBuffer uniffi_opad_core_fn_func_parse_theme_summary(RustBuffer slug, RustBuffer colors_toml, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_POSIX_SHELL_QUOTE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_POSIX_SHELL_QUOTE
+RustBuffer uniffi_opad_core_fn_func_posix_shell_quote(RustBuffer arg, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_REMOVE_PLUGIN_FROM_CONFIG
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_REMOVE_PLUGIN_FROM_CONFIG
 RustBuffer uniffi_opad_core_fn_func_remove_plugin_from_config(RustBuffer config_json, RustBuffer slug, RustBuffer kind, RustBuffer widget_name, RustBuffer web_app_name, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_RENDER_HOSTS_SHELL_PROFILE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_RENDER_HOSTS_SHELL_PROFILE
+RustBuffer uniffi_opad_core_fn_func_render_hosts_shell_profile(RustBuffer hosts, RustBuffer remote_commands, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_RENDER_MANAGED_SSH_CONFIG
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_RENDER_MANAGED_SSH_CONFIG
+RustBuffer uniffi_opad_core_fn_func_render_managed_ssh_config(RustBuffer hosts, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_RESOLVE_DEFAULT_HOST
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_RESOLVE_DEFAULT_HOST
+RustBuffer uniffi_opad_core_fn_func_resolve_default_host(RustBuffer hosts, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_RESOLVE_REMOTE_COMMAND
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_RESOLVE_REMOTE_COMMAND
+RustBuffer uniffi_opad_core_fn_func_resolve_remote_command(RustBuffer command, RustBuffer args, RustBuffer hosts, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_SORT_THEME_CATALOG
@@ -613,6 +918,163 @@ void uniffi_opad_core_fn_func_validate_colors_toml(RustBuffer toml_text, RustCal
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_VALIDATE_PLUGIN_SLUG
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_VALIDATE_PLUGIN_SLUG
 RustBuffer uniffi_opad_core_fn_func_validate_plugin_slug(RustBuffer slug, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_BASE64_DECODE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_BASE64_DECODE
+RustBuffer uniffi_opad_core_fn_func_wing_base64_decode(RustBuffer raw, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_BASE64_ENCODE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_BASE64_ENCODE
+RustBuffer uniffi_opad_core_fn_func_wing_base64_encode(RustBuffer data, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_CHECK_EDGE_CROSSING
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_CHECK_EDGE_CROSSING
+RustBuffer uniffi_opad_core_fn_func_wing_check_edge_crossing(RustBuffer layout, double host_x, double host_y, double dx, double dy, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_CLASSIFY_AUTO_TRUST
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_CLASSIFY_AUTO_TRUST
+RustBuffer uniffi_opad_core_fn_func_wing_classify_auto_trust(RustBuffer transport, RustBuffer peer_ip, int8_t already_paired, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_CLASSIFY_INTERFACE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_CLASSIFY_INTERFACE
+RustBuffer uniffi_opad_core_fn_func_wing_classify_interface(RustBuffer iface_name, RustBuffer ip, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_DECODE_CONTROL_JSON
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_DECODE_CONTROL_JSON
+RustBuffer uniffi_opad_core_fn_func_wing_decode_control_json(RustBuffer raw, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_DECODE_DISCOVERY_BEACON
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_DECODE_DISCOVERY_BEACON
+RustBuffer uniffi_opad_core_fn_func_wing_decode_discovery_beacon(RustBuffer raw, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_DECODE_PACKET
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_DECODE_PACKET
+RustBuffer uniffi_opad_core_fn_func_wing_decode_packet(RustBuffer raw, RustBuffer lan_keys, int8_t require_encrypted, RustBuffer replay_window, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_DECODE_PAIRING_URI
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_DECODE_PAIRING_URI
+RustBuffer uniffi_opad_core_fn_func_wing_decode_pairing_uri(RustBuffer uri, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_DEFAULT_RELEASE_CHORD
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_DEFAULT_RELEASE_CHORD
+RustBuffer uniffi_opad_core_fn_func_wing_default_release_chord(RustCallStatus *_Nonnull out_status
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_DERIVE_LAN_KEYS
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_DERIVE_LAN_KEYS
+RustBuffer uniffi_opad_core_fn_func_wing_derive_lan_keys(RustBuffer secret, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_ENCODE_CONTROL_JSON
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_ENCODE_CONTROL_JSON
+RustBuffer uniffi_opad_core_fn_func_wing_encode_control_json(RustBuffer envelope, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_ENCODE_DISCOVERY_BEACON
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_ENCODE_DISCOVERY_BEACON
+RustBuffer uniffi_opad_core_fn_func_wing_encode_discovery_beacon(RustBuffer beacon, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_ENCODE_PACKET
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_ENCODE_PACKET
+RustBuffer uniffi_opad_core_fn_func_wing_encode_packet(RustBuffer event, RustBuffer lan_keys, uint32_t epoch, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_ENCODE_PAIRING_URI
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_ENCODE_PAIRING_URI
+RustBuffer uniffi_opad_core_fn_func_wing_encode_pairing_uri(RustBuffer payload, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_EVDEV_BUTTON_CODE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_EVDEV_BUTTON_CODE
+RustBuffer uniffi_opad_core_fn_func_wing_evdev_button_code(RustBuffer name, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_EVDEV_FROM_NAME
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_EVDEV_FROM_NAME
+RustBuffer uniffi_opad_core_fn_func_wing_evdev_from_name(RustBuffer name, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_EVDEV_TO_MAC_KEYCODE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_EVDEV_TO_MAC_KEYCODE
+RustBuffer uniffi_opad_core_fn_func_wing_evdev_to_mac_keycode(uint16_t keycode, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_EVDEV_TO_NAME
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_EVDEV_TO_NAME
+RustBuffer uniffi_opad_core_fn_func_wing_evdev_to_name(uint16_t keycode, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_IS_RELEASE_CHORD_PRESSED
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_IS_RELEASE_CHORD_PRESSED
+int8_t uniffi_opad_core_fn_func_wing_is_release_chord_pressed(RustBuffer pressed_evdev_codes, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_IS_TAILSCALE_IPV4
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_IS_TAILSCALE_IPV4
+int8_t uniffi_opad_core_fn_func_wing_is_tailscale_ipv4(RustBuffer ip, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_MAC_TO_EVDEV_KEYCODE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_MAC_TO_EVDEV_KEYCODE
+RustBuffer uniffi_opad_core_fn_func_wing_mac_to_evdev_keycode(uint16_t mac_keycode, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_OPPOSITE_EDGE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_OPPOSITE_EDGE
+RustBuffer uniffi_opad_core_fn_func_wing_opposite_edge(RustBuffer edge, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_PAIRING_CONFIRM_CODE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_PAIRING_CONFIRM_CODE
+RustBuffer uniffi_opad_core_fn_func_wing_pairing_confirm_code(RustBuffer secret, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_PROTOCOL_DEFAULTS
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_PROTOCOL_DEFAULTS
+RustBuffer uniffi_opad_core_fn_func_wing_protocol_defaults(RustCallStatus *_Nonnull out_status
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_RANK_CONNECT_ADDRESSES
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_RANK_CONNECT_ADDRESSES
+RustBuffer uniffi_opad_core_fn_func_wing_rank_connect_addresses(RustBuffer ips, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_RANK_INTERFACES
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_RANK_INTERFACES
+RustBuffer uniffi_opad_core_fn_func_wing_rank_interfaces(RustBuffer candidates, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_SCALE_POINTER_DELTA
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_SCALE_POINTER_DELTA
+RustBuffer uniffi_opad_core_fn_func_wing_scale_pointer_delta(double dx, double dy, double host_scale, double wing_scale, double dt_ms, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_SHA256_HEX
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_SHA256_HEX
+RustBuffer uniffi_opad_core_fn_func_wing_sha256_hex(RustBuffer data, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_SHOULD_AUTO_PAIR
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_SHOULD_AUTO_PAIR
+int8_t uniffi_opad_core_fn_func_wing_should_auto_pair(RustBuffer transport, RustBuffer peer_ip, int8_t already_paired, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_SHOULD_AUTO_RELEASE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_FN_FUNC_WING_SHOULD_AUTO_RELEASE
+int8_t uniffi_opad_core_fn_func_wing_should_auto_release(uint64_t now_ms, uint64_t last_pong_ms, uint64_t timeout_ms, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_OPAD_CORE_RUSTBUFFER_ALLOC
@@ -1015,9 +1477,27 @@ uint16_t uniffi_opad_core_checksum_func_installed_plugin_slugs_from_config(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_IS_VALID_REMOTE_COMMAND_NAME
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_IS_VALID_REMOTE_COMMAND_NAME
+uint16_t uniffi_opad_core_checksum_func_is_valid_remote_command_name(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_MERGE_MANAGED_SSH_CONFIG
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_MERGE_MANAGED_SSH_CONFIG
+uint16_t uniffi_opad_core_checksum_func_merge_managed_ssh_config(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_MERGE_SHELL_JSON
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_MERGE_SHELL_JSON
 uint16_t uniffi_opad_core_checksum_func_merge_shell_json(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_NORMALIZE_HOST_ALIASES
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_NORMALIZE_HOST_ALIASES
+uint16_t uniffi_opad_core_checksum_func_normalize_host_aliases(void
     
 );
 #endif
@@ -1051,9 +1531,39 @@ uint16_t uniffi_opad_core_checksum_func_parse_theme_summary(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_POSIX_SHELL_QUOTE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_POSIX_SHELL_QUOTE
+uint16_t uniffi_opad_core_checksum_func_posix_shell_quote(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_REMOVE_PLUGIN_FROM_CONFIG
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_REMOVE_PLUGIN_FROM_CONFIG
 uint16_t uniffi_opad_core_checksum_func_remove_plugin_from_config(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_RENDER_HOSTS_SHELL_PROFILE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_RENDER_HOSTS_SHELL_PROFILE
+uint16_t uniffi_opad_core_checksum_func_render_hosts_shell_profile(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_RENDER_MANAGED_SSH_CONFIG
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_RENDER_MANAGED_SSH_CONFIG
+uint16_t uniffi_opad_core_checksum_func_render_managed_ssh_config(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_RESOLVE_DEFAULT_HOST
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_RESOLVE_DEFAULT_HOST
+uint16_t uniffi_opad_core_checksum_func_resolve_default_host(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_RESOLVE_REMOTE_COMMAND
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_RESOLVE_REMOTE_COMMAND
+uint16_t uniffi_opad_core_checksum_func_resolve_remote_command(void
     
 );
 #endif
@@ -1153,9 +1663,321 @@ uint16_t uniffi_opad_core_checksum_func_validate_plugin_slug(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_BASE64_DECODE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_BASE64_DECODE
+uint16_t uniffi_opad_core_checksum_func_wing_base64_decode(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_BASE64_ENCODE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_BASE64_ENCODE
+uint16_t uniffi_opad_core_checksum_func_wing_base64_encode(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_CHECK_EDGE_CROSSING
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_CHECK_EDGE_CROSSING
+uint16_t uniffi_opad_core_checksum_func_wing_check_edge_crossing(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_CLASSIFY_AUTO_TRUST
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_CLASSIFY_AUTO_TRUST
+uint16_t uniffi_opad_core_checksum_func_wing_classify_auto_trust(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_CLASSIFY_INTERFACE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_CLASSIFY_INTERFACE
+uint16_t uniffi_opad_core_checksum_func_wing_classify_interface(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_DECODE_CONTROL_JSON
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_DECODE_CONTROL_JSON
+uint16_t uniffi_opad_core_checksum_func_wing_decode_control_json(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_DECODE_DISCOVERY_BEACON
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_DECODE_DISCOVERY_BEACON
+uint16_t uniffi_opad_core_checksum_func_wing_decode_discovery_beacon(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_DECODE_PACKET
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_DECODE_PACKET
+uint16_t uniffi_opad_core_checksum_func_wing_decode_packet(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_DECODE_PAIRING_URI
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_DECODE_PAIRING_URI
+uint16_t uniffi_opad_core_checksum_func_wing_decode_pairing_uri(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_DEFAULT_RELEASE_CHORD
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_DEFAULT_RELEASE_CHORD
+uint16_t uniffi_opad_core_checksum_func_wing_default_release_chord(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_DERIVE_LAN_KEYS
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_DERIVE_LAN_KEYS
+uint16_t uniffi_opad_core_checksum_func_wing_derive_lan_keys(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_ENCODE_CONTROL_JSON
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_ENCODE_CONTROL_JSON
+uint16_t uniffi_opad_core_checksum_func_wing_encode_control_json(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_ENCODE_DISCOVERY_BEACON
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_ENCODE_DISCOVERY_BEACON
+uint16_t uniffi_opad_core_checksum_func_wing_encode_discovery_beacon(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_ENCODE_PACKET
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_ENCODE_PACKET
+uint16_t uniffi_opad_core_checksum_func_wing_encode_packet(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_ENCODE_PAIRING_URI
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_ENCODE_PAIRING_URI
+uint16_t uniffi_opad_core_checksum_func_wing_encode_pairing_uri(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_EVDEV_BUTTON_CODE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_EVDEV_BUTTON_CODE
+uint16_t uniffi_opad_core_checksum_func_wing_evdev_button_code(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_EVDEV_FROM_NAME
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_EVDEV_FROM_NAME
+uint16_t uniffi_opad_core_checksum_func_wing_evdev_from_name(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_EVDEV_TO_MAC_KEYCODE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_EVDEV_TO_MAC_KEYCODE
+uint16_t uniffi_opad_core_checksum_func_wing_evdev_to_mac_keycode(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_EVDEV_TO_NAME
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_EVDEV_TO_NAME
+uint16_t uniffi_opad_core_checksum_func_wing_evdev_to_name(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_IS_RELEASE_CHORD_PRESSED
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_IS_RELEASE_CHORD_PRESSED
+uint16_t uniffi_opad_core_checksum_func_wing_is_release_chord_pressed(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_IS_TAILSCALE_IPV4
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_IS_TAILSCALE_IPV4
+uint16_t uniffi_opad_core_checksum_func_wing_is_tailscale_ipv4(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_MAC_TO_EVDEV_KEYCODE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_MAC_TO_EVDEV_KEYCODE
+uint16_t uniffi_opad_core_checksum_func_wing_mac_to_evdev_keycode(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_OPPOSITE_EDGE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_OPPOSITE_EDGE
+uint16_t uniffi_opad_core_checksum_func_wing_opposite_edge(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_PAIRING_CONFIRM_CODE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_PAIRING_CONFIRM_CODE
+uint16_t uniffi_opad_core_checksum_func_wing_pairing_confirm_code(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_PROTOCOL_DEFAULTS
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_PROTOCOL_DEFAULTS
+uint16_t uniffi_opad_core_checksum_func_wing_protocol_defaults(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_RANK_CONNECT_ADDRESSES
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_RANK_CONNECT_ADDRESSES
+uint16_t uniffi_opad_core_checksum_func_wing_rank_connect_addresses(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_RANK_INTERFACES
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_RANK_INTERFACES
+uint16_t uniffi_opad_core_checksum_func_wing_rank_interfaces(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_SCALE_POINTER_DELTA
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_SCALE_POINTER_DELTA
+uint16_t uniffi_opad_core_checksum_func_wing_scale_pointer_delta(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_SHA256_HEX
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_SHA256_HEX
+uint16_t uniffi_opad_core_checksum_func_wing_sha256_hex(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_SHOULD_AUTO_PAIR
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_SHOULD_AUTO_PAIR
+uint16_t uniffi_opad_core_checksum_func_wing_should_auto_pair(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_SHOULD_AUTO_RELEASE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_FUNC_WING_SHOULD_AUTO_RELEASE
+uint16_t uniffi_opad_core_checksum_func_wing_should_auto_release(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGCURSORTRACKER_CURRENT_NORMALIZED_POSITION
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGCURSORTRACKER_CURRENT_NORMALIZED_POSITION
+uint16_t uniffi_opad_core_checksum_method_wingcursortracker_current_normalized_position(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGCURSORTRACKER_CURRENT_POSITION
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGCURSORTRACKER_CURRENT_POSITION
+uint16_t uniffi_opad_core_checksum_method_wingcursortracker_current_position(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGCURSORTRACKER_ENTER_WING
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGCURSORTRACKER_ENTER_WING
+uint16_t uniffi_opad_core_checksum_method_wingcursortracker_enter_wing(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGCURSORTRACKER_SET_NORMALIZED_POSITION
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGCURSORTRACKER_SET_NORMALIZED_POSITION
+uint16_t uniffi_opad_core_checksum_method_wingcursortracker_set_normalized_position(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGCURSORTRACKER_STEP_REMOTE_CURSOR
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGCURSORTRACKER_STEP_REMOTE_CURSOR
+uint16_t uniffi_opad_core_checksum_method_wingcursortracker_step_remote_cursor(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGCURSORTRACKER_STEP_REMOTE_CURSOR_NORMALIZED
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGCURSORTRACKER_STEP_REMOTE_CURSOR_NORMALIZED
+uint16_t uniffi_opad_core_checksum_method_wingcursortracker_step_remote_cursor_normalized(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGCURSORTRACKER_UPDATE_LAYOUT
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGCURSORTRACKER_UPDATE_LAYOUT
+uint16_t uniffi_opad_core_checksum_method_wingcursortracker_update_layout(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGREPLAYWINDOW_CHECK_AND_RECORD
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGREPLAYWINDOW_CHECK_AND_RECORD
+uint16_t uniffi_opad_core_checksum_method_wingreplaywindow_check_and_record(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGREPLAYWINDOW_RESET
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGREPLAYWINDOW_RESET
+uint16_t uniffi_opad_core_checksum_method_wingreplaywindow_reset(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_ACTIVE_MONITOR
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_ACTIVE_MONITOR
+uint16_t uniffi_opad_core_checksum_method_wingsessionfsm_active_monitor(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_BEGIN_PAIRING
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_BEGIN_PAIRING
+uint16_t uniffi_opad_core_checksum_method_wingsessionfsm_begin_pairing(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_ON_CONNECTED
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_ON_CONNECTED
+uint16_t uniffi_opad_core_checksum_method_wingsessionfsm_on_connected(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_ON_DISCONNECTED
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_ON_DISCONNECTED
+uint16_t uniffi_opad_core_checksum_method_wingsessionfsm_on_disconnected(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_ON_ENTER_WING
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_ON_ENTER_WING
+uint16_t uniffi_opad_core_checksum_method_wingsessionfsm_on_enter_wing(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_ON_ESCAPE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_ON_ESCAPE
+uint16_t uniffi_opad_core_checksum_method_wingsessionfsm_on_escape(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_ON_PONG
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_ON_PONG
+uint16_t uniffi_opad_core_checksum_method_wingsessionfsm_on_pong(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_ON_WATCHDOG_TICK
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_ON_WATCHDOG_TICK
+uint16_t uniffi_opad_core_checksum_method_wingsessionfsm_on_watchdog_tick(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_START_DISCOVERY
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_START_DISCOVERY
+uint16_t uniffi_opad_core_checksum_method_wingsessionfsm_start_discovery(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_STATE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WINGSESSIONFSM_STATE
+uint16_t uniffi_opad_core_checksum_method_wingsessionfsm_state(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_ACTIVE_WORKSPACE
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_ACTIVE_WORKSPACE
 uint16_t uniffi_opad_core_checksum_method_wmengine_active_workspace(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_BEGIN_CORNER_RESIZE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_BEGIN_CORNER_RESIZE
+uint16_t uniffi_opad_core_checksum_method_wmengine_begin_corner_resize(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_CLOSE_ALL_TILES
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_CLOSE_ALL_TILES
+uint16_t uniffi_opad_core_checksum_method_wmengine_close_all_tiles(void
     
 );
 #endif
@@ -1171,9 +1993,27 @@ uint16_t uniffi_opad_core_checksum_method_wmengine_close_tile(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_COMMIT_TILE_DROP
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_COMMIT_TILE_DROP
+uint16_t uniffi_opad_core_checksum_method_wmengine_commit_tile_drop(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_CYCLE_FOCUS
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_CYCLE_FOCUS
+uint16_t uniffi_opad_core_checksum_method_wmengine_cycle_focus(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_CYCLE_LAYOUT
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_CYCLE_LAYOUT
 uint16_t uniffi_opad_core_checksum_method_wmengine_cycle_layout(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_END_CORNER_RESIZE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_END_CORNER_RESIZE
+uint16_t uniffi_opad_core_checksum_method_wmengine_end_corner_resize(void
     
 );
 #endif
@@ -1195,9 +2035,21 @@ uint16_t uniffi_opad_core_checksum_method_wmengine_layout_placements(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_MOVE_DIRECTION_STRUCTURAL
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_MOVE_DIRECTION_STRUCTURAL
+uint16_t uniffi_opad_core_checksum_method_wmengine_move_direction_structural(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_MOVE_FLOATING
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_MOVE_FLOATING
 uint16_t uniffi_opad_core_checksum_method_wmengine_move_floating(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_MOVE_FOCUSED_TO_SCRATCHPAD
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_MOVE_FOCUSED_TO_SCRATCHPAD
+uint16_t uniffi_opad_core_checksum_method_wmengine_move_focused_to_scratchpad(void
     
 );
 #endif
@@ -1213,6 +2065,24 @@ uint16_t uniffi_opad_core_checksum_method_wmengine_open_tile(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_PREVIEW_TILE_DROP
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_PREVIEW_TILE_DROP
+uint16_t uniffi_opad_core_checksum_method_wmengine_preview_tile_drop(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_PREVIOUS_WORKSPACE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_PREVIOUS_WORKSPACE
+uint16_t uniffi_opad_core_checksum_method_wmengine_previous_workspace(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_REORDER_SCROLLING_TILE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_REORDER_SCROLLING_TILE
+uint16_t uniffi_opad_core_checksum_method_wmengine_reorder_scrolling_tile(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_RESIZE_FLOATING
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_RESIZE_FLOATING
 uint16_t uniffi_opad_core_checksum_method_wmengine_resize_floating(void
@@ -1225,15 +2095,57 @@ uint16_t uniffi_opad_core_checksum_method_wmengine_resize_focused(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_RESIZE_FOCUSED_PIXELS
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_RESIZE_FOCUSED_PIXELS
+uint16_t uniffi_opad_core_checksum_method_wmengine_resize_focused_pixels(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_RESTORE_FOCUSED_WIDTH
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_RESTORE_FOCUSED_WIDTH
+uint16_t uniffi_opad_core_checksum_method_wmengine_restore_focused_width(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_RESTORE_MINIMIZED
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_RESTORE_MINIMIZED
 uint16_t uniffi_opad_core_checksum_method_wmengine_restore_minimized(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_SAVE_FOCUSED_WIDTH
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_SAVE_FOCUSED_WIDTH
+uint16_t uniffi_opad_core_checksum_method_wmengine_save_focused_width(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_SCRATCHPAD_COUNT
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_SCRATCHPAD_COUNT
+uint16_t uniffi_opad_core_checksum_method_wmengine_scratchpad_count(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_SCRATCHPAD_VISIBLE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_SCRATCHPAD_VISIBLE
+uint16_t uniffi_opad_core_checksum_method_wmengine_scratchpad_visible(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_SET_DIVIDER_RATIO
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_SET_DIVIDER_RATIO
+uint16_t uniffi_opad_core_checksum_method_wmengine_set_divider_ratio(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_SET_LAYOUT
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_SET_LAYOUT
 uint16_t uniffi_opad_core_checksum_method_wmengine_set_layout(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_SET_TILE_GAP
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_SET_TILE_GAP
+uint16_t uniffi_opad_core_checksum_method_wmengine_set_tile_gap(void
     
 );
 #endif
@@ -1249,15 +2161,45 @@ uint16_t uniffi_opad_core_checksum_method_wmengine_swap_direction(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_SWITCH_TO_FORMER_WORKSPACE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_SWITCH_TO_FORMER_WORKSPACE
+uint16_t uniffi_opad_core_checksum_method_wmengine_switch_to_former_workspace(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_SWITCH_WORKSPACE
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_SWITCH_WORKSPACE
 uint16_t uniffi_opad_core_checksum_method_wmengine_switch_workspace(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_SWITCH_WORKSPACE_RELATIVE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_SWITCH_WORKSPACE_RELATIVE
+uint16_t uniffi_opad_core_checksum_method_wmengine_switch_workspace_relative(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_TILED_DIVIDERS
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_TILED_DIVIDERS
+uint16_t uniffi_opad_core_checksum_method_wmengine_tiled_dividers(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_TOGGLE_FULLSCREEN
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_TOGGLE_FULLSCREEN
 uint16_t uniffi_opad_core_checksum_method_wmengine_toggle_fullscreen(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_TOGGLE_GAPS_DISABLED
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_TOGGLE_GAPS_DISABLED
+uint16_t uniffi_opad_core_checksum_method_wmengine_toggle_gaps_disabled(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_TOGGLE_MAXIMIZED
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_TOGGLE_MAXIMIZED
+uint16_t uniffi_opad_core_checksum_method_wmengine_toggle_maximized(void
     
 );
 #endif
@@ -1285,6 +2227,18 @@ uint16_t uniffi_opad_core_checksum_method_wmengine_toggle_popout(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_TOGGLE_SCRATCHPAD
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_TOGGLE_SCRATCHPAD
+uint16_t uniffi_opad_core_checksum_method_wmengine_toggle_scratchpad(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_TOGGLE_SINGLE_SQUARE_ASPECT
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_TOGGLE_SINGLE_SQUARE_ASPECT
+uint16_t uniffi_opad_core_checksum_method_wmengine_toggle_single_square_aspect(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_TOGGLE_SPLIT
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_TOGGLE_SPLIT
 uint16_t uniffi_opad_core_checksum_method_wmengine_toggle_split(void
@@ -1297,9 +2251,33 @@ uint16_t uniffi_opad_core_checksum_method_wmengine_unminimize_last(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_UPDATE_CORNER_RESIZE
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_UPDATE_CORNER_RESIZE
+uint16_t uniffi_opad_core_checksum_method_wmengine_update_corner_resize(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_WORKSPACE_PREVIEW_INPUT
 #define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_METHOD_WMENGINE_WORKSPACE_PREVIEW_INPUT
 uint16_t uniffi_opad_core_checksum_method_wmengine_workspace_preview_input(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_CONSTRUCTOR_WINGCURSORTRACKER_NEW
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_CONSTRUCTOR_WINGCURSORTRACKER_NEW
+uint16_t uniffi_opad_core_checksum_constructor_wingcursortracker_new(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_CONSTRUCTOR_WINGREPLAYWINDOW_NEW
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_CONSTRUCTOR_WINGREPLAYWINDOW_NEW
+uint16_t uniffi_opad_core_checksum_constructor_wingreplaywindow_new(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_CONSTRUCTOR_WINGSESSIONFSM_NEW
+#define UNIFFI_FFIDEF_UNIFFI_OPAD_CORE_CHECKSUM_CONSTRUCTOR_WINGSESSIONFSM_NEW
+uint16_t uniffi_opad_core_checksum_constructor_wingsessionfsm_new(void
     
 );
 #endif

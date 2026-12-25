@@ -1,4 +1,5 @@
 import Foundation
+import os
 import SwiftUI
 import UIKit
 
@@ -59,6 +60,7 @@ import UIKit
             ControlSettingKey.adBlock.rawValue: adBlock,
             ControlSettingKey.popupAllowlist.rawValue: ShieldsSettings.popupAllowlist(defaults),
             ControlSettingKey.searchEngine.rawValue: URLInputParser.engine(defaults).rawValue,
+            ControlSettingKey.webPointerLock.rawValue: WebPointerLockController.shared.isEnabled,
 
             // Lock (safe toggles only — never exposes secret hash/salt)
             ControlSettingKey.lockIdleSeconds.rawValue: max(0, (wm.config.lock?.afterMinutes ?? 0) * 60),
@@ -69,11 +71,16 @@ import UIKit
             // GameStream (120Hz)
             ControlSettingKey.gameStreamBitrateMbps.rawValue: GameStreamBitrate.stored(in: defaults),
             ControlSettingKey.gameStreamResolution.rawValue: GameStreamResolution.stored(in: defaults).rawValue,
+            ControlSettingKey.gamingQuietMode.rawValue: wm.gamingQuietModeEnabled,
+            ControlSettingKey.cloudGamingVideoZoom.rawValue: CloudGamingVideoZoom.stored(defaults: defaults),
 
             // On-Device Linux
             ControlSettingKey.onDeviceLinuxKeepAlive.rawValue: wm.onDeviceLinux.keepAliveInBackground,
             ControlSettingKey.onDeviceLinuxRamMB.rawValue: Int(wm.onDeviceLinux.ramMiB),
-            ControlSettingKey.defaultTerminalLocalLinux.rawValue: OnDeviceLinux.defaultTerminalLocalLinux(config: wm.config)
+            ControlSettingKey.defaultTerminalLocalLinux.rawValue: OnDeviceLinux.defaultTerminalLocalLinux(config: wm.config),
+
+            // Diagnostics
+            ControlSettingKey.gestureLog.rawValue: GestureDebugLog.enabled
         ]
     }
 
@@ -210,6 +217,12 @@ import UIKit
                 if let engine = URLInputParser.Engine(rawValue: raw) {
                     defaults.set(engine.rawValue, forKey: URLInputParser.enginePreferenceKey)
                 }
+            case (.webPointerLock, .bool(let enabled)):
+                WebPointerLockController.shared.isEnabled = enabled
+
+            // Diagnostics
+            case (.gestureLog, .bool(let enabled)):
+                GestureDebugLog.setEnabled(enabled)
 
             // Lock (safe toggles only — never touches PIN hash/salt/length)
             case (.lockIdleSeconds, .int(let seconds)):
@@ -242,6 +255,10 @@ import UIKit
                 if let res = GameStreamResolution(rawValue: raw) {
                     GameStreamResolution.save(res, in: defaults)
                 }
+            case (.gamingQuietMode, .bool(let enabled)):
+                wm.setGamingQuietModeEnabled(enabled)
+            case (.cloudGamingVideoZoom, .string(let mode)):
+                wm.setCloudGamingVideoZoom(mode)
 
             // On-Device Linux
             case (.onDeviceLinuxKeepAlive, .bool(let enabled)):
@@ -334,6 +351,9 @@ import UIKit
             wm.run("cycle-wallpaper")
         case .captureRecord:
             wm.run(ScreenRecorderPolicy.actionName)
+        case .pointerUnlock:
+            WebPointerLockController.shared.unlock(notifyPage: true, reason: "agent")
+            wm.wingHost.recallToHost(reason: .panicChord, toast: "Cursor returned to iPad")
         case .captureWindow:
             wm.run("capture-window")
         case .captureWorkspace:
@@ -356,6 +376,8 @@ import UIKit
             wm.run("mogcap-style-toggle")
         case .toggleDND:
             wm.run("toggle-dnd")
+        case .mediaPlayPause:
+            wm.run(MediaPlayback.action)
         case .toggleStayAwake:
             WaybarPower.shared.toggle()
         case .terminalZoomIn:
@@ -364,6 +386,16 @@ import UIKit
             wm.run("terminal-zoom-out")
         case .terminalZoomReset:
             wm.run("terminal-zoom-reset")
+        case .volumeUp:
+            wm.run("volume-up")
+        case .volumeDown:
+            wm.run("volume-down")
+        case .volumeMute:
+            wm.run("volume-mute")
+        case .brightnessUp:
+            wm.run("brightness-up")
+        case .brightnessDown:
+            wm.run("brightness-down")
 
         case .panelThemes:
             Theme.refresh(); wm.preview = nil; wm.panel = "Themes"
@@ -391,6 +423,8 @@ import UIKit
             wm.omarchySync.pull()
         case .syncPush:
             guard wm.omarchySync.host != nil else { return .fail(422, "no sync host configured") }
+        case .wingFocusToggle:
+            wm.run("wing-focus-toggle")
             wm.omarchySync.push()
         }
 
@@ -777,6 +811,7 @@ import UIKit
             focused = NSNull()
         }
 
+        let lockFacts = LockController.statusFactsForSnapshot()
         var out: [String: Any] = [
             "workspace": wm.desk.active + 1,
             "focused": focused,
@@ -785,14 +820,44 @@ import UIKit
             "themeName": wm.theme.name,
             "screensaverActive": wm.screensaver.isActive,
             "screensaverIdleSeconds": screensaverIdle,
+            "frameEpoch": ControlDirtyTracker.shared.frameEpoch,
+            "dirtyGen": ControlDirtyTracker.shared.dirtyGen(for: ControlScope.live),
+            "bgSessions": wm.desk.agentSessionNames,
+            "bgSessionCount": wm.desk.agentSessionNames.count,
+            "wing": [
+                "connected": wm.wingHost.isConnected,
+                "state": Self.wingStateName(wm.wingHost.sessionState),
+                "side": wm.wingHost.arrangement == .wingOnLeft ? "left" : "right",
+                "activeMonitor": wm.wingHost.activeMonitor == .wing ? "wing" : "host",
+                "activeWingWorkspace": Int(wm.wingHost.activeWingWorkspace),
+                "peerName": wm.wingHost.connectedPeerName as Any,
+                "transport": wm.wingHost.activeTransport.map { WingSession.badgeLabel(for: $0).lowercased() } as Any,
+                "rttMs": wm.wingHost.rttMs as Any,
+                "dirtyGen": ControlDirtyTracker.shared.dirtyGen(for: ControlScope.wing),
+                "frameEpoch": ControlDirtyTracker.shared.frameEpoch
+            ] as [String: Any],
             "locked": wm.lock.isLocked,
-            "lockCredentialKind": wm.lock.activeCredentialKind.rawValue,
+            "lockCredentialKind": (lockFacts.keychainKind ?? wm.config.lock?.effectiveCredentialKind ?? .none).rawValue,
             "lockOnReopen": (wm.config.lock?.lockOnReopen ?? .never).rawValue,
             "guidedAccessEnabled": wm.guidedAccessEnabled,
             "dockEdgeFlush": wm.dockEdgeFlush,
             "dockBottomClearance": DockModel.bottomClearance(wm.config.dock).rawValue,
-            "lockBiometricAvailable": LockController.biometryAvailableOnly,
-            "lockBiometryDiagnostic": LockController.biometryDiagnostic,
+            "screenRecording": wm.screenRecorder.isRecording,
+            "screenRecordingBackend": wm.screenRecorder.activeBackend,
+            "screenRecordingReplayKitError": wm.screenRecorder.lastReplayKitError ?? NSNull(),
+            "webPointerLock": WebPointerLockController.shared.isEnabled,
+            "pointerLocked": WebPointerLockController.shared.isLocked || WingPointerLockCoordinator.shared.isLocked,
+            "systemPointerLocked": WebPointerLockController.shared.systemPointerLocked || WingPointerLockCoordinator.shared.systemPointerLocked,
+            "wingPointerLocked": WingPointerLockCoordinator.shared.isLocked,
+            "gcMouseCount": WebPointerLockController.shared.connectedMouseCount,
+            "gamingQuietMode": wm.gamingQuietModeEnabled,
+            "gamingQuietActive": wm.gamingQuietActive,
+            "cloudGamingVideoZoom": CloudGamingVideoZoom.stored(),
+            "availableMemoryMB": Int(os_proc_available_memory() / (1024 * 1024)),
+            "thermalState": GamingPerformanceMode.thermalStateLabel(ProcessInfo.processInfo.thermalState),
+            "lowPowerMode": ProcessInfo.processInfo.isLowPowerModeEnabled,
+            "lockBiometricAvailable": lockFacts.biometryAvailable,
+            "lockBiometryDiagnostic": lockFacts.biometry,
             "lockLastBiometricError": wm.lock.lastBiometricError ?? NSNull(),
             "fullscreen": wm.desk.current.isFullscreen,
             "tileCount": wm.desk.current.root?.tiles.count ?? 0
@@ -880,7 +945,13 @@ import UIKit
             "screensaverActive": wm.screensaver.isActive,
             "pasteboardChangeCount": UIPasteboard.general.changeCount,
             "firstResponderClass": responderClass,
-            "bgSessionCount": wm.desk.agentSpaces.count
+            "bgSessionCount": wm.desk.agentSpaces.count,
+            "bgSessions": wm.desk.agentSessionNames,
+            "frameEpoch": ControlDirtyTracker.shared.frameEpoch,
+            "dirtyGen": ControlDirtyTracker.shared.dirtyGen(for: ControlScope.live),
+            "wingConnected": wm.wingHost.isConnected,
+            "wingActiveMonitor": wm.wingHost.activeMonitor == .wing ? "wing" : "host",
+            "wingDirtyGen": ControlDirtyTracker.shared.dirtyGen(for: ControlScope.wing)
         ]
     }
 
@@ -1267,5 +1338,56 @@ import UIKit
                 "what": what
             ]
         )
+    }
+
+    static func keybindingsSnapshot(wm: WindowManager) -> [String: Any] {
+        let custom = wm.config.keybindings ?? [:]
+        var customJSON: [String: Any] = [:]
+        for (k, v) in custom { customJSON[k] = v.jsonObject }
+        let entries = KeybindingsCatalog.entries(
+            leader: wm.leader,
+            graveAsEscape: wm.graveAsEscape,
+            dictationHotkey: wm.dictationHotkey,
+            customBindings: custom
+        ).map { item -> [String: Any] in
+            [
+                "id": item.id,
+                "title": item.title,
+                "action": item.action,
+                "category": item.category.rawValue,
+                "shortcut": item.shortcut,
+                "custom": item.isCustom,
+                "rebindable": item.rebindable
+            ]
+        }
+        return [
+            "leader": wm.leader.rawValue,
+            "custom": customJSON,
+            "entries": entries
+        ]
+    }
+
+    static func mutateKeybindings(wm: WindowManager, mutation: ControlAction.KeybindingsMutation) -> ControlReply {
+        switch mutation.op {
+        case .set:
+            guard let chord = mutation.chord, let action = mutation.action else {
+                return .fail(400, "chord and action are required")
+            }
+            if let msg = wm.setCustomKeybinding(chord: chord, value: CustomKeybindingValue(action: action, repeats: mutation.repeats)) {
+                return .fail(400, msg)
+            }
+            return .ok(keybindingsSnapshot(wm: wm))
+        case .unset:
+            guard let chord = mutation.chord else { return .fail(400, "chord is required") }
+            if let msg = wm.unsetCustomKeybinding(chord: chord) { return .fail(400, msg) }
+            return .ok(keybindingsSnapshot(wm: wm))
+        case .unbind:
+            guard let chord = mutation.chord else { return .fail(400, "chord is required") }
+            if let msg = wm.setCustomKeybinding(chord: chord, value: .unbind) { return .fail(400, msg) }
+            return .ok(keybindingsSnapshot(wm: wm))
+        case .reset:
+            wm.resetCustomKeybindings(action: mutation.action)
+            return .ok(keybindingsSnapshot(wm: wm))
+        }
     }
 }

@@ -19,6 +19,14 @@ final class KeyRepeatTests: XCTestCase {
         XCTAssertEqual(KeyRepeatPolicy(none.keyboard), .omarchy)
     }
 
+    func testArrowsRunAtHyprlandsPaceAndDeleteKeepsItsStickiness() {
+        for key in [RepeatKey.up, .down, .left, .right] { XCTAssertEqual(KeyRepeatPolicy(nil, for: key), KeyRepeatPolicy(delayMs: 250, rateHz: 40)) }
+        for key in [RepeatKey.backspace, .forwardDelete] { XCTAssertEqual(KeyRepeatPolicy(nil, for: key), .omarchy) }
+        let config = KeyboardConfig(repeatDelayMs: 300, repeatRateHz: 20)
+        XCTAssertEqual(KeyRepeatPolicy(config, for: .down), KeyRepeatPolicy(delayMs: 300, rateHz: 20), "a configured pace wins")
+        XCTAssertEqual(KeyRepeatPolicy(config, for: .backspace), KeyRepeatPolicy(delayMs: 300, rateHz: 20))
+    }
+
     func testConfiguredValuesStayInSafeBounds() {
         XCTAssertEqual(KeyRepeatPolicy(KeyboardConfig(repeatDelayMs: 0, repeatRateHz: 1000)), KeyRepeatPolicy(delayMs: 100, rateHz: 60))
         XCTAssertEqual(KeyRepeatPolicy(KeyboardConfig(repeatDelayMs: 99_999, repeatRateHz: -3)), KeyRepeatPolicy(delayMs: 1000, rateHz: 5))

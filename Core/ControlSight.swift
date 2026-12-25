@@ -65,6 +65,12 @@ struct ControlScreenQuery: Equatable, Sendable {
     var tab: Int?
     var window: String?
     var maxWidth = defaultMaxWidth
+    /// Optional longest-edge cap (`max_dim=768`), downscaled proportionally before encoding.
+    var maxDim: Int? = nil
+    /// JPEG compression quality (`quality=0.80`, clamped 0.1...1.0).
+    var quality: Double = jpegQuality
+    /// When `true` (`force=1`), bypasses the dirty-generation `304 Not Modified` fast path.
+    var force: Bool = false
     var format = Format.auto
     /// Set-of-Marks numbered bounding boxes (`som=1`).
     var som: Bool = false
@@ -95,6 +101,17 @@ struct ControlScreenQuery: Equatable, Sendable {
             case "max_width":
                 guard let n = Int(value), n >= 0 else { return .failure(BadParameter(message: "max_width must be 0 or more")) }
                 out.maxWidth = n
+            case "max_dim":
+                guard let n = Int(value), n >= 0 else { return .failure(BadParameter(message: "max_dim must be 0 or more")) }
+                out.maxDim = n > 0 ? n : nil
+            case "quality":
+                guard let q = Double(value), q.isFinite, q >= 0.1, q <= 1.0 else {
+                    return .failure(BadParameter(message: "quality must be between 0.1 and 1.0"))
+                }
+                out.quality = q
+            case "force":
+                let v = value.trimmingCharacters(in: .whitespaces).lowercased()
+                out.force = v.isEmpty || v == "1" || v == "true" || v == "yes"
             case "format":
                 guard let f = Format(rawValue: value.lowercased() == "jpg" ? "jpeg" : value.lowercased()) else {
                     return .failure(BadParameter(message: "format must be auto, png or jpeg"))
@@ -126,11 +143,23 @@ struct ControlScreenQuery: Equatable, Sendable {
         return .success(out)
     }
 
-    /// Size after the `max_width` cap, kept in proportion; never upscaled.
+    /// Size after `max_dim` (longest edge) and `max_width` caps, kept in proportion; never upscaled.
     func fitted(width: Int, height: Int) -> (width: Int, height: Int) {
-        guard maxWidth > 0, width > maxWidth, width > 0 else { return (width, height) }
-        let h = max(1, Int((Double(height) * Double(maxWidth) / Double(width)).rounded()))
-        return (maxWidth, h)
+        guard width > 0, height > 0 else { return (width, height) }
+        var scale = 1.0
+        if let maxDim, maxDim > 0 {
+            let longest = max(width, height)
+            if longest > maxDim {
+                scale = min(scale, Double(maxDim) / Double(longest))
+            }
+        }
+        if maxWidth > 0, width > maxWidth {
+            scale = min(scale, Double(maxWidth) / Double(width))
+        }
+        guard scale < 1.0 else { return (width, height) }
+        let w = max(1, Int((Double(width) * scale).rounded()))
+        let h = max(1, Int((Double(height) * scale).rounded()))
+        return (w, h)
     }
 
     /// The format actually sent, given the PNG's size (auto turns large PNGs into JPEG).
@@ -173,26 +202,76 @@ struct ControlSightState: Sendable {
     var host: String
     var locked: Bool
     var active: Int
+    struct WingSummary: Sendable {
+        var connected: Bool
+        var state: String
+        var side: String
+        var activeMonitor: String
+        var activeWingWorkspace: Int
+        var peerName: String?
+        var transport: String?
+        var rttMs: Double?
+        var dirtyGen: UInt64
+        var frameEpoch: UInt64
+    }
+
     var monitors: [Monitor]
     var spaces: [Space]
     var setup: Setup? = nil
+    var frameEpoch: UInt64 = ControlDirtyTracker.shared.frameEpoch
+    var dirtyGen: UInt64 = ControlDirtyTracker.shared.dirtyGen(for: ControlScope.live)
+    var wing: WingSummary? = nil
+    var bgSessions: [String] = []
 
-    /// Batch B P2: while locked no window title leaves the iPad (a page or note title can be private); kinds and ids stay.
+    /// Batch B P2: while locked no window title leaves the device (a page or note title can be private); kinds and ids stay.
     var json: [String: Any] {
         let shown = spaces.filter { !$0.windows.isEmpty || $0.id == active }.sorted { $0.id < $1.id }
+        var monitorList: [[String: Any]] = monitors.map {
+            ["name": $0.name, "width": $0.width, "height": $0.height, "scale": $0.scale,
+             "focused": $0.focused, "workspace": $0.workspace, "role": "host"] as [String: Any]
+        }
         var out: [String: Any] = [
             "ok": true,
             "host": host,
             "compositor": "opad",
             "locked": locked,
             "active_workspace": active,
-            "monitors": monitors.map { ["name": $0.name, "width": $0.width, "height": $0.height, "scale": $0.scale,
-                                        "focused": $0.focused, "workspace": $0.workspace] as [String: Any] },
+            "frameEpoch": frameEpoch,
+            "dirtyGen": dirtyGen,
+            "bgSessions": bgSessions,
+            "bgSessionCount": bgSessions.count,
             "workspaces": shown.map { space in
                 ["id": space.id, "name": String(space.id), "visible": space.id == active, "monitor": space.monitor,
                  "windows": space.windows.map(windowJSON)] as [String: Any]
             }
         ]
+        if let wing {
+            var wingObj: [String: Any] = [
+                "connected": wing.connected,
+                "state": wing.state,
+                "side": wing.side,
+                "activeMonitor": wing.activeMonitor,
+                "activeWingWorkspace": wing.activeWingWorkspace,
+                "dirtyGen": wing.dirtyGen,
+                "frameEpoch": wing.frameEpoch
+            ]
+            if let peer = wing.peerName { wingObj["peerName"] = peer }
+            if let t = wing.transport { wingObj["transport"] = t }
+            if let rtt = wing.rttMs { wingObj["rttMs"] = rtt }
+            out["wing"] = wingObj
+            if wing.connected {
+                monitorList.append([
+                    "name": wing.peerName ?? "wing",
+                    "role": "wing",
+                    "side": wing.side,
+                    "focused": wing.activeMonitor == "wing",
+                    "workspace": wing.activeWingWorkspace,
+                    "connected": true,
+                    "state": wing.state
+                ])
+            }
+        }
+        out["monitors"] = monitorList
         if let setup {
             out["hosts"] = setup.hosts; out["webApps"] = setup.webApps; out["tuiApps"] = setup.tuiApps
             out["guiApps"] = setup.guiApps; out["bar"] = setup.bar; out["dock"] = setup.dock
@@ -351,10 +430,17 @@ enum ControlSightResult: Sendable {
     case privateWindow
     case unavailable(String)
 
-    func response(host: String, ifNoneMatch: String? = nil) -> HTTPResponse {
+    func response(
+        host: String,
+        ifNoneMatch: String? = nil,
+        overrideETag: String? = nil,
+        dirtyGen: UInt64? = nil,
+        frameEpoch: UInt64? = nil
+    ) -> HTTPResponse {
         switch self {
         case let .image(data, mime, workspace, mode, width, height, refsHeader):
-            let etag = ControlSightETag.etag(for: data)
+            let contentETag = ControlSightETag.etag(for: data)
+            let etag = overrideETag ?? contentETag
             var headers: [String: String] = [
                 "Cache-Control": "no-store",
                 "ETag": etag,
@@ -363,10 +449,16 @@ enum ControlSightResult: Sendable {
                 "X-OPad-Mode": mode.rawValue,
                 "X-OPad-Size": "\(width)x\(height)"
             ]
+            if let dirtyGen { headers["X-Dirty-Gen"] = String(dirtyGen) }
+            if let frameEpoch { headers["X-Frame-Epoch"] = String(frameEpoch) }
             if let refsHeader, !refsHeader.isEmpty {
                 headers["X-OPad-Refs"] = refsHeader
             }
             if ControlSightETag.matches(ifNoneMatch: ifNoneMatch, etag: etag) {
+                return HTTPResponse(status: 304, headers: headers, body: Data())
+            }
+            if overrideETag != nil, ControlSightETag.matches(ifNoneMatch: ifNoneMatch, etag: contentETag) {
+                headers["ETag"] = contentETag
                 return HTTPResponse(status: 304, headers: headers, body: Data())
             }
             headers["Content-Type"] = mime

@@ -493,6 +493,77 @@ import XCTest
         XCTAssertFalse(controller.micInputLive)
     }
 
+    /// Each mic open or close can dip music in another app: a brief focus loss and an idle timeout while music plays
+    /// leave the warm mic alone; leaving the app, a longer focus loss and idling in silence still close it.
+    func testBriefFocusLossAndMusicDoNotCycleTheWarmMicrophone() throws {
+        WebMicTracker.shared.reset()
+        let savedStandby = DictationAudioSession.applyStandby
+        let savedDeactivate = DictationAudioSession.deactivate
+        DictationAudioSession.applyStandby = {}
+        DictationAudioSession.deactivate = {}
+        defer {
+            DictationAudioSession.applyStandby = savedStandby
+            DictationAudioSession.deactivate = savedDeactivate
+        }
+        let format = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000, channels: 1, interleaved: false))
+        let controller = VoiceDictationController()
+        var starts = 0
+        var music = false
+        controller.isForeground = { true }
+        controller.hasRecordPermission = { true }
+        controller.isOtherAudioPlaying = { music }
+        controller.resignGrace = 0.3
+        controller.makeCapture = {
+            let cap = DictationAudioCapture(preRollCapacity: 4)
+            cap.inputFormat = { _ in format }
+            cap.installTap = { _, _, _ in }
+            var running = false
+            cap.startEngine = { _ in starts += 1; running = true }
+            cap.engineIsRunning = { _ in running }
+            return cap
+        }
+        func spin(_ seconds: TimeInterval) {
+            let end = Date().addingTimeInterval(seconds)
+            while Date() < end { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.02)) }
+        }
+        func post(_ name: Notification.Name) { NotificationCenter.default.post(name: name, object: nil) }
+        controller.instantStandby = true
+        controller.engineConfig = DictationEngineConfig(engine: "http", endpointURL: "http://127.0.0.1:1/inference")
+        controller.standbyEnabled = true
+        spin(0.4)
+        XCTAssertTrue(controller.isStandbyReady)
+        XCTAssertEqual(starts, 1)
+
+        post(UIApplication.willResignActiveNotification)
+        spin(0.1)
+        post(UIApplication.didBecomeActiveNotification)
+        spin(0.5)
+        XCTAssertTrue(controller.isStandbyReady, "focus came back in time")
+        XCTAssertEqual(starts, 1, "the mic never cycled")
+
+        post(UIApplication.willResignActiveNotification)
+        spin(0.6)
+        XCTAssertFalse(controller.isStandbyReady, "a longer focus loss closes it")
+
+        post(UIApplication.didBecomeActiveNotification)
+        spin(0.4)
+        XCTAssertTrue(controller.isStandbyReady)
+        post(UIApplication.willResignActiveNotification)
+        post(UIApplication.didEnterBackgroundNotification)
+        XCTAssertFalse(controller.isStandbyReady, "leaving the app closes it at once")
+
+        music = true
+        controller.standbyIdleOverride = 0.2
+        post(UIApplication.didBecomeActiveNotification)
+        spin(0.9)
+        XCTAssertTrue(controller.isStandbyReady, "music is playing: idling does not close it")
+        XCTAssertEqual(starts, 3)
+        music = false
+        spin(0.5)
+        XCTAssertFalse(controller.isStandbyReady, "silence: idling closes it as before")
+        controller.suspendStandby(reason: "test-end")
+    }
+
     /// Opting out of Instant dictation: with Instant dictation turned off, launch and typing never open the
     /// microphone; a real dictation keeps it warm for a short window, then it closes cleanly. Instant on is eager again.
     func testInstantOffOpensTheMicOnlyAfterADictationAndClosesItAfterTheShortWindow() throws {
@@ -699,6 +770,10 @@ import XCTest
         cap.seedUtteranceSamplesForTesting(Array(repeating: Int16(8000), count: 8000)) // 0.5s @ 16 kHz, peak ~0.24
         wm.dictation.seedListeningCaptureForTesting(cap, partial: "hello")
         XCTAssertTrue(wm.dictation.state.isActive)
+        XCTAssertNil(wm.osd.content, "DictationOverlayBar is the single listening box; never stack a duplicate Listening OSD pill")
+
+        // Even if a persistent OSD were already present, .idle clears it in didSet (never re-entrantly inside willSet).
+        wm.showOSD(.dictation(.listening))
         XCTAssertEqual(wm.osd.content?.persistent, true)
 
         var osdClearedDuringWillSet = false
@@ -706,7 +781,7 @@ import XCTest
         let sub = wm.dictation.$state.dropFirst().sink { incoming in
             if incoming.phase == .idle {
                 sawIdleWillSet = true
-                // Inside @Published willSet, wm.osd.content must STILL be the listening pill (zero re-entrancy!).
+                // Inside @Published willSet, wm.osd.content must STILL be present (zero re-entrancy!).
                 if wm.osd.content == nil {
                     osdClearedDuringWillSet = true
                 }
@@ -723,7 +798,7 @@ import XCTest
         XCTAssertTrue(sawIdleWillSet, "Expected @Published willSet for .idle")
         XCTAssertFalse(osdClearedDuringWillSet, "OSD must NOT be mutated re-entrantly inside dictation.$state willSet")
         XCTAssertFalse(wm.dictation.state.isActive)
-        XCTAssertNil(wm.osd.content, "OSD must clear immediately after state settles to .idle")
+        XCTAssertNil(wm.osd.content, "Any persistent OSD must clear immediately after state settles to .idle")
     }
 
     /// Real `ShellView` + `UIHostingController` + `.codex` `TerminalTile` E2E regression test:
@@ -816,6 +891,7 @@ import XCTest
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.25))
         host.view.layoutIfNeeded()
 
+        XCTAssertNil(wm.osd.content, "Listening must render only DictationOverlayBar, never a duplicate OSD pill")
         let listeningStrip = snapshotBottomStrip()
         let activeDiff = diffPixels(idleStrip, listeningStrip)
         XCTAssertGreaterThan(activeDiff, 500, "Expected DictationOverlayBar to visibly paint in bottom strip while listening (diff=\(activeDiff))")
@@ -837,5 +913,371 @@ import XCTest
         let clearedStrip = snapshotBottomStrip()
         let residualDiff = diffPixels(idleStrip, clearedStrip)
         XCTAssertLessThan(residualDiff, 50, "Expected DictationOverlayBar pixels to vanish immediately after finish (residualDiff=\(residualDiff), activeDiff=\(activeDiff))")
+    }
+
+    /// Leaving the app while listening must cancel the active take so DictationOverlayBar never stays stuck on return.
+    func testBackgroundingWhileListeningCancelsAndClearsOverlayState() {
+        let controller = VoiceDictationController()
+        controller.postReleaseTailOverride = 0
+        controller.engineConfig = DictationEngineConfig(engine: "http", endpointURL: "http://127.0.0.1:1/inference")
+        let cap = DictationAudioCapture()
+        cap.seedUtteranceSamplesForTesting(Array(repeating: Int16(8000), count: 4000))
+        controller.seedListeningCaptureForTesting(cap, partial: "mid sentence")
+        XCTAssertTrue(controller.state.isActive)
+
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        XCTAssertFalse(controller.state.isActive, "Backgrounding must clear active dictation overlay state")
+        XCTAssertEqual(controller.state.phase, .idle)
+    }
+
+    /// Pressing Esc while dictation is in `.requestingPermission` must still dismiss DictationOverlayBar.
+    func testEscapeDismissesDictationDuringRequestingPermission() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("opad-dict-esc-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let wm = WindowManager(storage: dir)
+        wm.dictation.engineConfig = DictationEngineConfig(engine: "http", endpointURL: "http://127.0.0.1:1/inference")
+        wm.dictation.hasRecordPermission = { false }
+        wm.dictation.start(source: "waybar-or-menu")
+        XCTAssertEqual(wm.dictation.state.phase, .requestingPermission)
+        XCTAssertTrue(wm.dictation.state.isActive)
+
+        wm.run("escape", hardware: true)
+        XCTAssertFalse(wm.dictation.state.isActive, "Esc must dismiss dictation even while starting/requesting permission")
+        XCTAssertEqual(wm.dictation.state.phase, .idle)
+    }
+
+    // MARK: Dictation architectural invariants (N1, N2, N3, N4, O1, O3, O5, O6)
+
+    /// N1: Pressing Esc or releasing a second hold while HTTP is transcribing must NEVER commit "Transcribing…"
+    /// or double-commit the real transcript.
+    func testSecondStopWhileTranscribingNeverCommitsPlaceholderOrDuplicates() throws {
+        let controller = VoiceDictationController()
+        controller.postReleaseTailOverride = 0
+        controller.engineConfig = DictationEngineConfig(engine: "http", endpointURL: "http://127.0.0.1:1/inference")
+
+        var releaseHTTP: (() -> Void)?
+        controller.httpTransport = { req in
+            await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+                releaseHTTP = { cont.resume() }
+            }
+            let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(#"{"text":"real transcript"}"#.utf8), resp)
+        }
+
+        var committed: [String] = []
+        controller.onCommitText = { committed.append($0) }
+
+        let cap = DictationAudioCapture()
+        cap.seedUtteranceSamplesForTesting(Array(repeating: Int16(9000), count: 8000))
+        controller.seedListeningCaptureForTesting(cap, partial: "")
+
+        controller.stopAndCommit()
+        let deadline1 = Date().addingTimeInterval(1.0)
+        while releaseHTTP == nil, Date() < deadline1 {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        XCTAssertNotNil(releaseHTTP)
+        XCTAssertTrue(controller.isTranscribing)
+        XCTAssertEqual(controller.state.partialTranscript, "", "Transcribing… must never pollute partialTranscript")
+
+        // Second stop (Esc or stray PTT release) while HTTP is in flight.
+        controller.stopAndCommit()
+        controller.stopAndCommit()
+        XCTAssertTrue(committed.isEmpty, "Stop while transcribing must not commit placeholder or partial")
+
+        releaseHTTP?()
+        let deadline2 = Date().addingTimeInterval(1.0)
+        while controller.isTranscribing || controller.state.isActive, Date() < deadline2 {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        XCTAssertEqual(committed, ["real transcript"], "Must commit real transcript exactly once")
+        XCTAssertFalse(controller.isTranscribing)
+        XCTAssertFalse(controller.state.isActive)
+    }
+
+    /// N2 + O2: A cold hotkey press (`noteActivity` warming standby + immediate `prime` + `start`) must join
+    /// the single in-flight standby warm instead of spawning a second AVAudioEngine, and stay warm afterward.
+    func testColdHotkeyPressJoinsInFlightStandbyWarmWithoutSecondEngine() throws {
+        let tracker = WebMicTracker.shared
+        tracker.reset()
+        DictationAudioSession.resetStandbyHolders()
+        let savedStandby = DictationAudioSession.applyStandby
+        let savedDeactivate = DictationAudioSession.deactivate
+        DictationAudioSession.applyStandby = {}
+        DictationAudioSession.deactivate = {}
+        defer {
+            DictationAudioSession.applyStandby = savedStandby
+            DictationAudioSession.deactivate = savedDeactivate
+            DictationAudioSession.resetStandbyHolders()
+            tracker.reset()
+        }
+
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+        var created = 0
+        let gate = DispatchSemaphore(value: 0)
+        let controller = VoiceDictationController()
+        controller.isForeground = { true }
+        controller.hasRecordPermission = { true }
+        controller.canKeepStandby = { true }
+        controller.postReleaseTailOverride = 0
+        controller.makeCapture = {
+            created += 1
+            let cap = DictationAudioCapture(preRollCapacity: 4)
+            cap.inputFormat = { _ in format }
+            cap.installTap = { _, _, _ in }
+            var running = false
+            cap.startEngine = { _ in
+                _ = gate.wait(timeout: .now() + 2)
+                running = true
+            }
+            cap.engineIsRunning = { _ in running }
+            return cap
+        }
+        controller.engineConfig = DictationEngineConfig(engine: "http", endpointURL: "http://127.0.0.1:1/inference")
+        controller.standbyEnabled = true // begins warming Engine #1 on audioQueue
+
+        // Immediately simulate cold hotkey key-down: noteActivity() + prime() + start() while Engine #1 is still starting.
+        controller.noteActivity()
+        controller.prime()
+        controller.start(source: "push-to-talk")
+        XCTAssertEqual(controller.state.phase, .requestingPermission)
+
+        gate.signal()
+        let deadline = Date().addingTimeInterval(2.0)
+        while !controller.state.isListening, Date() < deadline {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        XCTAssertTrue(controller.state.isListening)
+        XCTAssertEqual(created, 1, "Cold hotkey press must join the single warming engine, never create two")
+        XCTAssertTrue(controller.isStandbyReady)
+        controller.cancel()
+        controller.suspendStandby(reason: "test-end")
+    }
+
+    /// N3: Mid-utterance audio interruption must rescue captured samples into transcription and settle UI to idle.
+    func testMidUtteranceInvalidationPreservesAndTranscribesCapturedAudio() throws {
+        let controller = VoiceDictationController()
+        controller.postReleaseTailOverride = 0
+        controller.engineConfig = DictationEngineConfig(engine: "http", endpointURL: "http://127.0.0.1:1/inference")
+        controller.httpTransport = { req in
+            let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(#"{"text":"rescued sentence"}"#.utf8), resp)
+        }
+        var committed: [String] = []
+        controller.onCommitText = { committed.append($0) }
+
+        let cap = DictationAudioCapture()
+        var running = true
+        cap.engineIsRunning = { _ in running }
+        cap.seedUtteranceSamplesForTesting(Array(repeating: Int16(10000), count: 9600)) // 0.6s
+        controller.seedListeningCaptureForTesting(cap, partial: "")
+
+        // Simulate OS interruption stopping the engine mid-sentence.
+        running = false
+        cap.handleInvalidation(reason: "interruption")
+
+        let deadline = Date().addingTimeInterval(2.0)
+        while committed.isEmpty || controller.state.isActive, Date() < deadline {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        XCTAssertEqual(committed, ["rescued sentence"], "Captured speech before interruption must not be discarded")
+        XCTAssertFalse(controller.state.isActive, "UI must not stay stuck in .listening after interruption")
+    }
+
+    /// O3: Back-to-back overlapping takes must never drop the second take and must commit strictly in FIFO order
+    /// even when Take 2's HTTP response arrives before Take 1's.
+    func testBackToBackOverlappingTakesCommitInStrictFIFOOrder() throws {
+        let tracker = WebMicTracker.shared
+        tracker.reset()
+        DictationAudioSession.resetStandbyHolders()
+        let savedStandby = DictationAudioSession.applyStandby
+        let savedDeactivate = DictationAudioSession.deactivate
+        DictationAudioSession.applyStandby = {}
+        DictationAudioSession.deactivate = {}
+        defer {
+            DictationAudioSession.applyStandby = savedStandby
+            DictationAudioSession.deactivate = savedDeactivate
+            DictationAudioSession.resetStandbyHolders()
+            tracker.reset()
+        }
+
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+        var standbyCap: DictationAudioCapture?
+        let controller = VoiceDictationController()
+        controller.isForeground = { true }
+        controller.hasRecordPermission = { true }
+        controller.canKeepStandby = { true }
+        controller.postReleaseTailOverride = 0
+        controller.makeCapture = {
+            let cap = DictationAudioCapture(preRollCapacity: 4)
+            cap.inputFormat = { _ in format }
+            cap.installTap = { _, _, _ in }
+            var running = false
+            cap.startEngine = { _ in running = true }
+            cap.engineIsRunning = { _ in running }
+            standbyCap = cap
+            return cap
+        }
+
+        var callNum = 0
+        var releaseFirst: (() -> Void)?
+        controller.httpTransport = { req in
+            callNum += 1
+            let n = callNum
+            if n == 1 {
+                await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+                    releaseFirst = { cont.resume() }
+                }
+            }
+            let text = n == 1 ? "first sentence" : "second sentence"
+            let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(#"{"text":"\#(text)"}"#.utf8), resp)
+        }
+        var committed: [String] = []
+        controller.onCommitText = { committed.append($0) }
+
+        controller.engineConfig = DictationEngineConfig(engine: "http", endpointURL: "http://127.0.0.1:1/inference")
+        controller.standbyEnabled = true
+        let warmDeadline = Date().addingTimeInterval(2.0)
+        while !controller.isStandbyReady, Date() < warmDeadline {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        let cap = try XCTUnwrap(standbyCap)
+
+        // Take 1: start, record, stop -> HTTP #1 hangs on releaseFirst.
+        controller.prime()
+        controller.start(source: "push-to-talk")
+        cap.seedUtteranceSamplesForTesting(Array(repeating: Int16(8000), count: 8000))
+        controller.stopAndCommit()
+        let t1Deadline = Date().addingTimeInterval(1.0)
+        while releaseFirst == nil, Date() < t1Deadline {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        XCTAssertNotNil(releaseFirst)
+
+        // Take 2: immediately start while Take 1 HTTP is still in flight -> HTTP #2 returns immediately.
+        controller.prime()
+        controller.start(source: "push-to-talk")
+        XCTAssertTrue(controller.state.isListening, "Take 2 must not be ignored while Take 1 transcribes")
+        cap.seedUtteranceSamplesForTesting(Array(repeating: Int16(8000), count: 8000))
+        controller.stopAndCommit()
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.15))
+        XCTAssertTrue(committed.isEmpty, "Take 2 must wait in FIFO queue until Take 1 resolves")
+
+        // Release Take 1 -> both drain in capture order!
+        releaseFirst?()
+        let doneDeadline = Date().addingTimeInterval(2.0)
+        while committed.count < 2 || controller.isTranscribing, Date() < doneDeadline {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        XCTAssertEqual(committed, ["first sentence", "second sentence"])
+        XCTAssertFalse(controller.state.isActive)
+        controller.suspendStandby(reason: "test-end")
+    }
+
+    /// O5: Failed or empty final HTTP must preserve already-streamed preview words instead of discarding them.
+    func testFailedFinalHTTPPreservesAlreadyStreamedPartialWords() {
+        let controller = VoiceDictationController()
+        controller.postReleaseTailOverride = 0
+        controller.engineConfig = DictationEngineConfig(engine: "http", endpointURL: "http://127.0.0.1:1/inference")
+        controller.httpTransport = { req in
+            let resp = HTTPURLResponse(url: req.url!, statusCode: 503, httpVersion: nil, headerFields: nil)!
+            return (Data(), resp)
+        }
+        var committed: [String] = []
+        controller.onCommitText = { committed.append($0) }
+
+        let cap = DictationAudioCapture()
+        cap.seedUtteranceSamplesForTesting(Array(repeating: Int16(9000), count: 8000))
+        controller.seedListeningCaptureForTesting(cap, partial: "ten streamed words")
+
+        controller.stopAndCommit()
+        let deadline = Date().addingTimeInterval(1.0)
+        while controller.isTranscribing || controller.state.isActive, Date() < deadline {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        XCTAssertEqual(committed, ["ten streamed words"])
+    }
+
+    /// O1: Releasing during cold startup before capture is ready notifies cleanly instead of silently dropping.
+    func testStopDuringColdStartNotifiesAndResetsCleanly() throws {
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+        let gate = DispatchSemaphore(value: 0)
+        let controller = VoiceDictationController()
+        controller.isForeground = { true }
+        controller.hasRecordPermission = { true }
+        controller.standbyEnabled = false
+        controller.engineConfig = DictationEngineConfig(engine: "http", endpointURL: "http://127.0.0.1:1/inference")
+        controller.makeCapture = {
+            let cap = DictationAudioCapture()
+            cap.inputFormat = { _ in format }
+            cap.installTap = { _, _, _ in }
+            cap.startEngine = { _ in _ = gate.wait(timeout: .now() + 2) }
+            return cap
+        }
+        var notices: [String] = []
+        controller.onNotify = { msg, _ in notices.append(msg) }
+
+        controller.start(source: "push-to-talk")
+        XCTAssertEqual(controller.state.phase, .requestingPermission)
+        controller.stopAndCommit()
+        gate.signal()
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+
+        XCTAssertEqual(controller.state.phase, .idle)
+        XCTAssertTrue(notices.contains(where: { $0.contains("ready") }), "Expected user-visible notice, got: \(notices)")
+    }
+
+    /// Target-tile guard + N4 lock: switching tiles during HTTP copies locally instead of mistyping,
+    /// and locking the shell cancels an active toggled dictation.
+    func testTileSwitchCopiesLocallyAndLockCancelsActiveDictation() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("opad-dict-tile-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let wm = WindowManager(storage: dir)
+        wm.desk.current = Workspace()
+        let tileA = try XCTUnwrap(wm.open(.notes))
+        let tileB = try XCTUnwrap(wm.open(.notes))
+        wm.focusTile(tileA)
+
+        var releaseHTTP: (() -> Void)?
+        wm.dictation.postReleaseTailOverride = 0
+        wm.dictation.engineConfig = DictationEngineConfig(engine: "http", endpointURL: "http://127.0.0.1:1/inference")
+        wm.dictation.httpTransport = { req in
+            await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+                releaseHTTP = { cont.resume() }
+            }
+            let resp = HTTPURLResponse(url: req.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(#"{"text":"for tile A only"}"#.utf8), resp)
+        }
+
+        let cap = DictationAudioCapture()
+        cap.seedUtteranceSamplesForTesting(Array(repeating: Int16(9000), count: 8000))
+        wm.dictation.seedListeningCaptureForTesting(cap, partial: "")
+        wm.dictation.stopAndCommit()
+
+        let t1 = Date().addingTimeInterval(1.0)
+        while releaseHTTP == nil, Date() < t1 {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        // Switch focus to tile B before HTTP returns!
+        wm.focusTile(tileB)
+        releaseHTTP?()
+        let t2 = Date().addingTimeInterval(1.0)
+        while wm.dictation.isTranscribing || wm.dictation.state.isActive, Date() < t2 {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        XCTAssertEqual(AppPasteboard.board.string, "for tile A only", "Switched tile must copy to local pasteboard instead of typing into tile B")
+
+        // N4: Locking the shell ends an active toggled dictation.
+        let cap2 = DictationAudioCapture()
+        wm.dictation.seedListeningCaptureForTesting(cap2, partial: "still listening")
+        XCTAssertTrue(wm.dictation.state.isActive)
+        wm.lock.lock()
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+        XCTAssertFalse(wm.dictation.state.isActive, "Locking iPad must end active dictation")
     }
 }

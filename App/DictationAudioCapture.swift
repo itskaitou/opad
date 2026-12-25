@@ -17,8 +17,11 @@ final class DictationAudioCapture: @unchecked Sendable {
     private var observers: [NSObjectProtocol] = []
     /// Raw hardware buffers, for engines that stream (Apple). Called on the audio thread.
     var forward: (@Sendable (AVAudioPCMBuffer) -> Void)?
-    /// Called when an audio interruption or route/engine reconfiguration invalidates standby.
+    /// Called when an audio interruption or route/engine reconfiguration invalidates idle standby.
     var onInvalidated: (@Sendable () -> Void)?
+    /// Called when an audio interruption or route/engine reconfiguration halts an active utterance,
+    /// delivering all captured samples so recorded speech is never discarded.
+    var onCaptureInterrupted: (@Sendable (DictationAudioBuffer, String) -> Void)?
 
     struct StartInfo: Equatable, Sendable { let sampleRate: Double; let channels: UInt32 }
 
@@ -54,10 +57,11 @@ final class DictationAudioCapture: @unchecked Sendable {
         removeObservers()
     }
 
-    /// Cold start: acquires the audio session and immediately records all samples into `buffer`.
-    func start() throws -> StartInfo {
+    /// Cold start: acquires the audio session (using a main-actor-snapshotted policy when provided)
+    /// and immediately records all samples into `buffer`.
+    func start(policy: DictationAudioPolicy? = nil) throws -> StartInfo {
         let fresh = held == nil
-        if fresh { held = try DictationAudioSession.prepareFromAnyThread(holder) }
+        if fresh { held = try DictationAudioSession.prepareFromAnyThread(holder, policy: policy) }
         // R24o: the input format is read before any page is muted: in the simulator (and on a stuck route) this read
         // hung ~9 s with a call already muted.
         let format = inputFormat(engine)
@@ -85,6 +89,7 @@ final class DictationAudioCapture: @unchecked Sendable {
         isRunning = true
         startInfo = info
         lock.unlock()
+        installObservers()
         return info
     }
 
@@ -92,7 +97,7 @@ final class DictationAudioCapture: @unchecked Sendable {
     /// engine running into a 250 ms rolling pre-roll ring buffer (zero audio saved to utterance
     /// until `beginUtterance()` is called). Never mutes capturing web pages.
     func startStandby() throws -> StartInfo {
-        try DictationAudioSession.prepareStandbyFromAnyThread()
+        try DictationAudioSession.prepareStandbyFromAnyThread(holder)
         standbySessionActive = true
         let format = inputFormat(engine)
         guard format.channelCount > 0, format.sampleRate > 0,
@@ -156,7 +161,7 @@ final class DictationAudioCapture: @unchecked Sendable {
     /// this capture is running in warm standby, returns immediately without tearing down CoreAudio
     /// (avoiding both the ~350 ms stop stall and the ~520 ms cold start on the next sentence).
     @discardableResult
-    func finishUtterance(keepStandby: Bool) -> DictationAudioBuffer {
+    func finishUtterance(keepStandby: Bool, stopQueue: DispatchQueue? = nil) -> DictationAudioBuffer {
         lock.lock()
         let out = buffer
         buffer = DictationAudioBuffer()
@@ -165,7 +170,11 @@ final class DictationAudioCapture: @unchecked Sendable {
         let stayWarm = keepStandby && standbyMode && isRunning && engineIsRunning(engine)
         lock.unlock()
         if stayWarm { return out }
-        _ = stop()
+        if let stopQueue {
+            stopQueue.async { _ = self.stop() }
+        } else {
+            _ = stop()
+        }
         return out
     }
 
@@ -238,16 +247,25 @@ final class DictationAudioCapture: @unchecked Sendable {
         observers.removeAll()
     }
 
-    private func handleInvalidation(reason: String) {
+    /// Test seam / runtime handler for audio interruptions and route/engine configuration changes.
+    func handleInvalidation(reason: String) {
         lock.lock()
-        let activeStandby = standbyMode && !isCapturing
+        let wasCapturing = isCapturing
+        let activeStandby = standbyMode && !wasCapturing
         lock.unlock()
-        // Never yank an actively recording utterance mid-sentence on a harmless route notice;
-        // if an interruption killed the engine, engine.isRunning becomes false and standby stops cleanly.
-        if activeStandby || !engineIsRunning(engine) {
+        if activeStandby {
             DictationDiagnostics.shared.log("standby invalidated reason=\(reason)")
             _ = stop()
             onInvalidated?()
+            return
+        }
+        // If an interruption or route change stopped the engine mid-utterance, preserve captured audio
+        // and hand it to the controller so spoken words are never silently discarded.
+        if wasCapturing && (!engineIsRunning(engine) || reason == "interruption") {
+            DictationDiagnostics.shared.log("capture interrupted reason=\(reason)")
+            let rescued = stop()
+            onInvalidated?()
+            onCaptureInterrupted?(rescued, reason)
         }
     }
 
@@ -277,7 +295,7 @@ final class DictationAudioCapture: @unchecked Sendable {
             DictationAudioSession.leaveFromAnyThread(holder, startedWith: policy)
         } else if standbySessionActive {
             standbySessionActive = false
-            DictationAudioSession.leaveStandbyFromAnyThread()
+            DictationAudioSession.leaveStandbyFromAnyThread(holder)
         }
         return out
     }

@@ -10,6 +10,8 @@ struct ThemeDirectoryFingerprint: Equatable, Sendable {
         let colorsSize: Int
         let aliasMtimeNs: Int64
         let aliasSize: Int
+        let backgroundsCount: Int
+        let backgroundsMtimeNs: Int64
     }
 
     let exists: Bool
@@ -33,14 +35,19 @@ struct ThemeDirectoryFingerprint: Equatable, Sendable {
         for folder in folders {
             let colorsURL = folder.appendingPathComponent("colors.toml")
             let aliasURL = folder.appendingPathComponent("alias")
+            let bgDir = folder.appendingPathComponent("backgrounds", isDirectory: true)
             let (cm, cs) = fileMeta(for: colorsURL)
             let (am, asz) = fileMeta(for: aliasURL)
+            let bgFiles = (try? fileManager.contentsOfDirectory(at: bgDir, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles])) ?? []
+            let bgMaxMtime = bgFiles.reduce(mtimeNanoseconds(for: bgDir)) { max($0, mtimeNanoseconds(for: $1)) }
             entries.append(Entry(
                 name: folder.lastPathComponent,
                 colorsMtimeNs: cm,
                 colorsSize: cs,
                 aliasMtimeNs: am,
-                aliasSize: asz
+                aliasSize: asz,
+                backgroundsCount: bgFiles.count,
+                backgroundsMtimeNs: bgMaxMtime
             ))
         }
         entries.sort { $0.name < $1.name }

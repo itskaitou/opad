@@ -41,6 +41,7 @@ enum ControlSettingKey: String, CaseIterable, Sendable {
     case adBlock
     case popupAllowlist
     case searchEngine
+    case webPointerLock
 
     // Lock (safe toggles only — never reads or writes secret hash/salt)
     case lockIdleSeconds
@@ -51,11 +52,16 @@ enum ControlSettingKey: String, CaseIterable, Sendable {
     // GameStream (120Hz)
     case gameStreamBitrateMbps
     case gameStreamResolution
+    case gamingQuietMode
+    case cloudGamingVideoZoom
 
     // On-Device Linux (MIT TinyEMU riscv64)
     case onDeviceLinuxKeepAlive
     case onDeviceLinuxRamMB
     case defaultTerminalLocalLinux
+
+    // Diagnostics
+    case gestureLog
 
     var section: String {
         switch self {
@@ -67,14 +73,16 @@ enum ControlSettingKey: String, CaseIterable, Sendable {
              .passOptionArrows, .allowRemoteClipboardWrite, .persistClipboard, .gpuTerminal,
              .predictiveEcho, .bellNotifications, .cleanupUploads, .terminalFontSize:
             return "keyboardAndTerminal"
-        case .adBlock, .popupAllowlist, .searchEngine:
+        case .adBlock, .popupAllowlist, .searchEngine, .webPointerLock:
             return "browser"
         case .lockIdleSeconds, .lockBiometric, .lockOnScreensaverWake, .lockOnReopen:
             return "lock"
-        case .gameStreamBitrateMbps, .gameStreamResolution:
+        case .gameStreamBitrateMbps, .gameStreamResolution, .gamingQuietMode, .cloudGamingVideoZoom:
             return "gameStream"
         case .onDeviceLinuxKeepAlive, .onDeviceLinuxRamMB, .defaultTerminalLocalLinux:
             return "onDeviceLinux"
+        case .gestureLog:
+            return "diagnostics"
         }
     }
 
@@ -82,7 +90,7 @@ enum ControlSettingKey: String, CaseIterable, Sendable {
         switch self {
         case .screensaverIdleSeconds, .wallpaperIndex, .terminalFontSize, .lockIdleSeconds, .gameStreamBitrateMbps, .onDeviceLinuxRamMB:
             return "int"
-        case .theme, .superKey, .dictationHotkey, .searchEngine, .gameStreamResolution, .mogCapStyle, .mogCapPalette, .lockOnReopen, .dockBottomClearance:
+        case .theme, .superKey, .dictationHotkey, .searchEngine, .gameStreamResolution, .cloudGamingVideoZoom, .mogCapStyle, .mogCapPalette, .lockOnReopen, .dockBottomClearance:
             return "string"
         case .popupAllowlist:
             return "string[]"
@@ -112,6 +120,8 @@ enum ControlSettingKey: String, CaseIterable, Sendable {
             out["allowed"] = GameStreamBitrate.tiers
         case .gameStreamResolution:
             out["allowed"] = GameStreamResolution.allCases.map(\.rawValue)
+        case .cloudGamingVideoZoom:
+            out["allowed"] = ["fill", "fit", "1.00..1.35"]
         case .mogCapStyle:
             out["allowed"] = MogCapStyle.allCases.map(\.rawValue)
         case .mogCapPalette:
@@ -166,7 +176,7 @@ struct ControlSettingsPatch: Equatable, Sendable {
             case .stayAwake, .animations, .showTileHeaders, .hostStats, .agentsPill, .doNotDisturb,
                  .graveAsEscape, .instantDictation, .focusFollowsPointer, .passOptionArrows,
                  .allowRemoteClipboardWrite, .persistClipboard, .gpuTerminal, .predictiveEcho,
-                 .bellNotifications, .cleanupUploads, .adBlock, .lockBiometric, .lockOnScreensaverWake, .onDeviceLinuxKeepAlive, .defaultTerminalLocalLinux:
+                 .bellNotifications, .cleanupUploads, .adBlock, .webPointerLock, .gamingQuietMode, .lockBiometric, .lockOnScreensaverWake, .onDeviceLinuxKeepAlive, .defaultTerminalLocalLinux, .gestureLog:
                 guard let b = ControlJSONType.strictBool(raw) else {
                     return .failure(.init(message: "\(rawKey) must be a boolean"))
                 }
@@ -252,6 +262,12 @@ struct ControlSettingsPatch: Equatable, Sendable {
                 }
                 parsed[key] = .string(s)
 
+            case .cloudGamingVideoZoom:
+                guard let s = ControlJSONType.nonEmptyString(raw), let norm = CloudGamingVideoZoom.normalize(s) else {
+                    return .failure(.init(message: "\(rawKey) must be 'fill', 'fit', or a scale from 1.00 to 1.35"))
+                }
+                parsed[key] = .string(norm)
+
             case .mogCapStyle:
                 guard let s = ControlJSONType.nonEmptyString(raw), let style = MogCapStyle.parse(s) else {
                     let allowed = MogCapStyle.allCases.map(\.rawValue).joined(separator: ", ")
@@ -335,6 +351,7 @@ enum ControlShellAction: String, CaseIterable, Sendable {
     case startScreensaver = "start-screensaver"
     case cycleWallpaper = "cycle-wallpaper"
     case captureRecord = "capture-record"
+    case pointerUnlock = "pointer-unlock"
     case captureWindow = "capture-window"
     case captureWorkspace = "capture-workspace"
     case captureRegion = "capture-region"
@@ -346,10 +363,16 @@ enum ControlShellAction: String, CaseIterable, Sendable {
     case mogCapStyleMogNet = "mogcap-style-mognet"
     case mogCapStyleToggle = "mogcap-style-toggle"
     case toggleDND = "toggle-dnd"
+    case mediaPlayPause = "media-play-pause"
     case toggleStayAwake = "toggle-stay-awake"
     case terminalZoomIn = "terminal-zoom-in"
     case terminalZoomOut = "terminal-zoom-out"
     case terminalZoomReset = "terminal-zoom-reset"
+    case volumeUp = "volume-up"
+    case volumeDown = "volume-down"
+    case volumeMute = "volume-mute"
+    case brightnessUp = "brightness-up"
+    case brightnessDown = "brightness-down"
 
     // Panels
     case panelThemes = "panel:Themes"
@@ -366,6 +389,7 @@ enum ControlShellAction: String, CaseIterable, Sendable {
     // Sync
     case syncPull = "sync-pull"
     case syncPush = "sync-push"
+    case wingFocusToggle = "wing-focus-toggle"
 
     var countsAsActivity: Bool {
         self != .startScreensaver && self != .lock
@@ -629,12 +653,12 @@ struct ControlBatchRequest: Equatable, Sendable {
         steps.allSatisfy { step in
             switch step.action {
             case .workspace, .focus, .close, .layout, .tileMove, .tileFullscreen, .tileResize,
-                 .patchSettings, .shellAction, .toast, .barWidget, .notify, .configReload, .getSettings, .themes, .what,
-                 .fingerprint, .bgSessions, .bgTiles, .bgClipGet, .bgClipSet, .bgClean, .pencilDraw:
+                 .patchSettings, .shellAction, .toast, .barWidget, .notify, .configReload, .getSettings, .getKeybindings, .mutateKeybindings, .themes, .what,
+                 .fingerprint, .gestures, .bgSessions, .bgTiles, .bgClipGet, .bgClipSet, .bgClean, .pencilDraw, .wingStatus, .wingStartHost, .wingDisconnect, .wingAction, .copilotRun, .copilotHud:
                 return true
             case .open(let spec), .bgOpen(_, let spec):
                 return (spec.waitReadyMs ?? 0) == 0
-            case .web, .bgWeb, .tileContent, .bgContent, .terminalInput, .bgTerminalInput, .batch, .bgBatch:
+            case .web, .bgWeb, .tileContent, .bgContent, .terminalInput, .bgTerminalInput, .batch, .bgBatch, .steer:
                 return false
             }
         }
@@ -814,7 +838,16 @@ enum ControlCapabilities {
             "terminalKeys": ControlTerminalKey.allCases.map(\.rawValue),
             "gameStreamApps": ["steam", "heroic", "desktop", "test-pattern"],
             "batchMaxSteps": ControlBatchRequest.maxSteps,
-            "batchMaxDelayMs": ControlBatchRequest.maxDelayMs
+            "batchMaxDelayMs": ControlBatchRequest.maxDelayMs,
+            "fastControl": [
+                "dirtyGen304",
+                "jpegMaxDim",
+                "sseEvents",
+                "frameFence",
+                "inputNack",
+                "wingMonitorTargeting",
+                "steerTier0"
+            ]
         ]
     }
 }

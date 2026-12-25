@@ -903,7 +903,7 @@ struct GuiAppLauncherPanel: View {
                             Button { launch(row.request) } label: {
                                 HStack {
                                     // R24k w-L5: a preset draws its own PNG from Documents/icons/, as the menu does.
-                                    AppIconView(icon: AppIconResolver.gui(row.title), size: 22, ink: theme.bg)
+                                    AppIconView(icon: AppIconResolver.gui(row.title), size: 22, ink: theme.bg, appName: row.title)
                                         .foregroundStyle(Color(index == selected ? theme.accent : theme.fg))
                                     Text(row.title)
                                     Spacer()

@@ -5,6 +5,13 @@ import Network
 /// Preserves full compatibility with `HTTP/1.0` and one-shot `Connection: close` clients.
 @MainActor final class HTTPListener {
     typealias Handler = @Sendable (HTTPRequest) async -> HTTPResponse
+    /// Optional Server-Sent Events handler. Return a cleanup closure if the connection was claimed as an SSE stream,
+    /// or `nil` to fall through to the normal request/response `Handler`.
+    typealias SSEHandler = @Sendable (
+        _ req: HTTPRequest,
+        _ sendChunk: @escaping @Sendable (Data) -> Void,
+        _ closeStream: @escaping @Sendable () -> Void
+    ) -> (@Sendable () -> Void)?
     private var listener: NWListener?
     private let queue: DispatchQueue
     private let tracker = ConnectionTracker()
@@ -15,7 +22,7 @@ import Network
 
     init(label: String) { self.label = label; queue = DispatchQueue(label: "opad." + label) }
 
-    func start(port: UInt16, handler: @escaping Handler) {
+    func start(port: UInt16, sseHandler: SSEHandler? = nil, handler: @escaping Handler) {
         stop()
         do {
             let tcp = NWProtocolTCP.Options()
@@ -36,7 +43,7 @@ import Network
             let queue = self.queue
             let tracker = self.tracker
             l.newConnectionHandler = { c in
-                let loop = ConnectionLoop(conn: c, queue: queue, tracker: tracker, handler: handler)
+                let loop = ConnectionLoop(conn: c, queue: queue, tracker: tracker, sseHandler: sseHandler, handler: handler)
                 tracker.add(loop)
                 loop.start()
             }
@@ -77,16 +84,20 @@ import Network
         let conn: NWConnection
         let queue: DispatchQueue
         let tracker: ConnectionTracker
+        let sseHandler: SSEHandler?
         let handler: Handler
         var buffer = Data()
         var closed = false
         var idleTimer: DispatchWorkItem?
+        var sseKeepaliveTimer: DispatchSourceTimer?
+        var sseCleanup: (@Sendable () -> Void)?
         var peerDone = false
 
-        init(conn: NWConnection, queue: DispatchQueue, tracker: ConnectionTracker, handler: @escaping Handler) {
+        init(conn: NWConnection, queue: DispatchQueue, tracker: ConnectionTracker, sseHandler: SSEHandler?, handler: @escaping Handler) {
             self.conn = conn
             self.queue = queue
             self.tracker = tracker
+            self.sseHandler = sseHandler
             self.handler = handler
         }
 
@@ -111,6 +122,11 @@ import Network
             closed = true
             idleTimer?.cancel()
             idleTimer = nil
+            sseKeepaliveTimer?.cancel()
+            sseKeepaliveTimer = nil
+            let cleanup = sseCleanup
+            sseCleanup = nil
+            cleanup?()
             tracker.remove(self)
             conn.cancel()
         }
@@ -145,6 +161,37 @@ import Network
                 let keepAlive = req.wantsKeepAlive && !peerDone
                 let head = req.method == "HEAD"
                 idleTimer?.cancel()
+                if let sseHandler {
+                    let sendChunk: @Sendable (Data) -> Void = { [weak self] chunk in
+                        guard let self else { return }
+                        self.queue.async { [weak self] in
+                            guard let self, !self.closed else { return }
+                            self.conn.send(content: chunk, contentContext: .defaultMessage, isComplete: false, completion: .contentProcessed { [weak self] err in
+                                if err != nil { self?.closeNow() }
+                            })
+                        }
+                    }
+                    let closeStream: @Sendable () -> Void = { [weak self] in
+                        guard let self else { return }
+                        self.queue.async { [weak self] in self?.closeNow() }
+                    }
+                    if let cleanup = sseHandler(req, sendChunk, closeStream) {
+                        self.sseCleanup = cleanup
+                        let timer = DispatchSource.makeTimerSource(queue: queue)
+                        timer.schedule(deadline: .now() + 15, repeating: 15)
+                        timer.setEventHandler { [weak self] in
+                            guard let self, !self.closed else { return }
+                            sendChunk(Data(": keepalive\n\n".utf8))
+                        }
+                        self.sseKeepaliveTimer = timer
+                        timer.resume()
+                        // Watch socket EOF so client disconnects immediately unsubscribe without leaking.
+                        conn.receive(minimumIncompleteLength: 1, maximumLength: 1024) { [weak self] _, _, done, err in
+                            if done || err != nil { self?.closeNow() }
+                        }
+                        return
+                    }
+                }
                 Task { [weak self] in
                     guard let self else { return }
                     let response = await self.handler(req)

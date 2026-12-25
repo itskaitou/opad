@@ -492,11 +492,14 @@ struct FilesRow: View {
     var toggle: (() -> Void)? = nil
 
     static func glyph(_ item: FileItem) -> String {
-        if item.isDirectory { return BarGlyph.g(0xF024B) }
-        switch FilePreviewKind.of(item.name) {
+        item.isDirectory ? BarGlyph.g(0xF024B) : glyph(named: item.name)
+    }
+
+    static func glyph(named name: String) -> String {
+        switch FilePreviewKind.of(name) {
         case .image: return BarGlyph.g(0xF021F)
         case .pdf: return BarGlyph.g(0xF0226)
-        case .media: return BarGlyph.g(FilePreviewKind.isVideo(item.name) ? 0xF022B : 0xF0223)
+        case .media: return BarGlyph.g(FilePreviewKind.isVideo(name) ? 0xF022B : 0xF0223)
         case .archive: return BarGlyph.g(0xF05C4)
         case .text: return BarGlyph.g(0xF0219)
         case .other: return BarGlyph.g(0xF0214)

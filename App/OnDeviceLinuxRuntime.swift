@@ -306,6 +306,8 @@ final class OnDeviceLinuxController: ObservableObject {
     private let backgroundKeeper = OnDeviceLinuxBackgroundKeeper()
     private var flushBackgroundTaskID: UIBackgroundTaskIdentifier = .invalid
     private var isBackgrounded = false
+    private var lastActivityDate = Date()
+    private var backgroundIdleWatchdog: Task<Void, Never>?
 
     // Multi-PTY loopback mux state (1 shared VM -> N independent bash PTYs)
     private var ptyBroker: OnDeviceLinuxPTYBroker?
@@ -317,6 +319,7 @@ final class OnDeviceLinuxController: ObservableObject {
     private var nextSessionID: UInt32 = 1
     private var sessions: [UInt32: TerminalSessionEntry] = [:]
     private var latestHosts: [Host] = []
+    private var latestRemoteCommands: [String] = []
 
     var isRunning: Bool {
         guard let handle else { return false }
@@ -335,6 +338,18 @@ final class OnDeviceLinuxController: ObservableObject {
         backgroundKeeper.isActive
     }
 
+    /// Seconds since the last guest console, PTY mux, or slirp network packet activity.
+    var currentIdleSeconds: TimeInterval {
+        let hostIdle = max(0, Date().timeIntervalSince(lastActivityDate))
+        guard let handle else { return hostIdle }
+        let vmIdle = Double(opad_temu_idle_ms(handle)) / 1000.0
+        return min(hostIdle, vmIdle)
+    }
+
+    private func noteActivity() {
+        lastActivityDate = Date()
+    }
+
     deinit {
         ptyBroker?.stop()
         if let handle {
@@ -347,6 +362,7 @@ final class OnDeviceLinuxController: ObservableObject {
         keepAliveInBackground = enabled
         OnDeviceLinux.setKeepAliveInBackground(enabled)
         if !enabled {
+            stopBackgroundIdleWatchdog()
             backgroundKeeper.stop()
             if isBackgrounded && isRunning {
                 pause()
@@ -368,12 +384,24 @@ final class OnDeviceLinuxController: ObservableObject {
         OnDeviceLinux.setDefaultTerminalLocalLinux(enabled)
     }
 
-    /// Updates `/root/.ssh/config` managed stanza inside the running guest VM without touching any terminal prompt.
-    func syncSSHHosts(_ hosts: [Host]) {
+    /// Updates `/root/.ssh/config` managed stanza and `/etc/profile.d/opad-hosts.sh` inside the running guest VM.
+    func syncSSHHosts(_ hosts: [Host], remoteCommands: [String]? = nil) {
         latestHosts = hosts
+        if let remoteCommands {
+            latestRemoteCommands = remoteCommands
+        }
         guard muxReady, let broker = ptyBroker else { return }
         let stanza = OnDeviceLinuxProvisioner.renderManagedSSHConfig(hosts: hosts)
         broker.sendRawFrame(OnDeviceLinuxMuxCodec.encodeSyncManagedSSH(stanza: stanza))
+        let hostsProfile = OnDeviceLinuxProvisioner.renderHostsShellProfile(
+            hosts: hosts,
+            remoteCommands: latestRemoteCommands
+        )
+        broker.sendRawFrame(OnDeviceLinuxMuxCodec.encodeSyncFile(
+            path: OnDeviceLinuxProvisioner.hostsProfilePath,
+            mode: 0o644,
+            content: Data(hostsProfile.utf8)
+        ))
     }
 
     // MARK: - Multi-Terminal PTY Session API (1 Shared VM, Zero Extra RAM)
@@ -522,6 +550,7 @@ final class OnDeviceLinuxController: ObservableObject {
         broker.onSessionData = { [weak self] sid, bytes in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
+                    if !bytes.isEmpty { self?.noteActivity() }
                     self?.sessions[sid]?.onStdout(bytes)
                 }
             }
@@ -529,6 +558,7 @@ final class OnDeviceLinuxController: ObservableObject {
         broker.onSessionStderr = { [weak self] sid, bytes in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
+                    if !bytes.isEmpty { self?.noteActivity() }
                     self?.sessions[sid]?.onStderr?(bytes)
                 }
             }
@@ -646,9 +676,18 @@ final class OnDeviceLinuxController: ObservableObject {
             content: Data(skillsProfile.utf8)
         ))
 
-        // 2. Provision non-secret managed SSH host aliases (/root/.ssh/config)
+        // 2. Provision non-secret managed SSH host aliases (/root/.ssh/config) + hosts shell profile
         let sshStanza = OnDeviceLinuxProvisioner.renderManagedSSHConfig(hosts: latestHosts)
         broker.sendRawFrame(OnDeviceLinuxMuxCodec.encodeSyncManagedSSH(stanza: sshStanza))
+        let hostsProfile = OnDeviceLinuxProvisioner.renderHostsShellProfile(
+            hosts: latestHosts,
+            remoteCommands: latestRemoteCommands
+        )
+        broker.sendRawFrame(OnDeviceLinuxMuxCodec.encodeSyncFile(
+            path: OnDeviceLinuxProvisioner.hostsProfilePath,
+            mode: 0o644,
+            content: Data(hostsProfile.utf8)
+        ))
 
         // 3. Flush all queued terminal sessions that opened while the VM was cold-booting
         for sid in sessions.keys.sorted() {
@@ -786,6 +825,7 @@ final class OnDeviceLinuxController: ObservableObject {
 
     func writeStdin(_ bytes: [UInt8]) {
         guard let handle, !bytes.isEmpty else { return }
+        noteActivity()
         bytes.withUnsafeBufferPointer { buf in
             guard let base = buf.baseAddress else { return }
             _ = opad_temu_write_stdin(handle, base, buf.count)
@@ -805,11 +845,13 @@ final class OnDeviceLinuxController: ObservableObject {
 
     func resume() {
         guard let handle, let profile = activeProfile else { return }
+        noteActivity()
         opad_temu_resume(handle)
         state = .running(profile: profile)
     }
 
     private func stopVMOnly() {
+        stopBackgroundIdleWatchdog()
         backgroundKeeper.stop()
         endFlushBackgroundTask()
         guard let handle else {
@@ -851,11 +893,23 @@ final class OnDeviceLinuxController: ObservableObject {
     func handleDidEnterBackground() {
         isBackgrounded = true
         guard handle != nil, isRunning else {
+            stopBackgroundIdleWatchdog()
             backgroundKeeper.stop()
             return
         }
         if keepAliveInBackground {
+            if OnDeviceLinuxBackgroundIdlePolicy.shouldPauseForIdle(
+                keepAliveInBackground: keepAliveInBackground,
+                isBackgrounded: isBackgrounded,
+                isRunning: isRunning,
+                idleSeconds: currentIdleSeconds
+            ) {
+                ServiceLog.write("on-device-linux already idle (\(Int(currentIdleSeconds))s) on background — pausing immediately so iPadOS can sleep")
+                scheduleGracefulPause()
+                return
+            }
             backgroundKeeper.start()
+            startBackgroundIdleWatchdog()
             return
         }
         scheduleGracefulPause()
@@ -863,11 +917,44 @@ final class OnDeviceLinuxController: ObservableObject {
 
     func handleDidBecomeActive() {
         isBackgrounded = false
+        stopBackgroundIdleWatchdog()
         backgroundKeeper.stop()
         endFlushBackgroundTask()
         if case .paused = state {
             resume()
         }
+    }
+
+    private func startBackgroundIdleWatchdog() {
+        stopBackgroundIdleWatchdog()
+        backgroundIdleWatchdog = Task { @MainActor [weak self] in
+            let interval = OnDeviceLinuxBackgroundIdlePolicy.watchdogIntervalSeconds
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(interval)) } catch { return }
+                guard let self, !Task.isCancelled else { return }
+                guard self.isBackgrounded, self.keepAliveInBackground, self.isRunning else {
+                    self.backgroundKeeper.stop()
+                    return
+                }
+                let idle = self.currentIdleSeconds
+                if OnDeviceLinuxBackgroundIdlePolicy.shouldPauseForIdle(
+                    keepAliveInBackground: self.keepAliveInBackground,
+                    isBackgrounded: self.isBackgrounded,
+                    isRunning: self.isRunning,
+                    idleSeconds: idle
+                ) {
+                    ServiceLog.write("on-device-linux background idle pause after \(Int(idle))s quiet — releasing audio keepalive so iPadOS can sleep")
+                    self.pause()
+                    self.backgroundKeeper.stop()
+                    return
+                }
+            }
+        }
+    }
+
+    private func stopBackgroundIdleWatchdog() {
+        backgroundIdleWatchdog?.cancel()
+        backgroundIdleWatchdog = nil
     }
 
     private func scheduleGracefulPause() {

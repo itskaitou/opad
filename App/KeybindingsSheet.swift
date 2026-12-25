@@ -12,19 +12,26 @@ struct KeybindingsSheet: View {
 
     private var theme: Theme { wm.theme }
 
+    @State private var addingCustom = false
+    @State private var customActionText = ""
+
+    private var customBindings: [String: CustomKeybindingValue] { wm.config.keybindings ?? [:] }
+
     private var sections: [KeybindingSection] {
         let source = (wm.leader == .cmdOption && showAllProbeable)
             ? KeybindingsCatalog.probeableEntries(leader: wm.leader)
             : KeybindingsCatalog.entries(
                 leader: wm.leader,
                 graveAsEscape: wm.graveAsEscape,
-                dictationHotkey: wm.dictationHotkey
+                dictationHotkey: wm.dictationHotkey,
+                customBindings: customBindings
             )
         return KeybindingsCatalog.sections(
             query: query,
             leader: wm.leader,
             graveAsEscape: wm.graveAsEscape,
             dictationHotkey: wm.dictationHotkey,
+            customBindings: customBindings,
             entries: source
         )
     }
@@ -33,6 +40,16 @@ struct KeybindingsSheet: View {
         VStack(spacing: 0) {
             searchHeader
             Rectangle().fill(Color(theme.borderInactive)).frame(height: 1)
+
+            if let target = wm.rebindingTarget {
+                rebindBanner(target)
+                Rectangle().fill(Color(theme.borderInactive)).frame(height: 1)
+            }
+
+            if addingCustom {
+                customComposer
+                Rectangle().fill(Color(theme.borderInactive)).frame(height: 1)
+            }
 
             if wm.leader == .cmdOption {
                 cmdOptionBanner
@@ -104,6 +121,27 @@ struct KeybindingsSheet: View {
                 Button("Clear") { query = "" }
                     .font(StockAppearance.font(size: 11))
                     .foregroundStyle(Color(theme.fgMuted))
+            }
+            Button(addingCustom ? "Done" : "+ Custom") {
+                addingCustom.toggle()
+                if addingCustom { wm.rebindingTarget = nil }
+            }
+            .buttonStyle(.plain)
+            .font(StockAppearance.font(size: 11, weight: .semibold))
+            .foregroundStyle(Color(addingCustom ? theme.bg : theme.accent))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(Color(addingCustom ? theme.accent : theme.bg))
+            .overlay { Rectangle().strokeBorder(Color(theme.borderInactive), lineWidth: 1) }
+            if !customBindings.isEmpty {
+                Button("Reset all") { wm.resetCustomKeybindings() }
+                    .buttonStyle(.plain)
+                    .font(StockAppearance.font(size: 11))
+                    .foregroundStyle(Color(theme.warn))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(Color(theme.bg))
+                    .overlay { Rectangle().strokeBorder(Color(theme.borderInactive), lineWidth: 1) }
             }
             Text("Super \(wm.leader.glyph)")
                 .font(StockAppearance.font(size: 11, weight: .semibold))
@@ -195,16 +233,37 @@ struct KeybindingsSheet: View {
                         Rectangle().strokeBorder(Color(theme.borderInactive), lineWidth: 1)
                     }
                 }
-                Text(entry.shortcut)
-                    .font(StockAppearance.font(size: 11, weight: .medium))
-                    .foregroundStyle(Color(theme.fg))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color(theme.bg))
-                    .overlay {
-                        Rectangle().strokeBorder(Color(theme.borderInactive), lineWidth: 1)
+                if entry.rebindable {
+                    let isRebinding = wm.rebindingTarget?.action == entry.action
+                    Button {
+                        addingCustom = false
+                        wm.chordProbe = nil
+                        wm.rebindingTarget = isRebinding ? nil : WindowManager.RebindTarget(action: entry.action, title: entry.title)
+                    } label: {
+                        Text(isRebinding ? "Press keys…" : entry.shortcut)
+                            .font(StockAppearance.font(size: 11, weight: .medium))
+                            .foregroundStyle(Color(isRebinding ? theme.bg : (entry.isCustom ? theme.accent : theme.fg)))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color(isRebinding ? theme.accent : theme.bg))
+                            .overlay {
+                                Rectangle().strokeBorder(Color(isRebinding || entry.isCustom ? theme.accent : theme.borderInactive), lineWidth: 1)
+                            }
                     }
+                    .buttonStyle(.plain)
                     .fixedSize()
+                } else {
+                    Text(entry.shortcut)
+                        .font(StockAppearance.font(size: 11, weight: .medium))
+                        .foregroundStyle(Color(theme.fg))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color(theme.bg))
+                        .overlay {
+                            Rectangle().strokeBorder(Color(theme.borderInactive), lineWidth: 1)
+                        }
+                        .fixedSize()
+                }
             }
 
             if wm.leader == .cmdOption, let key = probeKey, wm.chordProbe == key.signature {
@@ -242,6 +301,62 @@ struct KeybindingsSheet: View {
             }
         }
         .padding(.vertical, 2)
+    }
+
+    private func rebindBanner(_ target: WindowManager.RebindTarget) -> some View {
+        HStack(spacing: 10) {
+            Text("Press new shortcut for \(target.title) (Esc to cancel)")
+                .font(StockAppearance.font(size: 11, weight: .semibold))
+                .foregroundStyle(Color(theme.accent))
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            Button("Unbind") { wm.unbindAction(target.action, title: target.title) }
+                .buttonStyle(.plain)
+                .font(StockAppearance.font(size: 11, weight: .medium))
+                .foregroundStyle(Color(theme.warn))
+            Button("Reset") { wm.resetCustomKeybindings(action: target.action) }
+                .buttonStyle(.plain)
+                .font(StockAppearance.font(size: 11, weight: .medium))
+                .foregroundStyle(Color(theme.fgMuted))
+            Button("Cancel") { wm.rebindingTarget = nil }
+                .buttonStyle(.plain)
+                .font(StockAppearance.font(size: 11))
+                .foregroundStyle(Color(theme.fgMuted))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(Color(theme.bg))
+    }
+
+    private var customComposer: some View {
+        HStack(spacing: 8) {
+            TextField("ssh:mac-pro:cmd · open:https://… · panel:Audio", text: $customActionText)
+                .font(StockAppearance.font(size: 12))
+                .foregroundStyle(Color(theme.fg))
+                .autocorrectionDisabled(true)
+                .textInputAutocapitalization(.never)
+                .hardwareKeyboardQuiet()
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(Color(theme.bg))
+                .overlay { Rectangle().strokeBorder(Color(theme.borderInactive), lineWidth: 1) }
+            Button("Record key") {
+                let act = customActionText.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !act.isEmpty else { return }
+                addingCustom = false
+                customActionText = ""
+                wm.rebindingTarget = WindowManager.RebindTarget(action: act, title: KeybindingsCatalog.humanTitle(for: act))
+            }
+            .buttonStyle(.plain)
+            .font(StockAppearance.font(size: 11, weight: .semibold))
+            .foregroundStyle(Color(theme.bg))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Color(theme.accent))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(Color(theme.surface))
     }
 
     /// Balances categories across two columns while preserving category order.

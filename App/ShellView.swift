@@ -7,10 +7,12 @@ struct ShellView: View {
     @ObservedObject private var screensaver: ScreensaverController
     /// Observed directly: `wm.lock` is a nested object, so the lock view must re-render on the controller's own changes.
     @ObservedObject private var lock: LockController
+    @Environment(\.scenePhase) private var scenePhase
     @State private var dragStarts: [UUID:Double] = [:]
     @State private var compactMode: CompactLayout.Mode = .monocle
-    @State private var optionDrag: OptionDrag?
     @State private var gapStripDrag = StripScrollGesture()
+    /// Where the tiles' stage starts, for the overview.
+    @State private var stageOrigin = CGPoint.zero
     @ObservedObject private var webFilePicker: WebFilePickerController
     @ObservedObject private var keyboard = KeyboardPresence.shared
     @AppStorage(StockMotion.preference) private var animations = true
@@ -57,12 +59,14 @@ struct ShellView: View {
             let drawsChrome = wm.desk.scratchpad?.visible != true && !isCompact
             let owners = Dictionary(wm.desk.spaces.enumerated().flatMap { index, space in (space.root?.tiles ?? []).map { ($0.id, index) } },
                                     uniquingKeysWith: { first, _ in first })
+            let overview = wm.liftoffShown
             ZStack(alignment:.top) {
                 if !wm.desk.agentSpaces.isEmpty {
                     AgentSpacesStage(wm: wm)
                 }
                 Color(theme.bg).ignoresSafeArea().opacity(drawsBackground ? 1 : 0)
-                StockWallpaper(theme:theme, documents:wm.documents, animated: true)
+                StockWallpaper(theme:theme, documents:wm.documents, animated: true, playsIntros: drawsBackground,
+                               introGateOpen: chromeVisible && !lock.isLocked)
                     .frame(width:geometry.size.width,height:geometry.size.height)
                     .clipped().allowsHitTesting(false).accessibilityHidden(true).opacity(drawsBackground ? 1 : 0)
                 VStack(spacing: isFullscreen ? 0 : (isCompact ? CompactLayout.outerGap : ShellGeometry.outerGap)) {
@@ -70,18 +74,34 @@ struct ShellView: View {
                         if isCompact {
                             CompactWaybar(wm: wm, wifi: wm.wifi, compactMode: $compactMode)
                                 .stockLayer(visible: chromeVisible)
+                                .modifier(LiftoffChromeModifier(liftoff: wm.liftoff))
                         } else {
                             Waybar(wm:wm, wifi:wm.wifi)
-                                .stockLayer(visible: chromeVisible).zIndex(10)
+                                .stockLayer(visible: chromeVisible)
+                                .modifier(LiftoffChromeModifier(liftoff: wm.liftoff)).zIndex(10)
                         }
                     }
                     ZStack(alignment:.topLeading) {
+                        let hasVisibleTiles = tiles.contains { $0.visible }
+                        if wm.canOpenWallpaperPickerOnDesktopDoubleTap(hasVisibleTiles: hasVisibleTiles) && !isFullscreen {
+                            DesktopWallpaperClicksView(
+                                onPrimaryDoubleTap: { wm.handleDesktopWallpaperDoubleTap(hasVisibleTiles: hasVisibleTiles, secondaryButton: false) },
+                                onSecondaryDoubleClick: { wm.handleDesktopWallpaperDoubleTap(hasVisibleTiles: hasVisibleTiles, secondaryButton: true) }
+                            )
+                            .frame(width: bounds.width, height: bounds.height)
+                            .accessibilityIdentifier("empty-workspace-wallpaper")
+                            .zIndex(-2)
+                        }
                         if wm.windowOpacity.isGlassy && drawsBackground {
                             GlassBackdrop(theme: theme, documents: wm.documents, shellSize: geometry.size,
                                           shellOrigin: geometry.frame(in: .global).origin, radius: wm.windowOpacity.blurRadius,
                                           frames: tiles.filter { $0.visible && !$0.scratch && wm.windowOpacity.applies(to: $0.tile.kind) }.map(\.frame))
                                 .frame(width: bounds.width, height: bounds.height)
+                                .modifier(LiftoffChromeModifier(liftoff: wm.liftoff))
                                 .zIndex(-1)
+                        }
+                        if overview {
+                            LiftoffPlates(liftoff: wm.liftoff, theme: theme, size: bounds.size).zIndex(-0.5)
                         }
                         // One keyed view per tile across workspaces and scratchpad.
                         // Reparenting an SSH terminal or Web view would destroy its live session.
@@ -90,66 +110,46 @@ struct ShellView: View {
                         ForEach(tiles) { place in
                             let chrome = drawsChrome ? windowChrome(for: place, owners: owners, slides: slides) : nil
                             let anchor = WindowChrome.scaleAnchor(of: place.frame, in: bounds)
-                            ZStack(alignment: .topLeading) {
-                                TileView(wm: wm, tile: place.tile, focused: place.focused,
-                                         contentOpacity: place.scratch ? 1 : wm.windowOpacity.opacity(for: place.tile.kind, focused: place.focused, floating: place.z > 0),
-                                         header: place.visible && wm.showsHeaders && !place.monocle && !isFullscreen && place.z == 0,
-                                         shown: place.visible,
-                                         zOrder: place.z)
-                                    .transaction { $0.animation = nil }
-                                    .frame(width: place.frame.width, height: place.frame.height)
-                                    // Floating windows (z > 0) carry hyprland's shadow: range 16, rgba(0,0,0,.21).
-                                    .shadow(color: place.z > 0 && place.visible ? Color.black.opacity(0.21) : .clear, radius: place.z > 0 ? 16 : 0)
-                                    // R22d w-NEW-D1: a workspace never bleeds onto its neighbour's page (scratchpad excluded).
-                                    .mask(alignment: .topLeading) {
-                                        let clip = place.scratch ? CGRect(x: -bounds.width, y: -bounds.height, width: bounds.width * 3, height: bounds.height * 3)
-                                            : WorkspaceSlide.pageClip(frame: place.frame, page: bounds)
-                                        Rectangle().frame(width: clip.width, height: clip.height).offset(x: clip.minX, y: clip.minY)
-                                    }
-                                    .position(x: place.frame.midX, y: place.frame.midY)
-                                    .allowsHitTesting(place.interactive)
-                                    .accessibilityHidden(!place.interactive)
-                                if let chrome {
-                                    FloatingTitlebar(wm: wm, tile: place.tile, frame: place.frame, focused: chrome.focused,
-                                                     bounds: tileArea, workspace: chrome.owner, popout: chrome.popout, pinned: chrome.pinned)
-                                        .mask(alignment: .topLeading) { Rectangle().frame(width: bounds.width, height: bounds.height) }
-                                        .opacity(chrome.shown ? 1 : 0)
-                                        .allowsHitTesting(chrome.shown && place.interactive)
-                                        .accessibilityHidden(!(chrome.shown && place.interactive))
-                                }
-                            }
-                            .frame(width: bounds.width, height: bounds.height, alignment: .topLeading)
-                            .transaction(value: place.frame) { tx in
-                                if !WebLayoutPolicy.animatesFrameResize(for: place.tile.kind) {
-                                    tx.disablesAnimations = true
-                                    tx.animation = nil
-                                }
-                            }
-                            .stockWindow(visible: chromeVisible && (!place.scratch || place.visible), anchor: UnitPoint(x: anchor.x, y: anchor.y))
-                            .animation(motionEnabled && !wm.dividerDragging && WebLayoutPolicy.animatesFrameResize(for: place.tile.kind) ? StockMotion.windows : nil, value: place.frame)
-                            .modifier(WorkspaceDragOffsetModifier(
+                            ShellTileSlotView(
+                                wm: wm,
                                 transients: wm.transients,
-                                enabled: slides && !place.scratch,
-                                baseOffset: slides && !place.scratch ? WorkspaceSlide.offset(space: place.space, active: wm.desk.active, width: bounds.width) : 0
-                            ))
-                            .animation(slides ? StockMotion.workspaceSlide : nil, value: wm.desk.active)
-                            .opacity(place.scratch || place.visible || (slides && !place.hidden) ? 1 : 0)
+                                place: overview ? place.inOverview(of: wm.desk) : place,
+                                overview: overview,
+                                chrome: chrome,
+                                bounds: bounds,
+                                tileArea: tileArea,
+                                isFullscreen: isFullscreen,
+                                slides: slides,
+                                motionEnabled: motionEnabled,
+                                chromeVisible: chromeVisible
+                            )
+                            .animation(slides && !overview ? StockMotion.workspaceSlide : nil, value: wm.desk.active)
                             .transition(StockWindowTransition(anchor: UnitPoint(x: anchor.x, y: anchor.y)))
-                            .zIndex(place.scratch ? 40 : place.z)
                         }
                         .animation(motionEnabled ? StockMotion.windowsIn : nil, value: Set(tiles.map(\.id)))
-                        .transaction(value: wm.desk.active) { if !slides { $0.disablesAnimations = true; $0.animation = nil } }
+                        .transaction(value: wm.desk.active) { if !slides || overview { $0.disablesAnimations = true; $0.animation = nil } }
                         .transaction(value: wm.visibleSpaces) { $0.disablesAnimations = true; $0.animation = nil }
                         if isCompact && chromeVisible && tiles.isEmpty && wm.panel == nil && !isFullscreen {
                             CompactEmptyDesktop(wm: wm)
                                 .frame(width: bounds.width, height: bounds.height)
                         }
-                        if wm.desk.scratchpad?.visible != true && !isCompact && !isFullscreen {
+                        PointerDragOverlaysView(
+                            transients: wm.transients,
+                            wingState: wm.wingHost.shellState,
+                            tileArea: tileArea,
+                            theme: theme
+                        )
+                        if wm.desk.scratchpad?.visible != true && !isCompact && !isFullscreen && !overview {
                             workspaceControls(bounds: tileArea)
                                 .zIndex(PopoutLayer.dividerZ)
                         }
-                    }.frame(width:bounds.width,height:bounds.height).clipped()
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { wm.shellFrame = $0 }
+                    }.frame(width:bounds.width,height:bounds.height).clipShape(LiftoffStageClip(open: overview))
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                        wm.shellFrame = $0
+                        wm.stageTileArea = tileArea
+                        stageOrigin = $0.origin
+                    }
+                    .onChange(of: tileArea) { _, newArea in wm.stageTileArea = newArea }
                     // Touch: a 1-finger horizontal drag that starts in a column gap (or the margins) pans the scrolling strip.
                     .simultaneousGesture(DragGesture(minimumDistance: 8)
                         .onChanged { value in
@@ -166,13 +166,11 @@ struct ShellView: View {
                             if gapStripDrag.axis == .horizontal { var s = wm.desk.current; s.snapStrip(in: tileArea); wm.desk.spaces[wm.desk.active] = s }
                             gapStripDrag = StripScrollGesture()
                         })
-                    .simultaneousGesture(DragGesture(minimumDistance: 4)
-                        .onChanged { optionDragChanged($0, area: tileArea, compact: isCompact) }
-                        .onEnded { _ in optionDragEnded() })
                     // Style > Bar > Position: Bottom puts the bar under the windows (the compact bar stays on top).
                     if !isFullscreen && !wm.barHidden && !isCompact && wm.barPosition == .bottom {
                         Waybar(wm:wm, wifi:wm.wifi)
-                            .stockLayer(visible: chromeVisible).zIndex(10)
+                            .stockLayer(visible: chromeVisible)
+                            .modifier(LiftoffChromeModifier(liftoff: wm.liftoff)).zIndex(10)
                     }
                     if showQuickKeys {
                         if isCompact {
@@ -180,11 +178,13 @@ struct ShellView: View {
                                 .padding(.bottom, bottomInset)
                                 .background(Color(theme.surface))
                                 .stockLayer(visible: chromeVisible)
+                                .modifier(LiftoffChromeModifier(liftoff: wm.liftoff))
                         } else {
                             QuickKeys(wm:wm)
                                 .frame(height:ShellGeometry.quickKeysHeight)
                                 .padding(.bottom, bottomInset)
                                 .stockLayer(visible: chromeVisible)
+                                .modifier(LiftoffChromeModifier(liftoff: wm.liftoff))
                         }
                     }
                 }
@@ -238,6 +238,19 @@ struct ShellView: View {
                     DockView(wm: wm, bounds: dockBounds, stageOrigin: origin)
                         .padding(.top, topBarInset)
                         .accessibilityHidden(lock.isLocked)
+                        .modifier(LiftoffChromeModifier(liftoff: wm.liftoff))
+                }
+                if overview {
+                    let shellOrigin = geometry.frame(in: .global).origin
+                    LiftoffOverlay(liftoff: wm.liftoff, theme: theme)
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .accessibilityHidden(lock.isLocked)
+                        .onChange(of: liftoffSnapshot(tiles, size: geometry.size, stage: CGPoint(x: stageOrigin.x - shellOrigin.x, y: stageOrigin.y - shellOrigin.y)),
+                                  initial: true) { _, now in wm.liftoff.sync(now) }
+                        .onReceive(wm.tileContextStore.$contexts.receive(on: DispatchQueue.main)) { _ in wm.liftoff.refreshLabels() }
+                        .onChange(of: wm.panel) { _, panel in if panel != nil { wm.liftoff.leave() } }
+                        .onChange(of: lock.isLocked) { _, locked in if locked { wm.liftoff.closeNow() } }
+                        .zIndex(40)
                 }
                 WaybarTooltipOverlay(wm: wm).accessibilityHidden(lock.isLocked)
                 AgentBgPeekOverlay(wm: wm).accessibilityHidden(lock.isLocked).zIndex(46)
@@ -267,6 +280,7 @@ struct ShellView: View {
                         .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
                         .zIndex(90)
                 }
+                FileDragOverlay(controller: wm.fileDrag, theme: theme).zIndex(120)
                 ZStack {
                     if lock.isLocked {
                         LockScreenView(wm: wm, lock: lock).transition(StockLayerTransition())
@@ -275,6 +289,25 @@ struct ShellView: View {
                 }
                 .animation(lock.isLocked ? StockMotion.layersIn : StockMotion.layersOut, value: lock.isLocked)
                 .zIndex(200)
+                WingShellOverlaysView(wm: wm, wingHost: wm.wingHost, wingState: wm.wingHost.shellState)
+                ControlCoPilotHUDView(hud: wm.copilotHUD, theme: theme)
+                    .zIndex(195)
+            }
+            .environment(\.omarchyIconPalette, theme.iconPalette)
+            .environment(\.omarchyIconSet, wm.iconSet)
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active {
+                    wm.wingHost.handleAppBackgroundOrLock()
+                } else {
+                    wm.wingHost.handleAppBecameActive()
+                }
+            }
+            .onChange(of: lock.isLocked) { _, locked in
+                if locked {
+                    wm.wingHost.handleAppBackgroundOrLock()
+                } else {
+                    wm.wingHost.handleAppBecameActive()
+                }
             }
             .onAppear {
                 wm.lock.startMonitoring()
@@ -307,7 +340,7 @@ struct ShellView: View {
         .background(WindowBackdrop(color: theme.bg))
         .preferredColorScheme(theme.isLight ? .light : .dark)
     }
-    private struct Placement: Identifiable {
+    fileprivate struct Placement: Identifiable {
         let tile: Tile
         let frame: CGRect
         let visible: Bool
@@ -319,6 +352,27 @@ struct ShellView: View {
         var hidden = false
         var z: Double = 0
         var id: UUID { tile.id }
+
+        /// A window the overview shows on its own workspace, wherever the desktop is: a pop-out waiting on another
+        /// workspace is drawn there, and nothing takes the pointer.
+        func inOverview(of desk: Desktop) -> Placement {
+            var popped = false
+            if hidden, !scratch, desk.spaces.indices.contains(space) {
+                let home = desk.spaces[space]
+                popped = home.isPopped(tile.id) && !home.monocle && !home.isFullscreen && home.mode == .tiling
+            }
+            return Placement(tile: tile, frame: frame, visible: visible, interactive: false, focused: focused, monocle: monocle, scratch: scratch,
+                             space: space, hidden: hidden && !popped, z: popped ? 20 : z)
+        }
+    }
+
+    private func liftoffSnapshot(_ tiles: [Placement], size: CGSize, stage: CGPoint) -> LiftoffController.Snapshot {
+        let used = wm.visibleSpaces.filter { wm.desk.spaces[$0].root != nil || $0 == wm.desk.active }
+        return .init(area: CGRect(origin: .zero, size: size), origin: stage, current: wm.desk.active + 1, ids: used.map { $0 + 1 },
+                     among: wm.visibleSpaces.map { $0 + 1 },
+                     windows: tiles.filter { !$0.scratch }.map { $0.inOverview(of: wm.desk) }.map {
+                         .init(id: $0.id, workspace: $0.space + 1, frame: $0.frame.offsetBy(dx: stage.x, dy: stage.y), z: $0.z, shown: !$0.hidden)
+                     })
     }
 
     private func placements(in bounds: CGRect, tileArea: CGRect, compact: Bool, fullscreen: Bool) -> [Placement] {
@@ -411,45 +465,8 @@ struct ShellView: View {
         return result
     }
 
-    /// Option+drag moves a floating or popped-out window from anywhere on it; Option+Shift+drag resizes from the nearest corner.
-    private struct OptionDrag { let id: UUID; let start: CGRect; let action: WindowDragAction; let popout: Bool; let space: Int }
-
-    private var optionHeld: Bool {
-        if wm.rightOptionHeld { return true }
-        guard let keyboard = GCKeyboard.coalesced?.keyboardInput else { return false }
-        return keyboard.button(forKeyCode: .leftAlt)?.isPressed == true || keyboard.button(forKeyCode: .rightAlt)?.isPressed == true
-    }
-    private var shiftHeld: Bool {
-        guard let keyboard = GCKeyboard.coalesced?.keyboardInput else { return false }
-        return keyboard.button(forKeyCode: .leftShift)?.isPressed == true || keyboard.button(forKeyCode: .rightShift)?.isPressed == true
-    }
-
-    private func optionDragChanged(_ value: DragGesture.Value, area: CGRect, compact: Bool) {
-        if optionDrag == nil {
-            guard !compact, optionHeld, wm.desk.scratchpad?.visible != true, !wm.desk.current.isFullscreen else { return }
-            let index = wm.desk.active
-            let space = wm.desk.current
-            var windows: [(id: UUID, frame: CGRect, popout: Bool, space: Int)] = []
-            if space.isFloating { windows += space.floatingFrames(in: area).map { ($0.0.id, $0.1, false, index) } }
-            windows += PopoutLayer.placements(spaces: wm.desk.spaces, active: index, area: area, raised: wm.desk.guestTile?.id).map { ($0.tile.id, $0.frame, true, $0.space) }
-            guard let id = WindowPointerDrag.hit(value.startLocation, windows: windows.map { ($0.id, $0.frame) }),
-                  let window = windows.first(where: { $0.id == id }),
-                  let action = WindowPointerDrag.action(modifier: true, shift: shiftHeld, secondaryButton: false, start: value.startLocation, in: window.frame) else { return }
-            optionDrag = OptionDrag(id: id, start: window.frame, action: action, popout: window.popout, space: window.space)
-            wm.dividerDragging = true
-            if window.popout { wm.desk.spaces[window.space].raisePopout(id) } else { wm.focusTile(id) }
-        }
-        guard let drag = optionDrag else { return }
-        let frame = WindowPointerDrag.frame(drag.action, from: drag.start, translation: value.translation, in: area)
-        if drag.popout { wm.desk.spaces[drag.space].setPopoutFrame(drag.id, frame, in: area) }
-        else { wm.desk.spaces[drag.space].setFloatingFrame(drag.id, frame, in: area) }
-    }
-
-    private func optionDragEnded() {
-        guard optionDrag != nil else { return }
-        optionDrag = nil
-        wm.dividerDragging = false
-    }
+    /// Exposed for `ShellTileSlotView` so pointer drag ghosts only re-evaluate their own tile slot.
+    fileprivate struct TileChromeSpec { let owner: Int; let popout: Bool; let pinned: Bool; let focused: Bool; let shown: Bool }
 
     private func resizeDivider(_ id: UUID, ratio: Double, workspace: Int, bounds: CGRect) {
         guard let root = wm.desk.spaces[workspace].root?.resized(id, ratio: ratio, in: bounds),
@@ -458,17 +475,16 @@ struct ShellView: View {
     }
 
     /// The titlebar a placement carries (floating workspace windows and pop-outs), drawn inside its window's container.
-    private struct ChromeSpec { let owner: Int; let popout: Bool; let pinned: Bool; let focused: Bool; let shown: Bool }
-    private func windowChrome(for place: Placement, owners: [UUID: Int], slides: Bool) -> ChromeSpec? {
+    private func windowChrome(for place: Placement, owners: [UUID: Int], slides: Bool) -> TileChromeSpec? {
         guard !place.scratch, let owner = owners[place.tile.id] else { return nil }
         let space = wm.desk.spaces[owner]
         let popout = space.isPopped(place.tile.id)
         guard WindowChrome.carriesTitlebar(floatingSpace: space.isFloating, popped: popout) else { return nil }
-        return ChromeSpec(owner: owner, popout: popout, pinned: popout && space.isPinned(place.tile.id),
-                          focused: wm.desk.guestTile.map { $0.id == place.tile.id }
-                              ?? (owner == wm.desk.active && space.focus == place.tile.id),
-                          shown: WindowChrome.showsTitlebar(z: place.z, scratch: place.scratch, visible: place.visible,
-                                                            hidden: place.hidden, slides: slides))
+        return TileChromeSpec(owner: owner, popout: popout, pinned: popout && space.isPinned(place.tile.id),
+                              focused: wm.desk.guestTile.map { $0.id == place.tile.id }
+                                  ?? (owner == wm.desk.active && space.focus == place.tile.id),
+                              shown: WindowChrome.showsTitlebar(z: place.z, scratch: place.scratch, visible: place.visible,
+                                                                hidden: place.hidden, slides: slides))
     }
 
     @ViewBuilder private func workspaceControls(bounds: CGRect) -> some View {
@@ -530,7 +546,14 @@ private struct ShellPanelLayer: View {
                     let icon = wm.barIconFrames[kind.rawValue] ?? CGRect(x: size.width - 40, y: ShellGeometry.outerGap, width: 27, height: ShellGeometry.waybarHeight)
                     let x = BarPanelLayout.originX(iconMidX: icon.midX, screenWidth: size.width)
                     let anchorX = BarPanelLayout.scaleAnchorX(iconMidX: icon.midX, originX: x)
-                    if kind == .agents {
+                    if kind == .wing {
+                        WingStatusPopover(wm: wm, host: wm.wingHost)
+                            .padding(.leading, x)
+                            .padding(.top, barBottom ? 0 : icon.maxY + 5)
+                            .padding(.bottom, barBottom ? BarPanelLayout.bottomClearance(iconMinY: icon.minY, screenHeight: size.height) : 0)
+                            .frame(width: size.width, height: barBottom ? size.height : nil, alignment: barBottom ? .bottomLeading : .topLeading)
+                            .id(panel).transition(BarPanelTransition(anchor: UnitPoint(x: anchorX, y: barBottom ? 1 : 0)))
+                    } else if kind == .agents {
                         AgentsPanel(wm: wm, usage: wm.agentUsage)
                             .padding(.leading, x)
                             .padding(.top, barBottom ? 0 : icon.maxY + 5)
@@ -577,7 +600,7 @@ private struct ShellPanelLayer: View {
                         .id(panel)
                         .transition(StockLayerTransition())
                 } else {
-                if isKeybindings || panel == "Lock Setup" {
+                if isKeybindings || panel == "Lock Setup" || panel == "OPad Wing" {
                     // Cheat sheet and Lock Setup sit on a 0.5 black scrim like the upstream Omarchy menu; tapping it closes the sheet.
                     Color.black.opacity(0.5)
                         .frame(width: size.width, height: size.height)
@@ -721,6 +744,7 @@ struct Waybar: View {
                 wm.run("voice-dictation")
             } }
         case .audio:
+            WaybarWingStatusButton(wm: wm, wingState: wm.wingHost.shellState, theme: t)
             // Upstream tray order: audio, network, power (A09).
             RouteControl(tint:t.fg, action: { wm.run(BarPanelKind.audio.rawValue) }, onVolumeOSD: { wm.showOSD(BarVolume.scrollOSD(volume: $0)) }).frame(width:27,height:ShellGeometry.waybarHeight).barPanelAnchor(.audio, wm: wm).accessibilityLabel("Audio")
         case .network:
@@ -942,6 +966,7 @@ struct Waybar: View {
             }
             .accessibilityLabel("Caffeinate").accessibilityValue(power.awake ? "On" : "Off")
             Button { wm.run("Themes") } label: { HStack(spacing:4) { Circle().fill(Color(t.accent)).frame(width:6,height:6); Text(t.name) } }.accessibilityLabel("Themes")
+            WaybarSystemTailscalePill(wm: wm, monitor: wm.systemTailscale)
             WaybarTailscalePill(wm: wm, bridge: wm.tailscale)
             WaybarWidgetPills(wm: wm, runner: wm.widgets, excluding: placed)
         }
@@ -1109,7 +1134,8 @@ private struct ShellDictationOverlay: View {
                 DictationOverlayBar(
                     theme: theme,
                     transcript: dictation.state.partialTranscript,
-                    starting: dictation.state.phase == .requestingPermission
+                    starting: dictation.state.phase == .requestingPermission,
+                    transcribing: dictation.isTranscribing
                 ) {
                     dictation.stopAndCommit()
                 }
@@ -1280,5 +1306,210 @@ private struct AgentSpacesStage: View {
         .opacity(0.001)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+
+/// Isolated per-tile placement slot observing `ShellTransientState` so Option+drag ghost motion
+/// never forces a full `ShellView.body` rebuild across all workspaces.
+private struct ShellTileSlotView: View {
+    let wm: WindowManager
+    @ObservedObject var transients: ShellTransientState
+    let place: ShellView.Placement
+    /// Liftoff is up: it says where the slot is drawn, and every window is on show.
+    let overview: Bool
+    let chrome: ShellView.TileChromeSpec?
+    let bounds: CGRect
+    let tileArea: CGRect
+    let isFullscreen: Bool
+    let slides: Bool
+    let motionEnabled: Bool
+    let chromeVisible: Bool
+
+    var body: some View {
+        let ghostFrame = transients.pointerDragGhost?.id == place.tile.id ? transients.pointerDragGhost?.frame : nil
+        let renderFrame = ghostFrame ?? place.frame
+        let isGhost = ghostFrame != nil
+        let anchor = WindowChrome.scaleAnchor(of: renderFrame, in: bounds)
+        ZStack(alignment: .topLeading) {
+            TileView(wm: wm, tile: place.tile, focused: place.focused,
+                     contentOpacity: place.scratch ? 1 : wm.windowOpacity.opacity(for: place.tile.kind, focused: place.focused, floating: place.z > 0),
+                     header: place.visible && wm.showsHeaders && !place.monocle && !isFullscreen && place.z == 0,
+                     shown: place.visible || (overview && !place.hidden),
+                     zOrder: place.z)
+                .transaction { $0.animation = nil }
+                .frame(width: renderFrame.width, height: renderFrame.height)
+                // Floating windows (z > 0) and lifted drag ghosts carry hyprland's shadow: range 16, rgba(0,0,0,.21).
+                .shadow(color: (place.z > 0 || isGhost) && place.visible ? Color.black.opacity(isGhost ? 0.34 : 0.21) : .clear, radius: (place.z > 0 || isGhost) ? 16 : 0)
+                // R22d w-NEW-D1: a workspace never bleeds onto its neighbour's page (scratchpad & lifted ghost excluded).
+                .mask(alignment: .topLeading) {
+                    let clip = (place.scratch || isGhost) ? CGRect(x: -bounds.width, y: -bounds.height, width: bounds.width * 3, height: bounds.height * 3)
+                        : WorkspaceSlide.pageClip(frame: renderFrame, page: bounds)
+                    Rectangle().frame(width: clip.width, height: clip.height).offset(x: clip.minX, y: clip.minY)
+                }
+                .position(x: renderFrame.midX, y: renderFrame.midY)
+                .allowsHitTesting(place.interactive && !isGhost)
+                .accessibilityHidden(!place.interactive)
+            if let chrome {
+                FloatingTitlebar(wm: wm, tile: place.tile, frame: renderFrame, focused: chrome.focused,
+                                 bounds: tileArea, workspace: chrome.owner, popout: chrome.popout, pinned: chrome.pinned)
+                    .mask(alignment: .topLeading) { Rectangle().frame(width: bounds.width, height: bounds.height) }
+                    .opacity(chrome.shown || (overview && !place.hidden && place.z > 0) ? 1 : 0)
+                    .allowsHitTesting(chrome.shown && place.interactive)
+                    .accessibilityHidden(!(chrome.shown && place.interactive))
+            }
+        }
+        .frame(width: bounds.width, height: bounds.height, alignment: .topLeading)
+        .transaction(value: renderFrame) { tx in
+            if isGhost || !WebLayoutPolicy.animatesFrameResize(for: place.tile.kind) {
+                tx.disablesAnimations = true
+                tx.animation = nil
+            }
+        }
+        .stockWindow(visible: chromeVisible && (!place.scratch || place.visible), anchor: UnitPoint(x: anchor.x, y: anchor.y))
+        .animation(motionEnabled && !overview && !wm.dividerDragging && !isGhost && WebLayoutPolicy.animatesFrameResize(for: place.tile.kind) ? StockMotion.windows : nil, value: renderFrame)
+        .modifier(WorkspaceDragOffsetModifier(
+            transients: transients,
+            enabled: slides && !overview && !place.scratch,
+            baseOffset: slides && !place.scratch ? WorkspaceSlide.offset(space: place.space, active: wm.desk.active, width: bounds.width) : 0
+        ))
+        .modifier(LiftoffSlotModifier(
+            liftoff: wm.liftoff, id: place.tile.id, frame: place.frame, active: overview && !place.scratch,
+            opacity: isGhost ? 0.90 : (place.scratch || place.visible || (slides && !place.hidden) ? 1 : 0),
+            z: isGhost ? 60 : (place.scratch ? 40 : place.z), visible: place.visible
+        ))
+    }
+}
+
+/// Isolated Option+drag drop-zone preview and Wing throw edge highlight.
+private struct PointerDragOverlaysView: View {
+    @ObservedObject var transients: ShellTransientState
+    @ObservedObject var wingState: WingShellState
+    let tileArea: CGRect
+    let theme: Theme
+
+    var body: some View {
+        if let drop = transients.tileDropPreview {
+            Rectangle()
+                .fill(Color(theme.accent).opacity(0.14))
+                .overlay(Rectangle().stroke(Color(theme.accent), lineWidth: 2))
+                .frame(width: max(2, drop.previewRect.width), height: max(2, drop.previewRect.height))
+                .position(x: drop.previewRect.midX, y: drop.previewRect.midY)
+                .allowsHitTesting(false)
+                .zIndex(55)
+        }
+        if transients.wingDragEdgeHighlight {
+            let edgeX: CGFloat = wingState.arrangement == .wingOnRight ? tileArea.maxX - 2 : tileArea.minX + 2
+            Rectangle()
+                .fill(Color(theme.accent))
+                .frame(width: 4, height: tileArea.height)
+                .position(x: edgeX, y: tileArea.midY)
+                .allowsHitTesting(false)
+                .zIndex(56)
+        }
+    }
+}
+
+/// Isolated Wing host edge-crossing overlay & pair approval banner, observing only `WingShellState`.
+private struct WingShellOverlaysView: View {
+    let wm: WindowManager
+    let wingHost: WingHostController
+    @ObservedObject var wingState: WingShellState
+
+    var body: some View {
+        if wingState.isConnected {
+            WingHostOverlay(controller: wingHost)
+                .ignoresSafeArea()
+                .zIndex(150)
+        }
+        if wingState.hasPendingPairRequest {
+            VStack {
+                WingPairApprovalBanner(wm: wm, host: wingHost)
+                Spacer()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .zIndex(210)
+        }
+    }
+}
+
+/// Isolated Waybar Wing status pill observing only `WingShellState`.
+private struct WaybarWingStatusButton: View {
+    let wm: WindowManager
+    @ObservedObject var wingState: WingShellState
+    let theme: Theme
+
+    var body: some View {
+        let wingIconState = WingSession.statusIconState(
+            isHosting: wingState.isHosting,
+            isConnected: wingState.isConnected,
+            activeMonitor: wingState.activeMonitor
+        )
+        if wingIconState != .hidden {
+            Button { wm.run(BarPanelKind.wing.rawValue) } label: {
+                ZStack(alignment: .topTrailing) {
+                    BarIcon(
+                        glyph: BarGlyph.g(0xF0379),
+                        color: wingIconState == .connectedWingActive ? theme.accent : (wingIconState == .connectedHostActive ? theme.fg : theme.fgMuted)
+                    )
+                    Circle()
+                        .fill(wingIconState == .connectedWingActive ? Color(theme.accent) : (wingIconState == .connectedHostActive ? Color(theme.ok) : Color(theme.fgMuted).opacity(0.65)))
+                        .frame(width: 5, height: 5)
+                        .offset(x: -3, y: 4)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(BarPressStyle())
+            .barPanelAnchor(.wing, wm: wm)
+            .accessibilityLabel("OPad Wing")
+            .accessibilityValue(wingState.isConnected ? (wingState.activeMonitor == .wing ? "Active on Wing" : "Connected") : "Ready")
+            .accessibilityIdentifier("waybar-wing-status")
+        }
+    }
+}
+
+/// Blank-workspace wallpaper double-click / double-tap surface matching Omarchy `Background.qml:652-661`:
+/// primary (touch / left click) double-tap opens Backgrounds; secondary (right click) double-click opens Themes.
+private struct DesktopWallpaperClicksView: UIViewRepresentable {
+    let onPrimaryDoubleTap: () -> Void
+    let onSecondaryDoubleClick: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onPrimaryDoubleTap: onPrimaryDoubleTap, onSecondaryDoubleClick: onSecondaryDoubleClick)
+    }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+
+        let primary = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePrimary))
+        primary.numberOfTapsRequired = 2
+        primary.buttonMaskRequired = .primary
+        view.addGestureRecognizer(primary)
+
+        let secondary = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleSecondary))
+        secondary.numberOfTapsRequired = 2
+        secondary.buttonMaskRequired = .secondary
+        view.addGestureRecognizer(secondary)
+
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.onPrimaryDoubleTap = onPrimaryDoubleTap
+        context.coordinator.onSecondaryDoubleClick = onSecondaryDoubleClick
+    }
+
+    final class Coordinator: NSObject {
+        var onPrimaryDoubleTap: () -> Void
+        var onSecondaryDoubleClick: () -> Void
+
+        init(onPrimaryDoubleTap: @escaping () -> Void, onSecondaryDoubleClick: @escaping () -> Void) {
+            self.onPrimaryDoubleTap = onPrimaryDoubleTap
+            self.onSecondaryDoubleClick = onSecondaryDoubleClick
+        }
+
+        @objc func handlePrimary() { onPrimaryDoubleTap() }
+        @objc func handleSecondary() { onSecondaryDoubleClick() }
     }
 }

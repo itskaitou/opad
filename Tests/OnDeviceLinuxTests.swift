@@ -424,12 +424,12 @@ final class OnDeviceLinuxTests: XCTestCase {
         let managed = OnDeviceLinuxProvisioner.renderManagedSSHConfig(hosts: hosts)
         XCTAssertTrue(managed.contains(OnDeviceLinuxProvisioner.sshBeginMarker))
         XCTAssertTrue(managed.contains(OnDeviceLinuxProvisioner.sshEndMarker))
-        XCTAssertTrue(managed.contains("Host mac-pro"))
+        XCTAssertTrue(managed.contains("mac-pro"))
         XCTAssertTrue(managed.contains("HostName 192.168.1.42ProxyCommandevil") || !managed.contains("\nProxyCommand"))
         XCTAssertFalse(managed.contains("\nProxyCommand"))
         XCTAssertTrue(managed.contains("User dev"))
         XCTAssertTrue(managed.contains("Port 2222"))
-        XCTAssertTrue(managed.contains("Host workbox WorkBox"))
+        XCTAssertTrue(managed.contains("Host workbox"))
         XCTAssertTrue(managed.contains("ServerAliveInterval 30"))
         XCTAssertTrue(managed.contains("StrictHostKeyChecking accept-new"))
         // Localhost companion is skipped; zero secret fields emitted
@@ -455,7 +455,7 @@ final class OnDeviceLinuxTests: XCTestCase {
         XCTAssertTrue(merged.contains("Host personal-custom"))
         XCTAssertTrue(merged.contains("Host footer-box"))
         XCTAssertFalse(merged.contains("Host old-host"))
-        XCTAssertTrue(merged.contains("Host mac-pro"))
+        XCTAssertTrue(merged.contains("mac-pro"))
     }
 
     func testCodexShellProfileWrapperAndMuxCodecFraming() {

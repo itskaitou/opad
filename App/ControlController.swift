@@ -51,7 +51,34 @@ import UIKit
         current.router = makeRouter()
         listening = true
         let box = current
-        http.start(port: config.listenPort) { [weak self] req in
+        let sseHandler: HTTPListener.SSEHandler = { req, sendChunk, closeStream in
+            guard req.method == "GET", ControlRoute.find(req.path) == .events else { return nil }
+            guard let router = box.router else { return nil }
+            if router.admit(req, .read) != nil { return nil }
+            let scope = ControlAction.queryValue(req.query, "scope") ?? "all"
+            let lastEventId = (req.headers["last-event-id"] ?? ControlAction.queryValue(req.query, "last_event_id")).flatMap(UInt64.init)
+            let header = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache, no-store\r\nConnection: keep-alive\r\nX-Accel-Buffering: no\r\n\r\n"
+            sendChunk(Data(header.utf8))
+            let tracker = router.dirtyTracker
+            let hello = ControlEvent(
+                id: 0,
+                event: "fence",
+                scope: scope,
+                dirtyGen: tracker.dirtyGen(for: scope == "all" ? ControlScope.live : scope),
+                frameEpoch: tracker.frameEpoch,
+                reason: "connected",
+                tsMs: Int64(Date().timeIntervalSince1970 * 1000.0)
+            )
+            sendChunk(hello.sseFormatted())
+            let subId = tracker.eventHub.subscribe(scopeFilter: scope, lastEventId: lastEventId) { ev in
+                sendChunk(ev.sseFormatted())
+            }
+            _ = closeStream
+            return {
+                tracker.eventHub.unsubscribe(subId)
+            }
+        }
+        http.start(port: config.listenPort, sseHandler: sseHandler) { [weak self] req in
             guard let router = box.router else { return .json(503, ["error": "control off"]) }
             return await router.handle(req, screenshot: { await MainActor.run { Self.screenshotPNG() } },
                                 state: { await MainActor.run { ShellSight.shared.sightState() } },
@@ -79,19 +106,26 @@ import UIKit
         // With no PIN or biometric configured the lock is a plain tap-to-unlock screen, so the control API may unlock it too.
         if wm.lock.isLocked, case .runPaletteAction("unlock") = cmd, wm.lock.state.methods == [.quick] { wm.lock.activate(); return ["ok": true] }
         if wm.lock.isLocked, !{ if case .status = cmd { return true }; return false }() { return ["ok": false, "error": "locked"] }
-        if cmd.countsAsActivity { wm.screensaver.recordActivity() }
+        if cmd.countsAsActivity {
+            wm.screensaver.recordActivity()
+            ControlDirtyTracker.shared.markDirty(scope: ControlScope.live, reason: "control_cmd", bumpFrameEpoch: true)
+        }
         switch cmd {
         case .status:
             let tile = wm.currentTile
             var term: [String: Any] = [:]
             if let tile, tile.kind.isTerminalSurface, let sess = wm.displays?.terminal(for: tile.id) { term = sess.debugGeometry }
-            return ["terminal": term, "ok": true, "workspace": wm.desk.active + 1, "focusedKind": tile.map { "\($0.kind)" } ?? "none",
+            var res: [String: Any] = ["terminal": term, "ok": true, "workspace": wm.desk.active + 1, "focusedKind": tile.map { "\($0.kind)" } ?? "none",
                     "foreground": UIApplication.shared.applicationState == .active,
                     "applicationState": "\(UIApplication.shared.applicationState.rawValue)",
                     "screensaver": wm.screensaver.isActive, "windowCount": UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).count,
                     "visibleWindows": UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).filter { !$0.isHidden && $0.alpha > 0 }.count,
                     "sceneCount": UIApplication.shared.connectedScenes.count, "idleTimerDisabled": UIApplication.shared.isIdleTimerDisabled,
-                    "brightness": Double(UIScreen.main.brightness), "locked": wm.lock.isLocked, "theme": wm.desk.theme]
+                    "brightness": Double(UIScreen.main.brightness), "locked": wm.lock.isLocked, "theme": wm.desk.theme,
+                    "systemTailscaleUp": wm.systemTailscale.isTailscaleUp,
+                    "systemTailscaleIP": wm.systemTailscale.tunnelIP ?? "",
+                    "linuxIdleSeconds": Int(wm.onDeviceLinux.currentIdleSeconds)]
+            return res
         case .switchWorkspace(let n):
             wm.switchWorkspace(to: n - 1)
             return ["ok": true, "workspace": n]

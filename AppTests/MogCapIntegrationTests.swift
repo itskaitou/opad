@@ -199,9 +199,9 @@ final class MogCapIntegrationTests: XCTestCase {
         )
 
         let builtIns = Theme.all.filter { $0.id.hasPrefix("builtin:") }
-        XCTAssertEqual(builtIns.count, 24)
+        XCTAssertEqual(builtIns.count, 26)
         for theme in builtIns {
-            // Verify WCAG legibility across all 24 stock themes in default .omarchy mode.
+            // Verify WCAG legibility across all 26 stock themes in default .omarchy mode.
             let resolved = theme.mogCapPalette(style: .omarchy)
             XCTAssertGreaterThanOrEqual(resolved.hi.contrastRatio(against: resolved.bg), 5.2, "Theme \(theme.id) hi contrast")
             XCTAssertGreaterThanOrEqual(resolved.soft.contrastRatio(against: resolved.bg), 5.6, "Theme \(theme.id) soft contrast")

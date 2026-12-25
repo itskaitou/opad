@@ -37,6 +37,9 @@ The four bundled games in `Resources/Games/vibes/` (cards, checkmate, death-wish
 
 ## App launcher icons
 
+Omarchy 4.6 theme-colored app icons in `Resources/Icons/papercraft/` and `Resources/Icons/arcade/` (182 `.svg.tpl` templates each) are verbatim copies from Omarchy (`icons/papercraft/` and `icons/arcade/`), published under Omarchy's MIT license (Copyright (c) David Heinemeier Hansson), colored at runtime using a 1:1 port of `bin/omarchy-theme-icon-palette`.
+
+
 The twenty-two app icons in `Resources/AppIcons/` are byte-for-byte copies of PNGs in Omarchy's `applications/icons/`, renamed without spaces (`appicon-` prefix). Omarchy publishes them under its MIT license, the notice at the top of this file: Copyright (c) David Heinemeier Hansson. Each app uses the icon its upstream `.desktop` file names. The product logos in these icons remain the trademarks of their owners. Apps upstream ships no PNG for use a JetBrainsMono Nerd Font glyph. [Pinned upstream icons](https://github.com/basecamp/omarchy/tree/c3bc97e5a35245fc57e81048227e214a1ca64ee5/applications/icons)
 
 | App | Upstream file | Git blob SHA |

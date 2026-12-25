@@ -21,7 +21,13 @@ import UIKit
 
     init() {
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.tick(foreground: true) }
+            Task { @MainActor in
+                self?.resumeTimerIfNeeded()
+                self?.tick(foreground: true)
+            }
+        }
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.pauseTimer() }
         }
         // A copy made inside OPad (Cmd+C, OSC 52, in-app copy) posts this; push right away instead of waiting for the poll.
         observer = NotificationCenter.default.addObserver(forName: UIPasteboard.changedNotification, object: nil, queue: .main) { [weak self] _ in
@@ -29,20 +35,35 @@ import UIKit
         }
     }
 
-    private func restart() {
+    private func pauseTimer() {
         timer?.invalidate(); timer = nil
-        guard config.isEnabled else { return }
+    }
+
+    private func resumeTimerIfNeeded() {
+        guard config.isEnabled, timer == nil else { return }
         timer = Timer.scheduledTimer(withTimeInterval: config.poll, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick(foreground: false) }
+        }
+        timer?.tolerance = min(1.0, config.poll * 0.25)
+    }
+
+    private func restart() {
+        pauseTimer()
+        guard config.isEnabled else { return }
+        if UIApplication.shared.applicationState != .background {
+            resumeTimerIfNeeded()
         }
         Self.log("started endpoint-host=\(config.endpoint?.host ?? "?") poll=\(config.poll)s")
         tick(foreground: true)
     }
 
-    private func localClip() -> ClipPayload? {
+    private func localClipAsync() async -> ClipPayload? {
         let pb = AppPasteboard.board
         let now = Int64(Date().timeIntervalSince1970 * 1000)
-        if pb.hasImages, let png = pb.image?.pngData() { return ClipPayload(kind: .image, data: png, at: now) }
+        if pb.hasImages, let image = pb.image {
+            let png = await Task.detached(priority: .utility) { image.pngData() }.value
+            if let png { return ClipPayload(kind: .image, data: png, at: now) }
+        }
         if pb.hasStrings, let text = pb.string, !text.isEmpty { return ClipPayload(kind: .text, data: Data(text.utf8), at: now) }
         return nil
     }
@@ -65,7 +86,7 @@ import UIKit
         let startCount = AppPasteboard.board.changeCount
         let changed = gate.shouldRead(startCount) && !AppPasteboard.transient.contains(startCount)
         // A manual pull takes the same snapshot: a copy the user just made is sent, never replaced (r2 P0-5).
-        let snapshot = mode != .push && changed ? localClip() : nil
+        let shouldReadLocal = mode != .push && changed
         let manual = mode != .auto
         Task { @MainActor in
             defer {
@@ -74,9 +95,10 @@ import UIKit
             }
             do {
                 if mode == .push {
-                    guard let out = localClip() else { notify("Clipboard is empty", .info); return }
+                    guard let out = await localClipAsync() else { notify("Clipboard is empty", .info); return }
                     await send(out, client: client, manual: true, handled: AppPasteboard.board.changeCount); return
                 }
+                let snapshot = shouldReadLocal ? await localClipAsync() : nil
                 // r2 P0-4: a pending local copy goes out first and the peer's clip is never written over it.
                 let localPending = snapshot.map { state.shouldSend($0) } ?? false
                 var sentLocal = false

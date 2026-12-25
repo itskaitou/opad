@@ -259,3 +259,36 @@ struct WaybarTailscalePill: View {
         }
     }
 }
+
+
+/// Compact Waybar quick-connect pill shown only when OPad's config relies on Tailscale, Wi-Fi is up,
+/// embedded `OPAD_TSNET` isn't active, and the iPadOS Tailscale VPN tunnel hasn't come up (e.g. after reboot).
+struct WaybarSystemTailscalePill: View {
+    @ObservedObject var wm: WindowManager
+    @ObservedObject var monitor: SystemTailscaleMonitor
+
+    private var theme: Theme { wm.theme }
+
+    var body: some View {
+        if monitor.showsOfflinePill {
+            Button {
+                monitor.openTailscaleApp()
+            } label: {
+                HStack(spacing: 4) {
+                    Rectangle()
+                        .fill(Color(theme.warn))
+                        .frame(width: 6, height: 6)
+                    Text("TS off")
+                        .font(StockAppearance.font(size: 11, weight: .regular))
+                }
+                .foregroundStyle(Color(theme.warn))
+                .padding(.horizontal, 4)
+                .frame(minHeight: 20)
+            }
+            .hoverEffectDisabled(true)
+            .accessibilityLabel("Tailscale VPN offline")
+            .accessibilityHint("Tap to open Tailscale and connect")
+            .accessibilityIdentifier("waybar-system-tailscale-pill")
+        }
+    }
+}

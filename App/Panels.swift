@@ -15,9 +15,9 @@ struct ShellPanel: View {
     /// monocle is ⌥⌃F and true fullscreen ⌥F, per Omarchy tiling.lua; the Omarchy Menu is ⌥Space, ⌥A is the AppGrid).
     static let verbs: [(title: String, hint: String, action: String)] = {
         var verbs: [(title: String, hint: String, action: String)] = [
-        ("New terminal","⌥ ↵","terminal"),("Open browser","⌥ ⇧ B","web"),("New sketch","⌥ P","pencil"),
-        ("New notes","⌥ ⇧ W","notes"),("Files","⌥ ⇧ F","files"),("Private browser","⌥ ⌃ ⇧ B","browser-private"),("Calculator","⌥ ⇧ Q","calculator"),("Apps › Linux GUI app…","⌥ G","gui-app"),("Omarchy Menu","⌥ Space","Omarchy Menu"),
-        ("Switch theme","⌥ ⌃ T","Themes"),(Wireless.panelTitle,"⌥ ⌃ N","Wi-Fi"),("Settings / Hosts","⌥ ,","Settings / Hosts"),
+        ("New terminal","⌥ ↵","terminal"),("Open browser","⌥ ⇧ B","web"),("New sketch","⌥ ⌃ P","pencil"),
+        ("New notes","⌥ ⇧ W","notes"),("Files","⌥ ⇧ F","files"),("Private browser","⌥ ⌃ ⇧ B","browser-private"),("Calculator","⌥ ⇧ Q","calculator"),("Apps › Linux GUI app…","⌥ G","gui-app"),("Attach a file","⌥ ⌃ A","attach-file"),("Omarchy Menu","⌥ Space","Omarchy Menu"),
+        ("Switch theme","⌥ ⌃ T","Themes"),("Switch wallpaper","⌥ ⌃ W","Backgrounds"),(Wireless.panelTitle,"⌥ ⌃ N","Wi-Fi"),("Settings / Hosts","⌥ ,","Settings / Hosts"),
         ("Toggle monocle","⌥ ⌃ F","monocle"),("True fullscreen","⌥ F","fullscreen"),("Toggle split","⌥ J","togglesplit"),
         ("Cycle layout: tiling / floating / scrolling","⌥ L","layout"),("Float / tuck window","⌥ T","popout-toggle"),("Pin pop-out window","⌥ O","popout-pin"),("Lock Screen","⌥ ⌃ L","lock"),("Set up Lock Screen / Password","","setup-lock"),("Minimize window","⌥ M","minimize"),("Restore minimized window","⌥ ⇧ M","unminimize"),
         ("Close tile","⌥ W","close"),("Toggle headers","⌥ U","minimal"),
@@ -27,8 +27,8 @@ struct ShellPanel: View {
         ("MogCap style: Omarchy","","mogcap-style-omarchy"),("MogCap style: MogNet","","mogcap-style-mognet"),("Toggle MogCap style","","mogcap-style-toggle"),
         ("MogCap palette: Pistachio","","mogcap-palette-pistachio"),("MogCap palette: Post","","mogcap-palette-post"),("MogCap palette: Ivalice","","mogcap-palette-ivalice"),
         ("Set capture hotkey…","","capture-hotkey"),
-        ("Cycle wallpaper","⌥ ⌃ Space","cycle-wallpaper"),("Show or hide the bar","⌥ ⇧ Space","toggle-bar"),("Start screensaver","","start-screensaver"),
-        ("Clipboard history","⌥ ⌃ V","Clipboard"),("Plugin Store","","Plugin Store"),("Toggle Do Not Disturb","⌥ ⇧ D","toggle-dnd"),
+        ("Cycle wallpaper","","cycle-wallpaper"),("Show or hide the bar","⌥ ⇧ Space","toggle-bar"),("Start screensaver","","start-screensaver"),
+        ("Clipboard history","⌥ ⌃ V","Clipboard"),("Plugin Store","","Plugin Store"),("Toggle Do Not Disturb","⌥ ⇧ D","toggle-dnd"),("Play / pause music","⌥ P","media-play-pause"),
         ("Replay notifications","⌥ ⇧ N","replay-notifications"),("Voice dictation","⌥ ⇧ X","voice-dictation"),
         ("Push universal clipboard","⌥ ⇧ Y","clipboard-push"),
         ("Pull universal clipboard","⌥ ⇧ U","clipboard-pull"),
@@ -126,6 +126,7 @@ struct ShellPanel: View {
             if name == "Command palette" { EmptyView() }
             else if name == "Linux GUI app" { GuiAppLauncherPanel(wm:wm) }
             else if name == "Lock Setup" { LockSetupPanel(wm: wm) }
+            else if name == "OPad Wing" { WingPairingPanel(wm: wm, host: wm.wingHost) }
             else if name == "Keybindings" {
                 KeybindingsSheet(wm: wm)
             } else {
@@ -182,6 +183,7 @@ struct SettingsForm: View {
     @State private var waybarImport = false
     @State private var colorsPath = Host.stockColorsPath
     @State private var backgroundPath = Host.stockBackgroundPath
+    @State private var remoteCommandsText = ""
     @AppStorage(StockMotion.preference) private var animations = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("terminal.cleanupUploads") private var cleanupUploads = false
@@ -230,7 +232,9 @@ struct SettingsForm: View {
                     ThemeSwatchChips(colors: [t.bg, t.surface, t.fg, t.accent, t.ok, t.warn, t.err], outline: t.fgMuted, size: 14)
                 }
                 .accessibilityIdentifier("settings-theme-swatches")
-                ThemeImportButton { wm.choose($0.id) }
+                HStack(spacing: 12) {
+                    ThemeImportButton { wm.choose($0.id) }
+                }
                 ForEach(Theme.all.filter { $0.id.hasPrefix("host:") }) { theme in
                     Button("Remove " + theme.name) {
                         do { try wm.remote.removeTheme(theme) } catch { message = error.localizedDescription }
@@ -435,34 +439,76 @@ struct SettingsForm: View {
                         importSSHConfig(result)
                     }
                 ForEach(wm.config.hosts ?? []) { h in
-                    Button {
-                        name = h.name; server = h.hostname; user = h.username
-                        portText = h.port.map(String.init) ?? ""
-                        proxyJump = h.proxyJump ?? ""
-                        autoTmux = h.autoTmux == true
-                        hostPredictiveEcho = h.predictiveEcho == true
-                        viaTailscale = h.usesTailscale
-                        waybarImport = h.waybarImport
-                        sync = h.syncTheme == true; follow = h.followTheme == true
-                        colorsPath = h.colorsPath ?? Host.stockColorsPath; backgroundPath = h.backgroundPath ?? Host.stockBackgroundPath
-                    } label: {
-                        HStack {
-                            Text(h.name)
-                            if h.usesTailscale {
-                                Text("ts")
-                                    .font(StockAppearance.font(size: 10))
-                                    .foregroundStyle(Color(wm.theme.ok))
+                    HStack(spacing: 8) {
+                        Button {
+                            var hosts = wm.config.hosts ?? []
+                            for idx in hosts.indices {
+                                hosts[idx].isDefault = (hosts[idx].id == h.id) ? true : nil
                             }
-                            if h.imported == true {
-                                Text("imported")
-                                    .font(StockAppearance.font(size: 10))
-                                    .foregroundStyle(Color(wm.theme.accent))
+                            wm.config.hosts = hosts
+                            do {
+                                try wm.saveConfig()
+                                message = "Default host set to \(h.name)"
+                            } catch {
+                                message = error.localizedDescription
                             }
-                            if let jump = h.proxyJump, !jump.isEmpty {
-                                Text("via " + jump)
-                                    .font(StockAppearance.font(size: 10))
-                                    .foregroundStyle(Color(wm.theme.fgMuted))
+                        } label: {
+                            let effectiveDefault = (wm.config.hosts?.first(where: { $0.isDefault == true }) ?? wm.config.hosts?.first)?.id == h.id
+                            Text(effectiveDefault ? "★" : "☆")
+                                .font(StockAppearance.font(size: 13))
+                                .foregroundStyle(Color(effectiveDefault ? wm.theme.accent : wm.theme.fgMuted))
+                        }
+                        .accessibilityLabel("Set \(h.name) as default SSH host")
+                        Button {
+                            name = h.name; server = h.hostname; user = h.username
+                            portText = h.port.map(String.init) ?? ""
+                            proxyJump = h.proxyJump ?? ""
+                            autoTmux = h.autoTmux == true
+                            hostPredictiveEcho = h.predictiveEcho == true
+                            viaTailscale = h.usesTailscale
+                            waybarImport = h.waybarImport
+                            sync = h.syncTheme == true; follow = h.followTheme == true
+                            colorsPath = h.colorsPath ?? Host.stockColorsPath; backgroundPath = h.backgroundPath ?? Host.stockBackgroundPath
+                        } label: {
+                            HStack {
+                                Text(h.name)
+                                if h.usesTailscale {
+                                    Text("ts")
+                                        .font(StockAppearance.font(size: 10))
+                                        .foregroundStyle(Color(wm.theme.ok))
+                                }
+                                if h.imported == true {
+                                    Text("imported")
+                                        .font(StockAppearance.font(size: 10))
+                                        .foregroundStyle(Color(wm.theme.accent))
+                                }
+                                if let jump = h.proxyJump, !jump.isEmpty {
+                                    Text("via " + jump)
+                                        .font(StockAppearance.font(size: 10))
+                                        .foregroundStyle(Color(wm.theme.fgMuted))
+                                }
                             }
+                        }
+                    }
+                }
+                HStack(spacing: 8) {
+                    TextField("Quick Remote Commands (e.g. tmux, btop)", text: $remoteCommandsText)
+                        .hardwareKeyboardQuiet()
+                        .onAppear {
+                            remoteCommandsText = (wm.config.remoteCommands ?? []).joined(separator: ", ")
+                        }
+                    Button("Save") {
+                        let parsed = remoteCommandsText
+                            .split(whereSeparator: { $0 == "," || $0.isWhitespace })
+                            .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+                            .filter { isValidRemoteCommandName(command: $0) }
+                        wm.config.remoteCommands = parsed.isEmpty ? nil : parsed
+                        do {
+                            try wm.saveConfig()
+                            remoteCommandsText = parsed.joined(separator: ", ")
+                            message = parsed.isEmpty ? "Remote commands cleared" : "Saved remote commands"
+                        } catch {
+                            message = error.localizedDescription
                         }
                     }
                 }
@@ -529,6 +575,7 @@ struct SettingsForm: View {
             FileServerSettingsSection(wm: wm, server: wm.fileServer)
             TailscaleSettingsSection(wm: wm, bridge: wm.tailscale)
             OmarchySyncSettingsSection(wm: wm, sync: wm.omarchySync)
+            WingSettingsSection(wm: wm, host: wm.wingHost)
             SettingsGroup("Browser", theme: t) {
                 Toggle("Shields (ads, trackers, popups)", isOn: Binding(
                     get: { adBlock },
@@ -1460,3 +1507,4 @@ struct LockSecurityControls: View {
         }
     }
 }
+

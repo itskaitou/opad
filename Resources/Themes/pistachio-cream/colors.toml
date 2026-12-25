@@ -1,0 +1,32 @@
+# Pistachio Cream — Omarchy Light Theme
+mode = "light"
+
+accent = "#2A7A55"
+selection = "#CBE4CE"
+muted = "#5E6D66"
+
+background = "#F6FAF6"
+dark_background = "#ECF3EC"
+darker_background = "#DFEADF"
+lighter_background = "#DDEBDE"
+
+foreground = "#1E2230"
+dark_foreground = "#5E6D66"
+light_foreground = "#3A4250"
+bright_foreground = "#10131C"
+
+red = "#C8323A"
+yellow = "#8F6400"
+orange = "#B4521A"
+green = "#247A46"
+cyan = "#0F746E"
+blue = "#2F5AA8"
+magenta = "#96457F"
+brown = "#7A5230"
+
+bright_red = "#A8242C"
+bright_yellow = "#755200"
+bright_green = "#1B6238"
+bright_cyan = "#0A5D58"
+bright_blue = "#23478A"
+bright_magenta = "#7A3567"

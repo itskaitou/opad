@@ -44,7 +44,7 @@ enum DemoShell {
         return ["\(b)What OPad can do\(off)",
                 "  Layouts     \(leader) L cycles Tiling → Floating → Scrolling (or click",
                 "              the active workspace glyph); \(leader) T floats one window",
-                "  Themes      \(leader) ⌃ T previews all 24 stock themes live",
+                "  Themes      \(leader) ⌃ T previews all 26 stock themes live",
                 "  Waybar      double-click empty bar: Clear → Liquid Glass → Opaque",
                 "  Files       Folio Files, Camera Roll and the Web File Picker",
                 "  Games       Game Vibes: offline games in \(leader) A (AppGrid)",
@@ -90,7 +90,7 @@ enum DemoShell {
                 "  normal  " + row(40),
                 "  bright  " + row(100),
                 "",
-                "  " + pad("Theme", 10) + "\(leader) ⌃ T to preview all 24 stock themes",
+                "  " + pad("Theme", 10) + "\(leader) ⌃ T to preview all 26 stock themes",
                 "  " + pad("Menu", 10) + "\(leader) Space for the Omarchy Menu",
                 "  " + pad("Keys", 10) + "\(leader) K for every binding"]
     }

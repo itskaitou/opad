@@ -117,6 +117,49 @@ final class ConfigReloadAndDictationFallbackTests: XCTestCase {
         XCTAssertEqual(none.hosts, [])
     }
 
+    /// A request lost on the way (2026-12-22: 14 s of silence, then "unreachable", and the words were gone) is sent
+    /// again to the same server after a short first try.
+    func testOneServerGetsAShortFirstTryThenTheSameClipAgain() async throws {
+        final class Flaky: @unchecked Sendable {
+            private let lock = NSLock()
+            private var _seen: [(timeout: TimeInterval, body: Data?)] = []
+            var seen: [(timeout: TimeInterval, body: Data?)] { lock.lock(); defer { lock.unlock() }; return _seen }
+            let recovers: Bool
+            init(recovers: Bool) { self.recovers = recovers }
+            func answer(_ r: URLRequest) throws -> (Data, URLResponse) {
+                lock.lock(); _seen.append((r.timeoutInterval, r.httpBody)); let n = _seen.count; lock.unlock()
+                guard recovers, n > 1 else { throw URLError(.timedOut) }
+                return (Data(#"{"text":"hi"}"#.utf8), HTTPURLResponse(url: r.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            }
+        }
+        let c = config("http://a.example", nil)
+        let flaky = Flaky(recovers: true)
+        var outcome = try await DictationFailover.send(wav: Data([7, 8]), config: c, timeoutInterval: 10, firstTryTimeout: 3,
+                                                       transport: { try flaky.answer($0) })
+        guard case .answered(_, 200, _) = outcome else { return XCTFail("\(outcome)") }
+        XCTAssertEqual(flaky.seen.map(\.timeout), [3, 10])
+        XCTAssertEqual(flaky.seen[0].body, flaky.seen[1].body, "the very same recording")
+
+        let dead = Flaky(recovers: false)
+        outcome = try await DictationFailover.send(wav: Data([7]), config: c, timeoutInterval: 10, firstTryTimeout: 3,
+                                                   transport: { try dead.answer($0) })
+        XCTAssertEqual(outcome, .unreachable(attempts: 2))
+        XCTAssertEqual(dead.seen.count, 2, "twice, never forever")
+
+        let fine = FakeServers(["a.example": .status(200)])
+        _ = try await DictationFailover.send(wav: Data([1]), config: c, firstTryTimeout: 3, transport: fine.transport())
+        XCTAssertEqual(fine.hosts, ["a.example"], "an answered clip is sent once")
+        let many = FakeServers(["b.example": .status(200)])
+        _ = try await DictationFailover.send(wav: Data([1]), config: config("http://a.example", three), firstTryTimeout: 3, transport: many.transport())
+        XCTAssertEqual(many.hosts, ["a.example", "b.example"], "with fallbacks the next server is the retry")
+    }
+
+    func testTheFirstTryIsShortButGrowsWithTheClip() {
+        XCTAssertEqual(DictationHTTPTranscriber.firstTryTimeout(forDuration: 0), 3)
+        XCTAssertEqual(DictationHTTPTranscriber.firstTryTimeout(forDuration: 20), 5, accuracy: 0.001)
+        XCTAssertEqual(DictationHTTPTranscriber.firstTryTimeout(forDuration: 600), 10)
+    }
+
     func testACancelledRequestStopsTheChain() async {
         let servers = FakeServers(["a.example": .fail(.cancelled), "b.example": .status(200)])
         do {
@@ -161,5 +204,49 @@ final class ConfigReloadAndDictationFallbackTests: XCTestCase {
         XCTAssertEqual(put("/Documents/missing/x.json", "{}"), 409)
         XCTAssertEqual(seen.writes, [["Documents", "omarchy-pad.json"]], "only the write that happened")
         XCTAssertEqual(seen.onDisk, [true])
+    }
+
+    // MARK: dictation invariants (FIFO queue, endpoint health, duration-scaled timeout)
+
+    func testCommitQueueDrainsStrictlyInCaptureOrderAndSkipsEmptyHeads() {
+        var q = DictationCommitQueue<String>()
+        q.enqueue(1)
+        q.enqueue(2)
+        q.enqueue(3)
+        XCTAssertTrue(q.complete(2, payload: "second").isEmpty, "take 2 must wait for take 1")
+        XCTAssertTrue(q.complete(3, payload: "third").isEmpty, "take 3 must wait for take 1")
+        let drained = q.complete(1, payload: "first")
+        XCTAssertEqual(drained.map(\.0), [1, 2, 3])
+        XCTAssertEqual(drained.map(\.1), ["first", "second", "third"])
+        XCTAssertTrue(q.isEmpty)
+
+        // Empty/failed head never stalls a later valid take.
+        q.enqueue(4)
+        q.enqueue(5)
+        XCTAssertTrue(q.complete(5, payload: "fifth").isEmpty)
+        let afterEmpty = q.complete(4, payload: nil)
+        XCTAssertEqual(afterEmpty.map(\.0), [5])
+        XCTAssertEqual(afterEmpty.map(\.1), ["fifth"])
+        XCTAssertTrue(q.isEmpty)
+    }
+
+    func testEndpointHealthCoolsFailedPrimaryAndRecoversAfterCooldown() throws {
+        let a = try XCTUnwrap(URL(string: "http://a.example:8178"))
+        let b = try XCTUnwrap(URL(string: "http://b.example:8178"))
+        var health = DictationEndpointHealth(cooldown: 60)
+        XCTAssertEqual(health.ordered([a, b], at: 100), [a, b])
+        health.markFailed(a, at: 100)
+        XCTAssertEqual(health.ordered([a, b], at: 110), [b, a], "healthy fallback comes first while primary cools")
+        // Even if both fail, all remain available as last resort.
+        health.markFailed(b, at: 115)
+        XCTAssertEqual(health.ordered([a, b], at: 120), [a, b])
+        // After cooldown expires, primary returns to the front.
+        XCTAssertEqual(health.ordered([a, b], at: 180), [a, b])
+    }
+
+    func testDurationScaledTimeoutBalancesFastFailoverAndLongClips() {
+        XCTAssertEqual(DictationHTTPTranscriber.timeout(forDuration: 1, hasFallbacks: true), 5)
+        XCTAssertGreaterThan(DictationHTTPTranscriber.timeout(forDuration: 30, hasFallbacks: true), 12)
+        XCTAssertGreaterThanOrEqual(DictationHTTPTranscriber.timeout(forDuration: 30, hasFallbacks: false), 20)
     }
 }

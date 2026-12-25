@@ -249,6 +249,7 @@ final class TUIPTYChannelHandler: ChannelDuplexHandler {
             agentsPillEnabled: agentUsage.enabled,
             barPosition: barPosition,
             barBackground: barBackground,
+            iconSet: iconSet,
             mogCapStyle: mogCap.style,
             mogCapPalette: mogCap.mogNetPalette,
             leader: leader,
@@ -360,6 +361,7 @@ extension WindowManager {
         // R22h w-G4: a workspace switch ends the guest focus (it used to come back on return).
         // R22j w-J1: arriving with the workspace's focus on a window hidden under a pinned pop-out moves it off.
         flushNotes()
+        if previous != index { desk.previousActive = previous }
         desk.guest = nil
         desk.active = index
         desk.uncoverFocus(in: area)
@@ -370,14 +372,15 @@ extension WindowManager {
         scheduleActiveWorkspaceSnapshot()
     }
 
-    /// Captures a lightweight preview thumbnail of the active workspace after the 120 Hz slide settles
-    /// (zero synchronous `drawHierarchy` on the workspace-switch frame).
+    /// Captures a lightweight preview thumbnail of the active workspace only after the user settles
+    /// (2.5 s idle, not typing or dragging) so synchronous `drawHierarchy` never hitches rapid switching or typing.
     func scheduleActiveWorkspaceSnapshot() {
         let activeIndex = desk.active
         guard desk.spaces.indices.contains(activeIndex) else { return }
-        workspaceSnapshots.scheduleIdleCapture(workspace: activeIndex, delayMilliseconds: 450) { [weak self] in
-            guard let self, self.desk.active == activeIndex, !self.dividerDragging,
-                  !self.lock.isLocked, self.panel == nil, self.desk.scratchpad?.visible != true else {
+        workspaceSnapshots.scheduleIdleCapture(workspace: activeIndex, delayMilliseconds: 2500) { [weak self] in
+            guard let self, self.desk.active == activeIndex, !self.dividerDragging, !self.isPointerDragging,
+                  TermLatency.secondsSinceLastKey >= 1.5,
+                  !self.lock.isLocked, self.panel == nil, !self.liftoffShown, self.desk.scratchpad?.visible != true else {
                 return nil
             }
             let tiles = self.desk.spaces[activeIndex].root?.tiles ?? []

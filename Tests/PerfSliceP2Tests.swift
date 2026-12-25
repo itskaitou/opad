@@ -164,5 +164,93 @@ final class PerfSliceP2Tests: XCTestCase {
         XCTAssertEqual(WallpaperImageCache.quantizedPixels(for: CGSize(width: 1194, height: 834), scale: 2), 2560)
         XCTAssertEqual(WallpaperImageCache.quantizedPixels(for: CGSize(width: 100, height: 100), scale: 1), 256)
         XCTAssertEqual(WallpaperImageCache.quantizedPixels(for: CGSize(width: 4000, height: 3000), scale: 2), 5120)
+        XCTAssertEqual(
+            WallpaperImageCache.quantizedTargetSize(for: CGSize(width: 1389, height: 970), scale: 2),
+            CGSize(width: 2816, height: 2048)
+        )
+        XCTAssertEqual(
+            WallpaperImageCache.quantizedTargetSize(for: CGSize(width: 1194, height: 834), scale: 2),
+            CGSize(width: 2560, height: 1792)
+        )
+        XCTAssertEqual(
+            WallpaperImageCache.quantizedTargetSize(for: CGSize(width: 970, height: 1389), scale: 2),
+            CGSize(width: 2048, height: 2816)
+        )
+    }
+
+    func testFillAwareDecodingPreservesRetinaSharpnessOnUltrawideAnd3By2Wallpapers() throws {
+        // Pure math checks for iPad Pro 11" landscape More Space (2778x1940), default (2388x1668), and portrait (1940x2778).
+        XCTAssertEqual(
+            WallpaperImageCache.fillMaxPixelSize(
+                sourceSize: CGSize(width: 5120, height: 2199),
+                targetPixelSize: CGSize(width: 2816, height: 2048)
+            ),
+            4769
+        )
+        XCTAssertEqual(
+            WallpaperImageCache.fillMaxPixelSize(
+                sourceSize: CGSize(width: 5120, height: 2199),
+                targetPixelSize: CGSize(width: 2560, height: 1792)
+            ),
+            4173
+        )
+        XCTAssertEqual(
+            WallpaperImageCache.fillMaxPixelSize(
+                sourceSize: CGSize(width: 5120, height: 2199),
+                targetPixelSize: CGSize(width: 2048, height: 2816)
+            ),
+            5120,
+            "portrait caps cleanly at source's native 5120 px width"
+        )
+        XCTAssertEqual(
+            WallpaperImageCache.fillMaxPixelSize(
+                sourceSize: CGSize(width: 5120, height: 3415),
+                targetPixelSize: CGSize(width: 2816, height: 2048)
+            ),
+            3071
+        )
+
+        let cache = WallpaperImageCache(notificationCenter: NotificationCenter())
+
+        // 1. Real 5120x2199 bundled Midnight Pistachio wallpaper decoded for iPad Pro 11" landscape & portrait.
+        let bundle = Bundle(for: Self.self)
+        let webp = try XCTUnwrap(
+            bundle.url(forResource: "6-almond-line", withExtension: "webp", subdirectory: "Wallpapers/midnight-pistachio")
+        )
+        let moreSpaceTarget = WallpaperImageCache.quantizedTargetSize(for: CGSize(width: 1389, height: 970), scale: 2)
+        let decodedLandscape = try XCTUnwrap(cache.loadImage(at: webp, maxPixels: 2560, targetPixelSize: moreSpaceTarget))
+        XCTAssertGreaterThanOrEqual(decodedLandscape.image.height, 1940, "5120x2199 landscape must NOT downscale to 1099px")
+        XCTAssertGreaterThanOrEqual(decodedLandscape.image.width, 2778)
+        XCTAssertLessThanOrEqual(decodedLandscape.image.width, 5120)
+
+        let defaultTarget = WallpaperImageCache.quantizedTargetSize(for: CGSize(width: 1194, height: 834), scale: 2)
+        let decodedDefault = try XCTUnwrap(cache.loadImage(at: webp, maxPixels: 2560, targetPixelSize: defaultTarget))
+        XCTAssertGreaterThanOrEqual(decodedDefault.image.height, 1668)
+        XCTAssertGreaterThanOrEqual(decodedDefault.image.width, 2388)
+
+        let portraitTarget = WallpaperImageCache.quantizedTargetSize(for: CGSize(width: 970, height: 1389), scale: 2)
+        let decodedPortrait = try XCTUnwrap(cache.loadImage(at: webp, maxPixels: 2560, targetPixelSize: portraitTarget))
+        XCTAssertEqual(decodedPortrait.image.width, 5120)
+        XCTAssertEqual(decodedPortrait.image.height, 2199)
+
+        // Second lookup at same target hits cache cleanly (zero re-decode).
+        let hitsBefore = cache.stats.decodedHits
+        _ = try XCTUnwrap(cache.loadImage(at: webp, maxPixels: 2560, targetPixelSize: portraitTarget))
+        XCTAssertEqual(cache.stats.decodedHits, hitsBefore + 1)
+
+        // 2. Small picker thumbnails (targetPixelSize == nil) stay small & fast.
+        let thumb = try XCTUnwrap(cache.loadImage(at: webp, maxPixels: 512))
+        XCTAssertEqual(thumb.image.width, 512)
+        XCTAssertLessThan(thumb.image.height, 300)
+
+        // 3. Synthetic 5120x3415 (3:2) wallpaper decodes with width >= 2778 AND height >= 1940 (zero stretch).
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("opad-wall-3x2-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let threeByTwo = try makeTestPNG(width: 5120, height: 3415, in: dir)
+        let decoded3x2 = try XCTUnwrap(cache.loadImage(at: threeByTwo, maxPixels: 2560, targetPixelSize: moreSpaceTarget))
+        XCTAssertGreaterThanOrEqual(decoded3x2.image.width, 2778)
+        XCTAssertGreaterThanOrEqual(decoded3x2.image.height, 1940)
+        XCTAssertLessThan(decoded3x2.image.width, 3400, "3:2 shouldn't waste RAM decoding at full 5120 when ~3071 fills 2048px height")
     }
 }

@@ -121,6 +121,29 @@ enum OnDeviceLinux {
     static func setKeepAliveInBackground(_ enabled: Bool, defaults: UserDefaults = .standard) {
         defaults.set(enabled, forKey: keepAlivePreferenceKey)
     }
+}
+
+/// Pure policy governing when an idle On-Device Linux VM releases its silent-audio background
+/// keepalive and pauses so iPadOS can sleep cleanly with the cover closed.
+enum OnDeviceLinuxBackgroundIdlePolicy {
+    /// Quiet period (no guest console, PTY mux, or network packet activity) before auto-pausing in background.
+    static let defaultIdlePauseSeconds: TimeInterval = 300
+    /// Watchdog poll cadence while backgrounded with `keepAliveInBackground == true`.
+    static let watchdogIntervalSeconds: TimeInterval = 30
+
+    static func shouldPauseForIdle(
+        keepAliveInBackground: Bool,
+        isBackgrounded: Bool,
+        isRunning: Bool,
+        idleSeconds: TimeInterval,
+        thresholdSeconds: TimeInterval = defaultIdlePauseSeconds
+    ) -> Bool {
+        guard keepAliveInBackground, isBackgrounded, isRunning else { return false }
+        return idleSeconds >= max(0, thresholdSeconds)
+    }
+}
+
+extension OnDeviceLinux {
 
     /// Resolves the remote `manifest.json` URL (env `OPAD_LINUX_MANIFEST_URL` -> UserDefaults override -> GitHub Release default).
     static func resolvedManifestURL(
@@ -1369,6 +1392,10 @@ enum OnDeviceLinuxMuxKind: String, Equatable, Sendable {
     case pythonFallback = "Python"
 }
 
+private func opadCoreRenderHostsShellProfile(hosts: [SshHostSpec], remoteCommands: [String]) -> String {
+    renderHostsShellProfile(hosts: hosts, remoteCommands: remoteCommands)
+}
+
 enum OnDeviceLinuxProvisioner {
     static let sshBeginMarker = "# BEGIN OPAD MANAGED HOSTS"
     static let sshEndMarker = "# END OPAD MANAGED HOSTS"
@@ -1378,6 +1405,7 @@ enum OnDeviceLinuxProvisioner {
     static let codexProfilePath = "/etc/profile.d/opad-codex.sh"
     static let promptProfilePath = "/etc/profile.d/opad-prompt.sh"
     static let skillsProfilePath = "/etc/profile.d/opad-skills.sh"
+    static let hostsProfilePath = "/etc/profile.d/opad-hosts.sh"
     static let opadUseSkillPath = "/root/.agents/skills/opad-use/SKILL.md"
     static let guestDaemonPath = "/tmp/.opad-pty-mux.py"
 
@@ -1412,47 +1440,45 @@ enum OnDeviceLinuxProvisioner {
         return String(String.UnicodeScalarView(scalars))
     }
 
-    /// Renders the non-secret managed `# BEGIN/END OPAD MANAGED HOSTS` stanza for `/root/.ssh/config`.
-    /// Never writes private keys, passwords, or bearer tokens.
-    static func renderManagedSSHConfig(hosts: [Host]) -> String {
-        var lines: [String] = [sshBeginMarker]
-        var seenAliases = Set<String>()
-
-        for host in hosts {
+    /// Converts saved OPad `Host` models into sanitized `opad_core` `SshHostSpec` records.
+    static func sshHostSpecs(from hosts: [Host]) -> [SshHostSpec] {
+        hosts.compactMap { host in
             let hostName = sanitizeSSHValue(host.hostname)
-            guard !hostName.isEmpty, !LocalLinuxCompanion.isLocalhostAddress(hostName) else { continue }
+            guard !hostName.isEmpty, !LocalLinuxCompanion.isLocalhostAddress(hostName) else { return nil }
             let user = sanitizeSSHValue(host.username)
-            let port = min(max(host.port ?? 22, 1), 65535)
-
-            var patterns: [String] = []
-            let slug = sanitizeAlias(host.name)
-            if !slug.isEmpty && seenAliases.insert(slug).inserted {
-                patterns.append(slug)
-            }
-            let exact = host.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            if isSafeExactToken(exact) && exact != slug && seenAliases.insert(exact).inserted {
-                patterns.append(exact)
-            }
-            if patterns.isEmpty {
-                let fallback = sanitizeAlias(hostName)
-                if !fallback.isEmpty && seenAliases.insert(fallback).inserted {
-                    patterns.append(fallback)
-                }
-            }
-            guard !patterns.isEmpty else { continue }
-
-            lines.append("Host \(patterns.joined(separator: " "))")
-            lines.append("    HostName \(hostName)")
-            if !user.isEmpty {
-                lines.append("    User \(user)")
-            }
-            lines.append("    Port \(port)")
-            lines.append("    ServerAliveInterval 30")
-            lines.append("    StrictHostKeyChecking accept-new")
+            let port = UInt16(min(max(host.port ?? 22, 1), 65535))
+            let cleanLabel = host.name
+                .replacingOccurrences(of: "\r", with: " ")
+                .replacingOccurrences(of: "\n", with: " ")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return SshHostSpec(
+                id: host.id,
+                label: cleanLabel.isEmpty ? hostName : cleanLabel,
+                hostname: hostName,
+                user: user,
+                port: port,
+                explicitAlias: nil,
+                isDefault: host.isDefault == true
+            )
         }
+    }
 
-        lines.append(sshEndMarker)
-        return lines.joined(separator: "\n") + "\n"
+    /// Renders the non-secret managed `# BEGIN/END OPAD MANAGED HOSTS` stanza for `/root/.ssh/config`
+    /// via the shared Rust `opad_core` SSH host engine. Never writes private keys, passwords, or tokens.
+    static func renderManagedSSHConfig(hosts: [Host]) -> String {
+        let specs = sshHostSpecs(from: hosts)
+        if let rendered = try? renderManagedSshConfig(hosts: specs) {
+            return rendered
+        }
+        return "\(sshBeginMarker)\n\(sshEndMarker)\n"
+    }
+
+    /// Renders `/etc/profile.d/opad-hosts.sh` providing `OPAD_DEFAULT_HOST`, `hosts` / `ssh-help`,
+    /// `run-on`, and dynamic bare-word remote command wrappers from `remoteCommands` and
+    /// `~/.config/opad/remote-commands`.
+    static func renderHostsShellProfile(hosts: [Host], remoteCommands: [String] = []) -> String {
+        let specs = sshHostSpecs(from: hosts)
+        return opadCoreRenderHostsShellProfile(hosts: specs, remoteCommands: remoteCommands)
     }
 
     /// Losslessly merges a marker-bounded managed block into an existing file, preserving all custom user edits outside the markers.
@@ -1480,12 +1506,7 @@ enum OnDeviceLinuxProvisioner {
 
     /// Losslessly merges `managedBlock` into an existing `/root/.ssh/config`, preserving all custom user entries outside the markers.
     static func mergeManagedSSHConfig(existing: String, managedBlock: String) -> String {
-        mergeManagedBlock(
-            existing: existing,
-            beginMarker: sshBeginMarker,
-            endMarker: sshEndMarker,
-            managedBlock: managedBlock
-        )
+        mergeManagedSshConfig(existing: existing, managed: managedBlock)
     }
 
     /// Renders a concise MIT on-device environment guide synced into `/root/.codex/AGENTS.md` (bounded by managed markers

@@ -137,7 +137,7 @@ final class TerminalOnboardingTests: XCTestCase {
 
     func testTourListsTheSignatureTricks() {
         let tour = plain(DemoShell.run("tour", leader: "⌥"))
-        for needle in ["Tiling → Floating → Scrolling", "active workspace glyph", "⌥ ⌃ T previews all 24 stock themes", "⌥ L cycles", "⌥ T floats one window",
+        for needle in ["Tiling → Floating → Scrolling", "active workspace glyph", "⌥ ⌃ T previews all 26 stock themes", "⌥ L cycles", "⌥ T floats one window",
                        "double-click", "Clear → Liquid Glass → Opaque", "Folio Files", "Camera Roll", "Web File Picker",
                        "Game Vibes", "Guided Access"] {
             XCTAssertTrue(tour.contains(needle), needle)

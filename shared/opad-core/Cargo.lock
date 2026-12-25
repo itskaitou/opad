@@ -342,6 +342,7 @@ dependencies = [
  "ruzstd",
  "serde",
  "serde_json",
+ "tear-pbt",
  "thiserror 2.0.21",
  "toml 0.8.23",
  "uniffi",
@@ -512,6 +513,35 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tear-pbt"
+version = "0.1.0"
+source = "git+https://github.com/anomalyco/tear#7da3946551ef22bd75170dc776ac12873a3372e9"
+dependencies = [
+ "serde_json",
+ "tear-pbt-core",
+ "tear-pbt-macros",
+]
+
+[[package]]
+name = "tear-pbt-core"
+version = "0.1.0"
+source = "git+https://github.com/anomalyco/tear#7da3946551ef22bd75170dc776ac12873a3372e9"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "tear-pbt-macros"
+version = "0.1.0"
+source = "git+https://github.com/anomalyco/tear#7da3946551ef22bd75170dc776ac12873a3372e9"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]

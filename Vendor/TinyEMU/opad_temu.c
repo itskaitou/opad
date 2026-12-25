@@ -33,8 +33,20 @@
 #include "upstream/slirp/libslirp.h"
 
 #define OPAD_TEMU_MAX_EXEC_CYCLE 500000
-#define OPAD_TEMU_MAX_SLEEP_MS   4
-#define OPAD_TEMU_SECTOR_SIZE    512
+#define OPAD_TEMU_ACTIVE_SLEEP_MS     4
+#define OPAD_TEMU_IDLE_SLEEP_MS       40
+#define OPAD_TEMU_DEEP_IDLE_SLEEP_MS  100
+#define OPAD_TEMU_IDLE_HOLD_MS        250
+#define OPAD_TEMU_DEEP_IDLE_HOLD_MS   5000
+#define OPAD_TEMU_SECTOR_SIZE         512
+
+static atomic_uint_fast64_t g_last_net_activity_ms = 0;
+
+static uint64_t opad_monotonic_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000ULL + (uint64_t)(ts.tv_nsec / 1000000L);
+}
 
 /* ---------- Block Device (64-bit raw/ext4 file, never calls exit) ---------- */
 
@@ -135,6 +147,7 @@ static void opad_block_close(BlockDevice *bs) {
 static void opad_slirp_write_packet(EthernetDevice *net, const uint8_t *buf, int len) {
     Slirp *slirp = (Slirp *)net->opaque;
     if (slirp && buf && len > 0) {
+        atomic_store_explicit(&g_last_net_activity_ms, opad_monotonic_ms(), memory_order_relaxed);
         slirp_input(slirp, buf, len);
     }
 }
@@ -147,6 +160,9 @@ int slirp_can_output(void *opaque) {
 void slirp_output(void *opaque, const uint8_t *pkt, int pkt_len) {
     EthernetDevice *net = (EthernetDevice *)opaque;
     if (net && net->device_write_packet) {
+        if (pkt && pkt_len > 0) {
+            atomic_store_explicit(&g_last_net_activity_ms, opad_monotonic_ms(), memory_order_relaxed);
+        }
         net->device_write_packet(net, (uint8_t *)pkt, pkt_len);
     }
 }
@@ -228,6 +244,7 @@ struct opad_temu {
     int cols;
     int rows;
     bool resize_pending;
+    atomic_uint_fast64_t last_activity_ms;
 };
 
 static pthread_mutex_t g_vm_active_mu = PTHREAD_MUTEX_INITIALIZER;
@@ -236,6 +253,7 @@ static bool g_vm_active = false;
 static void opad_console_write_data(void *opaque, const uint8_t *buf, int len) {
     opad_temu_t *vm = (opad_temu_t *)opaque;
     if (vm && vm->cb.on_stdout && buf && len > 0) {
+        atomic_store_explicit(&vm->last_activity_ms, opad_monotonic_ms(), memory_order_relaxed);
         vm->cb.on_stdout(vm->cb.ctx, buf, (size_t)len);
     }
 }
@@ -310,10 +328,12 @@ static bool read_file_to_vm_entry(const char *path, VMFileEntry *entry, char *er
 static void *opad_temu_thread_main(void *arg) {
     opad_temu_t *vm = (opad_temu_t *)arg;
 #ifdef __APPLE__
-    pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+    /* USER_INITIATED keeps interactive terminal/network snappy without preempting UI @MainActor on P-cores. */
+    pthread_set_qos_class_self_np(QOS_CLASS_USER_INITIATED, 0);
     pthread_setname_np("org.omarchypad.tinyemu.riscv64");
 #endif
 
+    atomic_store_explicit(&vm->last_activity_ms, opad_monotonic_ms(), memory_order_relaxed);
     VirtMachine *m = vm->machine;
     while (!atomic_load(&vm->stop_requested)) {
         /* Handle pause cleanly with 0% CPU usage. */
@@ -324,9 +344,18 @@ static void *opad_temu_thread_main(void *arg) {
             }
             pthread_mutex_unlock(&vm->state_mu);
             if (atomic_load(&vm->stop_requested)) break;
+            atomic_store_explicit(&vm->last_activity_ms, opad_monotonic_ms(), memory_order_relaxed);
         }
 
-        int delay = virt_machine_get_sleep_duration(m, OPAD_TEMU_MAX_SLEEP_MS);
+        uint64_t now_ms = opad_monotonic_ms();
+        uint64_t console_ms = atomic_load_explicit(&vm->last_activity_ms, memory_order_relaxed);
+        uint64_t net_ms = atomic_load_explicit(&g_last_net_activity_ms, memory_order_relaxed);
+        uint64_t last_ms = console_ms >= net_ms ? console_ms : net_ms;
+        uint64_t quiet_ms = now_ms >= last_ms ? (now_ms - last_ms) : 0;
+        int max_sleep = quiet_ms < OPAD_TEMU_IDLE_HOLD_MS
+            ? OPAD_TEMU_ACTIVE_SLEEP_MS
+            : (quiet_ms < OPAD_TEMU_DEEP_IDLE_HOLD_MS ? OPAD_TEMU_IDLE_SLEEP_MS : OPAD_TEMU_DEEP_IDLE_SLEEP_MS);
+        int delay = virt_machine_get_sleep_duration(m, max_sleep);
 
         fd_set rfds, wfds, efds;
         FD_ZERO(&rfds);
@@ -384,6 +413,7 @@ static void *opad_temu_thread_main(void *arg) {
             if (avail > 0) {
                 int got = opad_console_read_data(vm, buf, avail);
                 if (got > 0) {
+                    atomic_store_explicit(&vm->last_activity_ms, opad_monotonic_ms(), memory_order_relaxed);
                     virtio_console_write_data(m->console_dev, buf, got);
                 }
             }
@@ -689,4 +719,13 @@ void opad_temu_stop(opad_temu_t *vm) {
 
 bool opad_temu_is_running(opad_temu_t *vm) {
     return vm ? atomic_load(&vm->running) : false;
+}
+
+uint64_t opad_temu_idle_ms(opad_temu_t *vm) {
+    if (!vm) return 0;
+    uint64_t now_ms = opad_monotonic_ms();
+    uint64_t console_ms = atomic_load_explicit(&vm->last_activity_ms, memory_order_relaxed);
+    uint64_t net_ms = atomic_load_explicit(&g_last_net_activity_ms, memory_order_relaxed);
+    uint64_t last_ms = console_ms >= net_ms ? console_ms : net_ms;
+    return now_ms >= last_ms ? (now_ms - last_ms) : 0;
 }

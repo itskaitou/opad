@@ -43,7 +43,9 @@ import CommonCrypto
         return LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
     }
 
-    static var biometryDiagnostic: String {
+    static var biometryDiagnostic: String { readBiometryDiagnostic() }
+
+    private nonisolated static func readBiometryDiagnostic() -> String {
         var error: NSError?
         let ctx = LAContext()
         if ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) {
@@ -53,6 +55,43 @@ import CommonCrypto
             return "code=\(err.code): \(err.localizedDescription)"
         }
         return "unavailable"
+    }
+
+    /// Lock facts for `GET /v1/what` only; locking and unlocking always ask the system live. `LAContext` and the Keychain
+    /// are synchronous XPC (20-36 ms on an M1 iPad), and pollers call `/v1/what` every few seconds: asking there froze
+    /// typing across the whole app. Served from memory, refreshed off the main thread once a minute.
+    struct StatusFacts: Sendable {
+        var biometry: String
+        var keychainKind: LockCredentialKind?
+        var biometryAvailable: Bool { biometry == "available" }
+    }
+    private static var statusFacts: (facts: StatusFacts, at: ContinuousClock.Instant)?
+    private static var statusFactsRefreshing = false
+    private static var statusFactsGeneration = 0
+
+    static func statusFactsForSnapshot(now: ContinuousClock.Instant = .now) -> StatusFacts {
+        guard let cached = statusFacts else {
+            let facts = StatusFacts(biometry: biometryDiagnostic, keychainKind: loadKeychainRecord()?.kind)
+            statusFacts = (facts, now)
+            return facts
+        }
+        if now - cached.at >= .seconds(60), !statusFactsRefreshing {
+            statusFactsRefreshing = true
+            let generation = statusFactsGeneration
+            Task { @MainActor in
+                let biometry = await Task.detached(priority: .utility) { Self.readBiometryDiagnostic() }.value
+                statusFactsRefreshing = false
+                guard generation == statusFactsGeneration, let current = statusFacts else { return }
+                statusFacts = (StatusFacts(biometry: biometry, keychainKind: current.facts.keychainKind), .now)
+            }
+        }
+        return cached.facts
+    }
+
+    /// The saved credential changed: the next snapshot reads it again.
+    static func forgetStatusFacts() {
+        statusFacts = nil
+        statusFactsGeneration &+= 1
     }
 
     var biometricLabel: String {
@@ -95,6 +134,7 @@ import CommonCrypto
 
     func lock(triggerBiometric: Bool = true) {
         guard !state.isLocked else { return }
+        WebPointerLockController.shared.unlock(notifyPage: true, reason: "lock-screen")
         migrateLegacyPinIfNeeded()
         pendingAutoBiometricTask?.cancel()
         pendingAutoBiometricTask = nil
@@ -118,6 +158,7 @@ import CommonCrypto
         EditMenus.dismissAll()
         EditMenus.hideSelections(for: .lock)
         WaybarPower.shared.covered(.lock, true)
+        wm?.wingHost.setScreenLocked(true)
         if triggerBiometric {
             triggerAutoBiometricIfActive(delayMs: 200)
         }
@@ -227,6 +268,7 @@ import CommonCrypto
                 hideTiles(false)
                 EditMenus.restoreSelections(for: .lock)
                 WaybarPower.shared.covered(.lock, false)
+                wm?.wingHost.setScreenLocked(false)
                 wm?.screensaver.wake() // the unlock is activity: the idle saver counts from here, not from before the lock
                 wm?.guidedAccessEnabled = UIAccessibility.isGuidedAccessEnabled
                 KioskChrome.requestRefresh()
@@ -393,6 +435,7 @@ import CommonCrypto
     }
 
     static func saveKeychainRecord(_ record: LockCredentialRecord?) {
+        defer { forgetStatusFacts() }
         guard let record else {
             Vault.delete(keychainAccount)
             return
@@ -504,6 +547,7 @@ import CommonCrypto
 
     func startMonitoring() {
         migrateLegacyPinIfNeeded()
+        MediaPlayback.shared.startObserving()
         if lifecycleObservers.isEmpty {
             let center = NotificationCenter.default
             let bg = center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in

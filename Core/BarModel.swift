@@ -124,8 +124,8 @@ enum ClockFormat {
 
 /// Top-bar dropdown panels. The raw value is the shell `panel` slot name.
 enum BarPanelKind: String, CaseIterable {
-    case audio = "Bar Audio", network = "Bar Network", power = "Bar Power", calendar = "Bar Calendar", agents = "Bar Agents"
-    var title: String { switch self { case .audio: "Audio"; case .network: "Network"; case .power: "Power"; case .calendar: "Calendar"; case .agents: "Agents" } }
+    case audio = "Bar Audio", network = "Bar Network", power = "Bar Power", calendar = "Bar Calendar", agents = "Bar Agents", wing = "Bar Wing"
+    var title: String { switch self { case .audio: "Audio"; case .network: "Network"; case .power: "Power"; case .calendar: "Calendar"; case .agents: "Agents"; case .wing: "Wing" } }
     /// Bar order, left to right: the centre clock's calendar, then upstream `config/omarchy/shell.json` bar.right (audio, network,
     /// power). Tab cycles in this order and wraps.
     static let trayOrder: [BarPanelKind] = [.calendar, .audio, .network, .power]
@@ -443,6 +443,21 @@ enum BarVolume {
             muted = true
             return 0
         }
+    }
+}
+
+/// Hardware-keyboard screen brightness stepping (±5 %, snapped to 5 % grid) and OSD payload.
+enum ScreenBrightness {
+    static let step = 0.05
+
+    static func stepped(_ brightness: Double, by direction: Int) -> Double {
+        let clamped = max(0, min(1, brightness))
+        let next = (clamped / step).rounded() * step + Double(direction) * step
+        return max(0, min(1, (next * 100).rounded() / 100))
+    }
+
+    static func osd(brightness: Double) -> OSDEvent {
+        .brightness(percent: Int((max(0, min(1, brightness)) * 100).rounded()))
     }
 }
 

@@ -184,16 +184,46 @@ extension DictationAudioPolicy {
         try session.setActive(true)
     }
 
-    /// Configures the audio session for warm standby (no page muted; never blocks waiting on the main thread).
-    nonisolated static func prepareStandbyFromAnyThread() throws {
-        try applyStandby()
+    private nonisolated static let standbyLock = NSLock()
+    private nonisolated(unsafe) static var standbyHolders: Set<AnyHashable> = []
+
+    nonisolated static var hasStandbyHolders: Bool {
+        standbyLock.lock(); defer { standbyLock.unlock() }
+        return !standbyHolders.isEmpty
     }
 
-    /// Releases the warm standby audio session if no active dictation or web capture still needs it.
-    nonisolated static func leaveStandbyFromAnyThread() {
+    /// Test hook: clears standby holders between isolated tests.
+    nonisolated static func resetStandbyHolders() {
+        standbyLock.lock()
+        standbyHolders.removeAll()
+        standbyLock.unlock()
+    }
+
+    /// Configures the audio session for warm standby (no page muted; never blocks waiting on the main thread).
+    nonisolated static func prepareStandbyFromAnyThread(_ holder: AnyHashable = "standby") throws {
+        standbyLock.lock()
+        standbyHolders.insert(holder)
+        standbyLock.unlock()
+        do {
+            try applyStandby()
+        } catch {
+            standbyLock.lock()
+            standbyHolders.remove(holder)
+            standbyLock.unlock()
+            throw error
+        }
+    }
+
+    /// Releases the warm standby audio session only when no other standby capture, active dictation, or web capture still needs it.
+    nonisolated static func leaveStandbyFromAnyThread(_ holder: AnyHashable = "standby") {
+        standbyLock.lock()
+        standbyHolders.remove(holder)
+        let stillHeld = !standbyHolders.isEmpty
+        standbyLock.unlock()
+        guard !stillHeld else { return }
         WebMicTracker.onMain {
             let tracker = WebMicTracker.shared
-            if !tracker.webCapturing, !tracker.dictationHolds { deactivate() }
+            if !hasStandbyHolders, !tracker.webCapturing, !tracker.dictationHolds { deactivate() }
         }
     }
 
@@ -223,19 +253,24 @@ extension DictationAudioPolicy {
     static func leave(_ holder: AnyHashable, startedWith policy: DictationAudioPolicy) {
         let tracker = WebMicTracker.shared
         tracker.release(holder)
-        if policy.deactivatesOnStop, tracker.audioPolicy.deactivatesOnStop, !tracker.dictationHolds { deactivate() }
+        if policy.deactivatesOnStop, tracker.audioPolicy.deactivatesOnStop, !tracker.dictationHolds, !hasStandbyHolders { deactivate() }
     }
 
-    /// The same, for the capture object (not main-actor isolated; its callers run on the main thread).
-    nonisolated static func prepareFromAnyThread(_ holder: AnyHashable) throws -> DictationAudioPolicy {
+    /// The same, for the capture object (not main-actor isolated; callers pass a policy snapshotted on `@MainActor`).
+    nonisolated static func prepareFromAnyThread(_ holder: AnyHashable, policy explicitPolicy: DictationAudioPolicy? = nil) throws -> DictationAudioPolicy {
         guard Thread.isMainThread else {
-            // The cold start on the audio queue: the solo policy, the same session the main-thread path sets up.
-            let solo = DictationAudioPolicy.solo
-            try AVAudioSession.sharedInstance().setCategory(solo.category, mode: solo.mode, options: solo.options)
+            let resolved = explicitPolicy ?? .solo
+            try AVAudioSession.sharedInstance().setCategory(resolved.category, mode: resolved.mode, options: resolved.options)
             try AVAudioSession.sharedInstance().setActive(true, options: .notifyOthersOnDeactivation)
-            return solo
+            return resolved
         }
-        return try MainActor.assumeIsolated { try prepare(holder) }
+        return try MainActor.assumeIsolated {
+            if let explicitPolicy {
+                do { try apply(explicitPolicy) } catch { leave(holder, startedWith: explicitPolicy); throw error }
+                return explicitPolicy
+            }
+            return try prepare(holder)
+        }
     }
 
     nonisolated static func holdFromAnyThread(_ holder: AnyHashable) {
@@ -244,5 +279,157 @@ extension DictationAudioPolicy {
 
     nonisolated static func leaveFromAnyThread(_ holder: AnyHashable, startedWith policy: DictationAudioPolicy) {
         WebMicTracker.onMain { leave(holder, startedWith: policy) }
+    }
+}
+
+/// Play / pause for whatever a web tile is playing (⌥P), and the pause when the iPad itself locks (its cover closes).
+/// iPadOS keeps an app's audio going behind the lock screen, so without this a Spotify tab plays on in a closed iPad.
+/// Switching to another app never pauses anything.
+@MainActor final class MediaPlayback {
+    static let shared = MediaPlayback()
+    static let action = "media-play-pause"
+
+    /// `busy`: a press while the last one is still taking effect.
+    enum Outcome: Equatable { case paused, playing, nothing, busy }
+
+    private let webs = NSHashTable<WKWebView>.weakObjects()
+    /// What the last pause stopped: the next play resumes these, not every page that has something paused.
+    private var paused = NSHashTable<WKWebView>.weakObjects()
+    private var observing = false
+    /// Test seam: reset between tests.
+    var lockPauseAt: TimeInterval = -.infinity
+    private var toggling = false
+    /// How long a page gets to act on its own button before its real state is read again.
+    var settle: TimeInterval = 0.5
+    /// How long a player may take to start again (it often buffers first) before its button is pressed once more.
+    var startWait: TimeInterval = 3
+
+    func track(_ web: WKWebView) { webs.add(web) }
+
+    /// The page's own play/pause button, for players that keep their audio element out of the document.
+    private static let pressOwnButton = """
+    (() => { if (location.hostname !== 'open.spotify.com') return false;
+      const b = document.querySelector('button[data-testid="control-button-playpause"]');
+      if (!b || b.disabled) return false; b.click(); return true; })()
+    """
+    /// A page whose only playing media is silent (a looping background video) is not what the user means by music.
+    private static let isSilent = """
+    (() => { const on = [...document.querySelectorAll('video,audio')].filter(e => !e.paused && !e.ended);
+      return on.length > 0 && on.every(e => e.muted || e.volume === 0); })()
+    """
+    private static let resumeElement = """
+    (() => { const m = [...document.querySelectorAll('video,audio')].filter(e => e.paused && !e.ended && e.currentTime > 0);
+      if (!m.length) return false;
+      m.sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight);
+      m[0].play(); return true; })()
+    """
+
+    private func js(_ source: String, in web: WKWebView) async -> Bool {
+        await withCheckedContinuation { done in
+            web.evaluateJavaScript(source, in: nil, in: .page) { result in
+                done.resume(returning: ((try? result.get()) as? Bool) == true)
+            }
+        }
+    }
+
+    private func isPlaying(_ web: WKWebView) async -> Bool {
+        await withCheckedContinuation { done in web.requestMediaPlaybackState { done.resume(returning: $0 == .playing) } }
+    }
+
+    /// Open pages only: a closed tile's page can go on reporting `.playing` after it stopped. A hidden workspace's pages
+    /// stay in the window. Pages in a call keep their audio: pausing one would drop the other side's voice.
+    private var candidates: [WKWebView] {
+        webs.allObjects.filter { $0.window != nil && $0.url != nil && $0.microphoneCaptureState == .none && $0.cameraCaptureState == .none }
+    }
+
+    private func playing(audibleOnly: Bool) async -> [WKWebView] {
+        var out: [WKWebView] = []
+        for web in candidates where await isPlaying(web) {
+            if audibleOnly, await js(Self.isSilent, in: web) { continue }
+            out.append(web)
+        }
+        return out
+    }
+
+    private func pause(_ targets: [WKWebView]) async {
+        paused.removeAllObjects()
+        var pressed: [WKWebView] = []
+        for web in targets {
+            paused.add(web)
+            if await js(Self.pressOwnButton, in: web) { pressed.append(web) } else { await web.pauseAllMediaPlayback() }
+        }
+        guard !pressed.isEmpty else { return }
+        try? await Task.sleep(for: .seconds(settle))
+        for web in pressed where await isPlaying(web) { await web.pauseAllMediaPlayback() }
+    }
+
+    private func resume(_ web: WKWebView) async -> Bool {
+        guard await js(Self.pressOwnButton, in: web) else { return await js(Self.resumeElement, in: web) }
+        let deadline = ProcessInfo.processInfo.systemUptime + startWait
+        while ProcessInfo.processInfo.systemUptime < deadline {
+            if await isPlaying(web) { return true }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        // The page still thought it was playing (it was paused from outside): that press only caught it up.
+        _ = await js(Self.pressOwnButton, in: web)
+        return true
+    }
+
+    @discardableResult
+    func toggle() async -> Outcome {
+        guard !toggling else { return .busy }
+        toggling = true
+        defer { toggling = false }
+        let now = await playing(audibleOnly: true)
+        if !now.isEmpty { await pause(now); return .paused }
+        var resumed = false
+        for web in paused.allObjects where await resume(web) { resumed = true }
+        if resumed { return .playing }
+        // Nothing was paused from here: Spotify first, else the first page with something part-played.
+        let rest = candidates.sorted { ($0.url?.host == "open.spotify.com" ? 0 : 1) < ($1.url?.host == "open.spotify.com" ? 0 : 1) }
+        for web in rest where await resume(web) { return .playing }
+        return .nothing
+    }
+
+    /// The iPad locked. Both lock signals can arrive for one lock, so the second within a few seconds is ignored.
+    func deviceLocked() {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lockPauseAt > 15 else { return }
+        lockPauseAt = now
+        // The app loses its background time once its audio stops: hold on until the pause is done.
+        var hold = UIBackgroundTaskIdentifier.invalid
+        let release = { @MainActor in
+            guard hold != .invalid else { return }
+            UIApplication.shared.endBackgroundTask(hold)
+            hold = .invalid
+        }
+        hold = UIApplication.shared.beginBackgroundTask(withName: "pause-on-lock") { MainActor.assumeIsolated { release() } }
+        Task { @MainActor in
+            let targets = await playing(audibleOnly: false)
+            if !targets.isEmpty { await pause(targets) }
+            DictationDiagnostics.shared.log("media paused reason=device-lock tabs=\(targets.count)")
+            release()
+        }
+    }
+
+    func startObserving() {
+        guard !observing else { return }
+        observing = true
+        NotificationCenter.default.addObserver(forName: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { MediaPlayback.shared.deviceLocked() }
+        }
+    }
+}
+
+extension WindowManager {
+    func toggleMediaPlayback() {
+        Task { @MainActor [weak self] in
+            switch await MediaPlayback.shared.toggle() {
+            case .paused: self?.showOSD(.message(glyph: BarGlyph.g(0xF03E4), text: "Paused"))
+            case .playing: self?.showOSD(.message(glyph: BarGlyph.g(0xF040A), text: "Playing"))
+            case .nothing: self?.showOSD(.message(glyph: BarGlyph.g(0xF03E4), text: "Nothing to play"))
+            case .busy: break
+            }
+        }
     }
 }

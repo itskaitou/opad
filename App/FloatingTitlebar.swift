@@ -4,6 +4,7 @@ import SwiftUI
 /// Geometry rules live in `Core/FloatingLayout.swift`; this view only turns drags into those calls.
 struct FloatingTitlebar: View {
     @ObservedObject var wm: WindowManager
+    @ObservedObject private var contextStore: TileContextStore
     let tile: Tile
     let frame: CGRect
     let focused: Bool
@@ -12,6 +13,18 @@ struct FloatingTitlebar: View {
     /// Pop-out mode (single window floated above a tiled workspace): `workspace` owns the tile; buttons pin / tuck instead of minimize.
     var popout = false
     var pinned = false
+
+    init(wm: WindowManager, tile: Tile, frame: CGRect, focused: Bool, bounds: CGRect, workspace: Int, popout: Bool = false, pinned: Bool = false) {
+        self.wm = wm
+        _contextStore = ObservedObject(wrappedValue: wm.tileContextStore)
+        self.tile = tile
+        self.frame = frame
+        self.focused = focused
+        self.bounds = bounds
+        self.workspace = workspace
+        self.popout = popout
+        self.pinned = pinned
+    }
     @State private var dragStart: CGRect?
     @State private var resizeStart: CGRect?
     /// Pop-outs keep their pre-maximize frame here (floating windows keep theirs in `FloatingState.restore`).
@@ -20,7 +33,7 @@ struct FloatingTitlebar: View {
     private var theme: Theme { wm.theme }
     private var title: String {
         if let name = AppIconResolver.windowName(tile) { return name }
-        if let t = wm.tileContexts[tile.id]?.title, !t.isEmpty { return t }
+        if let t = contextStore.contexts[tile.id]?.title, !t.isEmpty { return t }
         if tile.kind == .remoteDisplay, let name = RemoteDisplayRequest.decode(tile.address)?.name, !name.isEmpty { return name }
         if tile.kind == .gameStream, let name = GameStreamRequest.decode(tile.address)?.name, !name.isEmpty { return name }
         switch tile.kind {
@@ -119,7 +132,7 @@ struct FloatingTitlebar: View {
                 // and truncated, so several floating windows tell apart at a glance.
                 HStack(spacing: 6) {
                     // Its measured ink, 14 pt, centred in a 14 pt square (a Text line box sits the ink off-centre).
-                    ZStack { AppIconView(icon: AppIconResolver.window(tile) ?? .glyph(DockGlyph.glyph(tile.kind)), size: 14 / 0.8)
+                    ZStack { AppIconView(icon: AppIconResolver.window(tile) ?? .glyph(DockGlyph.glyph(tile.kind)), size: 14 / 0.8, themed: theme, appName: title)
                         .foregroundStyle(Color(theme.fg)) }
                     if PrivateBrowsing.showsBadge(tile) { PrivateBadge(theme: theme) }
                     Text(title)
@@ -182,7 +195,7 @@ struct FloatingTitlebar: View {
             // Invisible resize grab along the left, right and bottom edges and both bottom corners (no visible grip).
             ForEach(Self.resizeEdges, id: \.self) { edge in
                 let zone = Self.zone(edge, of: frame)
-                Color.clear.frame(width: zone.width, height: zone.height).contentShape(Rectangle())
+                PointerResizeHoverView(edge: edge).frame(width: zone.width, height: zone.height).contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
                         .onChanged { value in
                             if resizeStart == nil { resizeStart = frame; focus() }
@@ -236,13 +249,14 @@ struct FloatingTitlebar: View {
         }
     }
 
-    static let resizeEdges: [FloatingLayout.Edge] = [.left, .right, .bottom, .bottomLeft, .bottomRight]
+    static let resizeEdges: [FloatingLayout.Edge] = [.top, .left, .right, .bottom, .bottomLeft, .bottomRight]
 
-    /// Hit zone along each edge (`grabInside` in, `grabOutside` out); the bottom corners take a square that reaches
-    /// `cornerInside` into the window, and the side and bottom zones stop where the corners begin.
+    /// Hit zone along each edge (`grabInside` in, `grabOutside` out), including the top edge above the titlebar.
     static func zone(_ edge: FloatingLayout.Edge, of f: CGRect) -> CGRect {
         let i = grabInside, o = grabOutside, c = cornerInside, span = i + o
+        let barTop = f.minY - FloatingLayout.titlebarHeight
         switch edge {
+        case .top: return CGRect(x: f.minX + c, y: barTop - o, width: max(f.width - c * 2, 0), height: span)
         case .left: return CGRect(x: f.minX - o, y: f.minY, width: span, height: max(f.height - c, 0))
         case .right: return CGRect(x: f.maxX - i, y: f.minY, width: span, height: max(f.height - c, 0))
         case .bottom: return CGRect(x: f.minX + c, y: f.maxY - i, width: max(f.width - c * 2, 0), height: span)
@@ -298,5 +312,39 @@ struct TitlebarSides: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+
+/// Transparent resize-edge overlay providing iPadOS `UIPointerInteraction` hover feedback (`looknfeel.lua:19`).
+private struct PointerResizeHoverView: UIViewRepresentable {
+    let edge: FloatingLayout.Edge
+
+    func makeCoordinator() -> Coordinator { Coordinator(edge: edge) }
+
+    func makeUIView(context: Context) -> UIView {
+        let v = UIView(frame: .zero)
+        v.backgroundColor = .clear
+        v.addInteraction(UIPointerInteraction(delegate: context.coordinator))
+        return v
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.edge = edge
+    }
+
+    final class Coordinator: NSObject, UIPointerInteractionDelegate {
+        var edge: FloatingLayout.Edge
+        init(edge: FloatingLayout.Edge) { self.edge = edge }
+        func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
+            switch edge {
+            case .left, .right:
+                return UIPointerStyle(shape: .verticalBeam(length: 18), constrainedAxes: [])
+            case .top, .bottom:
+                return UIPointerStyle(shape: .horizontalBeam(length: 18), constrainedAxes: [])
+            default:
+                return UIPointerStyle(shape: .roundedRect(CGRect(x: 0, y: 0, width: 12, height: 12), radius: 3), constrainedAxes: [])
+            }
+        }
     }
 }

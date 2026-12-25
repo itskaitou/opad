@@ -59,13 +59,31 @@ struct DictationEngineConfig: Codable, Equatable, Sendable {
 enum DictationHTTPTranscriber {
     static let timeout: TimeInterval = 20
 
+    /// Scales request timeout with clip duration so a dead primary fails over promptly when fallbacks exist
+    /// without cutting off long clips on slower links.
+    static func timeout(forDuration seconds: TimeInterval, hasFallbacks: Bool) -> TimeInterval {
+        let clamped = max(0, seconds)
+        if hasFallbacks {
+            return min(20, max(5, 4 + clamped * 0.4))
+        }
+        return min(30, max(10, 8 + clamped * 0.5))
+    }
+
+    /// How long the first try waits when there is only one server. A healthy server answers in well under a second, so
+    /// a longer silence means the request was lost on the way (a tailnet route changing after a quiet spell): the same
+    /// clip is then sent again on a new connection with the full `timeout(forDuration:hasFallbacks:)`.
+    static func firstTryTimeout(forDuration seconds: TimeInterval) -> TimeInterval {
+        min(10, 3 + max(0, seconds) * 0.1)
+    }
+
     static func request(wav: Data, config: DictationEngineConfig, endpoint: URL? = nil,
-                        boundary: String = "opad-" + UUID().uuidString) -> URLRequest? {
+                        boundary: String = "opad-" + UUID().uuidString,
+                        timeoutInterval: TimeInterval = DictationHTTPTranscriber.timeout) -> URLRequest? {
         guard var url = endpoint ?? config.endpoint else { return nil }
         // A bare host or "/" means "the standard path for this server".
         if url.path.isEmpty || url.path == "/" { url.append(path: "inference") }
         let openAI = url.path.contains("/audio/transcriptions")
-        var req = URLRequest(url: url, timeoutInterval: timeout)
+        var req = URLRequest(url: url, timeoutInterval: timeoutInterval)
         req.httpMethod = "POST"
         req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         var body = Data()
@@ -254,13 +272,23 @@ enum DictationFailover {
     }
     static func retries(status: Int) -> Bool { (500...599).contains(status) }
 
-    static func send(wav: Data, config: DictationEngineConfig, boundary: String = "opad-" + UUID().uuidString,
+    static func send(wav: Data, config: DictationEngineConfig, endpoints overrideEndpoints: [URL]? = nil,
+                     timeoutInterval: TimeInterval = DictationHTTPTranscriber.timeout,
+                     firstTryTimeout: TimeInterval? = nil,
+                     boundary: String = "opad-" + UUID().uuidString,
                      transport: Transport, attempt: (@Sendable (URL, String) -> Void)? = nil) async throws -> Outcome {
-        let endpoints = config.endpoints
+        var endpoints = overrideEndpoints ?? config.endpoints
         guard !endpoints.isEmpty else { return .notConfigured }
+        // One server and no fallback: it gets a short first try, then the same clip once more.
+        let retriesSame = firstTryTimeout != nil && endpoints.count == 1
+        if retriesSame { endpoints.append(endpoints[0]) }
         var last: Outcome = .unreachable(attempts: 0)
         for (index, endpoint) in endpoints.enumerated() {
-            guard let request = DictationHTTPTranscriber.request(wav: wav, config: config, endpoint: endpoint, boundary: boundary)
+            guard let request = DictationHTTPTranscriber.request(wav: wav, config: config, endpoint: endpoint,
+                                                                 boundary: boundary,
+                                                                 timeoutInterval: retriesSame && index == 0
+                                                                     ? min(firstTryTimeout ?? timeoutInterval, timeoutInterval)
+                                                                     : timeoutInterval)
             else { continue }
             let isLast = index == endpoints.count - 1
             do {
@@ -275,7 +303,81 @@ enum DictationFailover {
                 // A 5xx from an earlier server beats "unreachable" from a later one: say what really answered.
                 if case .answered = last {} else { last = .unreachable(attempts: index + 1) }
             }
+            // A refused or dropped connection fails at once: give the route a moment before the same server again.
+            if retriesSame, !isLast { try await Task.sleep(nanoseconds: 300_000_000) }
         }
         return last
+    }
+}
+
+
+/// Remembers recently failed dictation endpoints across live previews and finals so a dead primary
+/// does not stall every subsequent take before falling over. Cooled-down servers are tried last
+/// (never permanently excluded) so recovery still happens automatically if all servers fail or after cooldown.
+struct DictationEndpointHealth: Equatable, Sendable {
+    static let defaultCooldown: TimeInterval = 60
+    let cooldown: TimeInterval
+    private var cooledUntil: [URL: TimeInterval] = [:]
+
+    init(cooldown: TimeInterval = Self.defaultCooldown) {
+        self.cooldown = cooldown
+    }
+
+    mutating func markFailed(_ endpoint: URL, at now: TimeInterval) {
+        cooledUntil[endpoint] = now + cooldown
+    }
+
+    mutating func markHealthy(_ endpoint: URL) {
+        cooledUntil.removeValue(forKey: endpoint)
+    }
+
+    mutating func reset() {
+        cooledUntil.removeAll()
+    }
+
+    /// Returns healthy endpoints first (in configured order), followed by any still-cooled endpoints as a last resort.
+    mutating func ordered(_ endpoints: [URL], at now: TimeInterval) -> [URL] {
+        guard !endpoints.isEmpty else { return [] }
+        for (url, until) in cooledUntil where now >= until {
+            cooledUntil.removeValue(forKey: url)
+        }
+        let healthy = endpoints.filter { cooledUntil[$0] == nil }
+        let cooled = endpoints.filter { cooledUntil[$0] != nil }
+        return healthy + cooled
+    }
+}
+
+/// Releases completed dictation takes in strict FIFO capture order even when overlapping HTTP requests
+/// return out of order, so back-to-back sentences never scramble or drop spacing.
+struct DictationCommitQueue<Payload> {
+    private var order: [Int] = []
+    private var ready: [Int: Payload?] = [:]
+
+    var isEmpty: Bool { order.isEmpty }
+    var count: Int { order.count }
+
+    mutating func enqueue(_ id: Int) {
+        guard !order.contains(id) else { return }
+        order.append(id)
+    }
+
+    /// Marks `id` finished with `payload` (or nil if cancelled/empty) and drains every consecutive ready head.
+    mutating func complete(_ id: Int, payload: Payload?) -> [(Int, Payload)] {
+        guard order.contains(id) else { return [] }
+        ready[id] = payload
+        var out: [(Int, Payload)] = []
+        while let head = order.first, let box = ready[head] {
+            order.removeFirst()
+            ready.removeValue(forKey: head)
+            if let value = box {
+                out.append((head, value))
+            }
+        }
+        return out
+    }
+
+    mutating func cancelAll() {
+        order.removeAll()
+        ready.removeAll()
     }
 }

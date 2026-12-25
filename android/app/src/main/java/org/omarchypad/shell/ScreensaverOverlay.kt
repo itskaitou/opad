@@ -69,7 +69,14 @@ enum class ScreensaverEffect(val durationSec: Double) {
     WAVES(4.0),
     SLIDE(3.5),
     VORTEX(4.0),
-    PRINT(4.0),
+    PRINT(4.0);
+
+    companion object {
+        fun fromWireName(raw: String?): ScreensaverEffect {
+            val clean = raw?.trim()?.lowercase() ?: return BEAMS
+            return entries.firstOrNull { it.name.lowercase() == clean } ?: BEAMS
+        }
+    }
 }
 
 private enum class SaverInk(val ansiIndex: Int?) {
@@ -150,9 +157,18 @@ private class ScreensaverEngine(
         return arr
     }
 
-    fun effectAt(elapsedSec: Double): Triple<ScreensaverEffect, Double, Int> {
+    fun effectAt(
+        elapsedSec: Double,
+        initialEffectOverride: ScreensaverEffect? = null,
+    ): Triple<ScreensaverEffect, Double, Int> {
         var t = elapsedSec.coerceAtLeast(0.0)
         var cycle = 0
+        if (initialEffectOverride != null) {
+            val firstLen = initialEffectOverride.durationSec + HOLD_SECONDS + DISSOLVE_SECONDS
+            if (t < firstLen) return Triple(initialEffectOverride, t, 0)
+            t -= firstLen
+            cycle = 1
+        }
         while (true) {
             val eff = bag(cycle / ScreensaverEffect.entries.size)[cycle % ScreensaverEffect.entries.size]
             val len = eff.durationSec + HOLD_SECONDS + DISSOLVE_SECONDS
@@ -350,23 +366,38 @@ fun ScreensaverOverlay(
 ) {
     val motion = remember(shell.animationsEnabled) { StockMotionCompose.spec(shell.animationsEnabled) }
     val animated = !motion.reduceMotion && shell.screensaverStillTimeSec == null
-    val seed = remember(shell.screensaverStartNanos) {
-        if (shell.screensaverStartNanos != 0L) shell.screensaverStartNanos else 42L
+    val syncedSeed = shell.screensaverSyncedSeed
+    val syncedEffect = shell.screensaverSyncedEffect
+    val syncedStartedAtMs = shell.screensaverSyncedStartedAtMs
+    val seed = remember(shell.screensaverStartNanos, syncedSeed) {
+        syncedSeed ?: (if (shell.screensaverStartNanos != 0L) shell.screensaverStartNanos else 42L)
     }
     val engine = remember(seed) { ScreensaverEngine(OMARCHY_SCREENSAVER_LOGO, seed) }
-    var elapsedSec by remember(shell.screensaverStartNanos, animated) {
-        mutableDoubleStateOf(shell.screensaverStillTimeSec ?: 0.0)
+    var elapsedSec by remember(shell.screensaverStartNanos, syncedSeed, syncedStartedAtMs, animated) {
+        val initialElapsed = if (shell.screensaverStillTimeSec != null) {
+            shell.screensaverStillTimeSec!!
+        } else if (syncedStartedAtMs > 0L) {
+            ((System.currentTimeMillis() - syncedStartedAtMs).coerceIn(0L, 60_000L)) / 1000.0
+        } else {
+            0.0
+        }
+        mutableDoubleStateOf(initialElapsed)
     }
 
-    LaunchedEffect(animated, shell.screensaverStartNanos) {
+    LaunchedEffect(animated, shell.screensaverStartNanos, syncedSeed, syncedStartedAtMs) {
         if (!animated) {
             elapsedSec = shell.screensaverStillTimeSec ?: 0.0
             return@LaunchedEffect
         }
+        val baseOffsetSec = if (syncedStartedAtMs > 0L) {
+            ((System.currentTimeMillis() - syncedStartedAtMs).coerceIn(0L, 60_000L)) / 1000.0
+        } else {
+            0.0
+        }
         val startNanos = withFrameNanos { it }
         while (true) {
             val now = withFrameNanos { it }
-            elapsedSec = (now - startNanos) / 1_000_000_000.0
+            elapsedSec = baseOffsetSec + (now - startNanos) / 1_000_000_000.0
         }
     }
 
@@ -415,7 +446,7 @@ fun ScreensaverOverlay(
                     )
                 }
                 else -> {
-                    val (eff, localT, cycle) = engine.effectAt(elapsedSec)
+                    val (eff, localT, cycle) = engine.effectAt(elapsedSec, initialEffectOverride = syncedEffect)
                     engine.frameSprites(
                         effect = eff,
                         localTime = localT,

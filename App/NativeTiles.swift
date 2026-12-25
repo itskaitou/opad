@@ -755,6 +755,7 @@ final class TileWebView: WKWebView {
     var micTile: UUID? {
         didSet {
             guard micTile != oldValue else { return }
+            if micTile != nil { MediaPlayback.shared.track(self) }
             if let micTile { WebMicTracker.shared.register(self, tile: micTile) } else { WebMicTracker.shared.unregister(self) }
         }
     }
@@ -851,6 +852,7 @@ final class TileWebView: WKWebView {
         focusEffect = nil
         scrollView.contentInsetAdjustmentBehavior = .never
         scrollView.automaticallyAdjustsScrollIndicatorInsets = false
+        installSideLock()
         let center = NotificationCenter.default
         center.addObserver(self,selector:#selector(connected),name:.GCKeyboardDidConnect,object:nil)
         center.addObserver(self,selector:#selector(disconnected),name:.GCKeyboardDidDisconnect,object:nil)
@@ -858,6 +860,42 @@ final class TileWebView: WKWebView {
         center.addObserver(self,selector:#selector(keyboardPresented),name:UIResponder.keyboardWillShowNotification,object:nil)
         center.addObserver(self,selector:#selector(keyboardPresented),name:UIResponder.keyboardDidShowNotification,object:nil)
         center.addObserver(self,selector:#selector(zoomChanged(_:)),name:BrowserZoom.changed,object:nil)
+    }
+    /// Sideways range of the page's own scroller, in points.
+    var sideRange: (minX: CGFloat, maxX: CGFloat) {
+        let inset = scrollView.adjustedContentInset
+        return (-inset.left, scrollView.contentSize.width + inset.right - scrollView.bounds.width)
+    }
+    /// The tile is a web app: it never pans sideways (`WebSideLock`).
+    var holdsSideAsApp = false { didSet { if holdsSideAsApp != oldValue { syncSideIndicator() } } }
+    /// A sideways swipe never moves this page.
+    var isSideLocked: Bool {
+        let range = sideRange
+        return WebSideLock.locks(webApp: holdsSideAsApp,
+                                 pinched: WebSideLock.pinched(zoomScale: scrollView.zoomScale, minimum: scrollView.minimumZoomScale,
+                                                              applied: appliedZoom, fixedWidth: pageHasFixedViewportWidth == true),
+                                 minX: range.minX, maxX: range.maxX)
+    }
+    /// The loaded page reads right to left, so its resting edge is the right one.
+    private(set) var pageReadsRightToLeft = false
+    private var sideObservations: [NSKeyValueObservation] = []
+    private func installSideLock() {
+        sideObservations = [
+            scrollView.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.holdSide() } },
+            scrollView.observe(\.contentSize) { [weak self] _, _ in MainActor.assumeIsolated { self?.syncSideIndicator() } }
+        ]
+    }
+    private func syncSideIndicator() {
+        let shows = !isSideLocked
+        if scrollView.showsHorizontalScrollIndicator != shows { scrollView.showsHorizontalScrollIndicator = shows }
+    }
+    private func holdSide() {
+        guard !scrollView.isZooming, !scrollView.isZoomBouncing,
+              scrollView.isTracking || scrollView.isDragging || scrollView.isDecelerating else { return }
+        // WebKit turns `bouncesHorizontally` back on with each page's overscroll-behavior, so the sides are held here.
+        let range = sideRange, x = scrollView.contentOffset.x
+        let held = WebSideLock.held(offsetX: x, locked: isSideLocked, rightToLeft: pageReadsRightToLeft, minX: range.minX, maxX: range.maxX)
+        if abs(x - held) > 0.01 { scrollView.contentOffset.x = held }
     }
     /// Another tile changed the zoom of the host this tile shows: follow it live.
     @objc private func zoomChanged(_ note: Notification) {
@@ -876,6 +914,7 @@ final class TileWebView: WKWebView {
         super.layoutSubviews()
         guard bounds.width > 0, abs(bounds.width - zoomedWidth) > 0.5 else { return }
         zoomedWidth = bounds.width
+        syncSideIndicator()
         layoutWidthChangeCount += 1
         layoutWidthHistory.append(bounds.width)
         let ua = WebLayoutPolicy.userAgent(for: WebLayoutPolicy.mode(forWidth: bounds.width, host: url?.host))
@@ -936,6 +975,7 @@ final class TileWebView: WKWebView {
             if let fixed = dict["fixedWidth"] as? Bool {
                 self.pageHasFixedViewportWidth = fixed
             }
+            self.pageReadsRightToLeft = dict["rtl"] as? Bool ?? false
             if let rgba = WebPageSurfaceProbe.parseCSSColor(dict["bg"] as? String) {
                 let color = UIColor(red: rgba.r, green: rgba.g, blue: rgba.b, alpha: rgba.a)
                 self.applySyncedBackdropColor(color, fallback: fallback)
@@ -1543,6 +1583,8 @@ final class BrowserContainerView: UIView {
     let webView: TileWebView
     let status = WebTileStatusView()
     var retryURL: URL?
+    var lastFailedErrorCode: Int?
+    private var networkRecoveredObserver: NSObjectProtocol?
     private(set) var popupOverlays: [BrowserPopupOverlayView] = []
     var activeWebView: TileWebView { popupOverlays.last?.webView ?? webView }
     /// The view the user is looking at changed (a popup opened or closed).
@@ -1613,6 +1655,31 @@ final class BrowserContainerView: UIView {
         addSubview(swipeIndicator)
         addGestureRecognizer(historyPan)
         addGestureRecognizer(edgePan)
+        networkRecoveredObserver = NotificationCenter.default.addObserver(
+            forName: SystemTailscaleMonitor.networkRecoveredNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self,
+                      let code = self.lastFailedErrorCode,
+                      SystemTailscaleDetector.shouldAutoReloadWebError(code: code),
+                      !self.webView.isLoading else { return }
+                self.lastFailedErrorCode = nil
+                self.status.clear()
+                if self.webView.url != nil {
+                    self.webView.reload()
+                } else if let last = self.retryURL {
+                    self.webView.load(URLRequest(url: last))
+                }
+            }
+        }
+    }
+
+    deinit {
+        if let networkRecoveredObserver {
+            NotificationCenter.default.removeObserver(networkRecoveredObserver)
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("Programmatic browser container") }
@@ -1635,7 +1702,7 @@ final class BrowserContainerView: UIView {
             // Plain: a page that scrolls sideways scrolls first, and only a swipe from its edge navigates (Safari).
             // Cmd says it is navigation: no edge rule.
             var gate = TwoFingerSwipe.EdgeGate.open
-            if swipePlain {
+            if swipePlain, (web as? TileWebView)?.isSideLocked != true {
                 let scroll = web.scrollView
                 gate = .scroll(offsetX: scroll.contentOffset.x, minX: -scroll.adjustedContentInset.left,
                                maxX: scroll.contentSize.width + scroll.adjustedContentInset.right - scroll.bounds.width)
@@ -1712,7 +1779,8 @@ final class BrowserContainerView: UIView {
                     let minX = -scroll.adjustedContentInset.left
                     let maxX = scroll.contentSize.width - scroll.bounds.width + scroll.adjustedContentInset.right
                     // A pull from the left edge drags the content right: it scrolls while there is room to the left.
-                    if maxX - minX > 1, edge == .back ? scroll.contentOffset.x > minX + 1 : scroll.contentOffset.x < maxX - 1 {
+                    let locked = scroll === web.scrollView && (web as? TileWebView)?.isSideLocked == true
+                    if !locked, maxX - minX > 1, edge == .back ? scroll.contentOffset.x > minX + 1 : scroll.contentOffset.x < maxX - 1 {
                         return true
                     }
                 }
@@ -1873,6 +1941,11 @@ struct BrowserTile: UIViewRepresentable {
     /// store, so one sign-in covers all tiles and survives relaunches (`WebDataStorePolicy`).
     var ephemeral: Bool = false
     var dataStoreIdentifier: UUID? = nil
+    /// A web app, not a browser tab: the page holds still sideways (`WebSideLock`).
+    var webApp: Bool = false
+    /// False while the tile sits on a non-active workspace; defers hiding the UIView container after
+    /// the slide transition so WebKit drops compositor rasterization and throttles idle JS/RAF without cold reload.
+    var shown: Bool = true
     var palette: Theme
     var focus: () -> Void
     var newTile: (String) -> Void
@@ -1885,7 +1958,11 @@ struct BrowserTile: UIViewRepresentable {
     var notify: (String, NotificationKind) -> Void = { _, _ in }
     /// A page's `Notification` (the shim in `WebNotificationMessage.shimScript`) and the host that sent it.
     var onWebNotification: (WebNotificationMessage, String?) -> Void = { _, _ in }
-    var onWebFilePick: (WebFilePicker.Request, @escaping @MainActor @Sendable ([String: Any]) -> Void) -> Void = { _, reply in reply(["action": "system"]) }
+    var onWebFilePick: WebFilePickerBridge.Handler = { _, _, reply in reply(["action": "cancel"]) }
+    /// `opadFileCopy` and the origin (scheme, host, port) that posted it.
+    var onWebFileCopy: (Any, WKSecurityOrigin) -> Void = { _, _ in }
+    /// `opadFileDrag`, likewise, and the page that posted it (a popup's own when it is in front).
+    var onWebFileDrag: (Any, WKSecurityOrigin, TileWebView) -> Void = { _, _, _ in }
     /// The shell's Documents: a Game Vibes page there (Documents/Games/vibes/<slug>/index.html) plays offline.
     var documents: URL? = nil
     class Coordinator: NSObject, WKUIDelegate, WKNavigationDelegate {
@@ -1919,9 +1996,29 @@ struct BrowserTile: UIViewRepresentable {
         lazy var notificationRelay = WebNotificationBridge { [weak self] parsed, host in
             self?.parent.onWebNotification(parsed, host)
         }
-        lazy var filePickerRelay = WebFilePickerBridge { [weak self] req, reply in
+        lazy var filePickerRelay = WebFilePickerBridge { [weak self] req, source, reply in
             guard let self else { reply(["action": "cancel"]); return }
-            self.parent.onWebFilePick(req, reply)
+            self.parent.onWebFilePick(req, source, reply)
+        }
+        lazy var fileCopyRelay = BrowserMessageRelay { [weak self] message in
+            guard message.frameInfo.isMainFrame else { return }
+            self?.parent.onWebFileCopy(message.body, message.frameInfo.securityOrigin)
+        }
+        lazy var fileDragRelay = BrowserMessageRelay { [weak self] message in
+            guard message.frameInfo.isMainFrame, let page = message.webView as? TileWebView else { return }
+            self?.parent.onWebFileDrag(message.body, message.frameInfo.securityOrigin, page)
+        }
+        lazy var webMediaRecRelay = BrowserMessageRelay { message in
+            WebMediaRecorderRouter.shared.receive(message.body)
+        }
+        lazy var pointerLockRelay = WebPointerLockBridge { [weak self] req, webView, frame in
+            guard let self, webView === self.container?.activeWebView else {
+                return ["locked": false, "reason": "inactive"]
+            }
+            if case .lock = req {
+                self.parent.focus()
+            }
+            return WebPointerLockController.shared.handle(req, from: webView, frame: frame, tileID: self.parent.tileID)
         }
         /// A secondary click the page left alone (no `preventDefault()` on `contextmenu`): Omarchy's own popup menu.
         lazy var contextMenu: WebContextMenuPresenter = {
@@ -1935,6 +2032,7 @@ struct BrowserTile: UIViewRepresentable {
         }()
         lazy var contextMenuRelay = BrowserMessageRelay { [weak self] message in
             guard let self, let web = message.webView,
+                  !(WebPointerLockController.shared.isLocked && WebPointerLockController.shared.lockedWebView === web),
                   let hit = WebContextMenu.parse(message.body), let container = self.container else { return }
             self.contextMenu.show(hit, in: web, over: container, theme: self.parent.palette)
         }
@@ -1991,8 +2089,30 @@ struct BrowserTile: UIViewRepresentable {
         var titleObservation: NSKeyValueObservation?
         var popupURLObservations: [ObjectIdentifier: NSKeyValueObservation] = [:]
         var themeID: String?
+        var lastShown: Bool?
+        var hideWorkItem: DispatchWorkItem?
         init(_ parent: BrowserTile) { self.parent = parent }
-        deinit { popupURLObservations.values.forEach { $0.invalidate() } }
+        deinit {
+            hideWorkItem?.cancel()
+            popupURLObservations.values.forEach { $0.invalidate() }
+        }
+        func syncVisibility(_ shown: Bool, container: BrowserContainerView) {
+            guard lastShown != shown else { return }
+            lastShown = shown
+            hideWorkItem?.cancel()
+            hideWorkItem = nil
+            if shown {
+                if container.isHidden { container.isHidden = false }
+            } else {
+                // Keep visible during the ~200 ms WorkspaceSlide exit animation, then hide so WebKit throttles.
+                let work = DispatchWorkItem { [weak container, weak self] in
+                    guard let self, self.lastShown == false, let container else { return }
+                    container.isHidden = true
+                }
+                hideWorkItem = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+            }
+        }
 
         private var lastSplit: (url: String, at: Date)?
         /// Cmd+Click / middle-click can reach WebKit twice (native navigation and the page-side fallback); one split per link.
@@ -2270,7 +2390,9 @@ struct BrowserTile: UIViewRepresentable {
             (fallback ?? web.url)?.host ?? "page"
         }
         func webView(_ web: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            WebPointerLockController.shared.unlockIfWebView(web, reason: "navigation")
             guard web === primaryWebView else { return }
+            container?.lastFailedErrorCode = nil
             // R22i s-N1: the document being left hands WebKit's scroll restoration back, even before its load.
             web.evaluateJavaScript(WebModeReload.handBackScript, completionHandler: nil)
             parent.surfaces.chrome.stats = ShieldStats(params: pendingParams)
@@ -2319,6 +2441,7 @@ struct BrowserTile: UIViewRepresentable {
             loadGeneration += 1
             slowLoad?.cancel(); slowLoad = nil
             container?.retryURL = url ?? web.url
+            container?.lastFailedErrorCode = code
             parent.surfaces.chrome.failedURL = url ?? web.url
             container?.status.show(WebFailureCopy.forError(code: code, host: hostLabel(web, fallback: url), description: error.localizedDescription))
             parent.onFailure?()
@@ -2438,6 +2561,12 @@ struct BrowserTile: UIViewRepresentable {
                                                              name:WebNotificationMessage.handlerName)
         config.userContentController.addScriptMessageHandler(context.coordinator.filePickerRelay, contentWorld: .page,
                                                              name: WebFilePicker.handlerName)
+        config.userContentController.add(context.coordinator.fileCopyRelay, contentWorld: .page, name: WebFilePicker.copyHandlerName)
+        config.userContentController.add(context.coordinator.fileDragRelay, contentWorld: .page, name: WebFilePicker.dragHandlerName)
+        config.userContentController.addScriptMessageHandler(context.coordinator.pointerLockRelay, contentWorld: .page,
+                                                             name: WebPointerLock.handlerName)
+        config.userContentController.add(context.coordinator.webMediaRecRelay, contentWorld: .page,
+                                         name: WebMediaRecorder.handlerName)
         installScripts(on: config.userContentController)
         context.coordinator.scriptsKey = ShieldsSettings.scriptKey()
         if let storeID = dataStoreIdentifier {
@@ -2453,6 +2582,7 @@ struct BrowserTile: UIViewRepresentable {
             }
         }
         let web = TileWebView(frame:.zero,configuration: config)
+        web.holdsSideAsApp = webApp
         let container = BrowserContainerView(webView: web)
         surfaces.web = web
         surfaces.browserContainer = container
@@ -2506,6 +2636,7 @@ struct BrowserTile: UIViewRepresentable {
     static func dismantleUIView(_ container: BrowserContainerView, coordinator: Coordinator) {
         let views = [container.webView] + container.popupOverlays.map(\.webView)
         for web in views {
+            WebPointerLockController.shared.unlockIfWebView(web, reason: "dismantle")
             web.cancelPendingLayoutWork()
             web.micTile = nil
             web.stopLoading()
@@ -2517,6 +2648,8 @@ struct BrowserTile: UIViewRepresentable {
     func updateUIView(_ container: BrowserContainerView, context: Context) {
         let view = container.webView
         context.coordinator.parent = self
+        view.holdsSideAsApp = webApp
+        context.coordinator.syncVisibility(shown, container: container)
         guard context.coordinator.themeID != palette.id else { return }
         context.coordinator.themeID = palette.id
         applySurface(to: view)
@@ -2558,6 +2691,8 @@ struct BrowserTile: UIViewRepresentable {
         controller.addUserScript(WKUserScript(source:WebPasteBridge.nativePasteTrackerScript,injectionTime:.atDocumentStart,forMainFrameOnly:false))
         controller.addUserScript(WKUserScript(source:WebNotificationMessage.shimScript(initialPermissions: WebNotificationPermissionStore.shared.initialPageStates()),injectionTime:.atDocumentStart,forMainFrameOnly:true,in:.page))
         controller.addUserScript(WKUserScript(source: WebFilePicker.script, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
+        controller.addUserScript(WKUserScript(source: WebPointerLock.pageScript, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
+        controller.addUserScript(WKUserScript(source: WebMediaRecorder.pageScript, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
         controller.addUserScript(WKUserScript(source: CloudGamingPWAShim.script, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
         controller.addUserScript(WKUserScript(source:themeScript,injectionTime:.atDocumentStart,
                                               forMainFrameOnly:true,in:WebConsole.world))

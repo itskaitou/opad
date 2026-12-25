@@ -132,7 +132,7 @@ struct WaybarTooltipState: Equatable {
 
     func tick(now: ContinuousClock.Instant = .now) {
         guard let wm else { return }
-        guard !appBackgrounded, !wm.barHidden else { return }
+        guard !appBackgrounded, !wm.barHidden, !wm.gamingQuietActive else { return }
 
         if let executor = testExecutor {
             wasConnected = true

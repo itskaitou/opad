@@ -26,9 +26,11 @@ extension Workspace {
     func isPinned(_ id: UUID) -> Bool { popouts?.pinned.contains(id) == true }
 
     /// The BSP without popped-out tiles; splits whose sibling vanished collapse. Nil when every tile is popped.
+    var minimizedTiledIDs: Set<UUID> { Set(minimizedTiled ?? []) }
+
     var tiledRoot: Node? {
         var node = root
-        for id in popoutIDs { node = node?.replacing(id) { _ in nil } }
+        for id in popoutIDs.union(minimizedTiledIDs) { node = node?.replacing(id) { _ in nil } }
         return node
     }
 

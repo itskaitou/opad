@@ -53,7 +53,7 @@ class HardwareKeyRouterTest {
             HardwareKeyRouter.resolve(KeyEvent.KEYCODE_T, isMetaPressed = false, isAltPressed = true, isShiftPressed = false, isCtrlPressed = false),
         )
         assertEquals(
-            ShellAction.TogglePopout,
+            ShellAction.TogglePin,
             HardwareKeyRouter.resolve(KeyEvent.KEYCODE_O, isMetaPressed = false, isAltPressed = true, isShiftPressed = false, isCtrlPressed = false),
         )
         assertEquals(
